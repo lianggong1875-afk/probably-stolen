@@ -36,4 +36,14 @@
 
 1. **封面图**：制作 `preview.png`（`1280×720`，`429.8 KB`），以游戏像素工业当铺柜台为底，居中展示芙蕾雅·柯涅尔、伞萝萝、塞壬三位常驻角色原版立绘与「裁决」左轮、冷银名片、ZEUS-01 档案、3D 打印芯片，带渐变大标题与核心卖点胶囊条。
 2. **工坊文案**：新增 UTF-8 无 BOM 的 [工坊描述](docs/workshop-desc.txt) 与 [更新说明](docs/workshop-note.txt)。
-3. **零能力发布包**：执行 `.\工具库\build\New-ReleasePackage.ps1 -Mod Freya`，生成纯净上传目录 `build\release-pkg\DeepSpacePawn`（共 `23` 个文件：`DeepSpacePawn.dll` SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`、自闭合 `<Capabilities />` 的 `manifest.xml`、`preview.png`、`Textures\` 18 文件、`Books\` 2 文件），并通过真实 `ModScanner` 校验（`Refused: False`、`Capabilities` 空），待确认后即可上传 Steam 创意工坊。
+3. **零能力发布包**：执行 `.\工具库\build\New-ReleasePackage.ps1 -Mod Freya`，生成纯净上传目录 `build\release-pkg\DeepSpacePawn`（共 `23` 个文件：`DeepSpacePawn.dll` SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`、自闭合 `<Capabilities />` 的 `manifest.xml`、`preview.png`、`Textures\` 18 文件、`Books\` 2 文件），并通过真实 `ModScanner` 校验（`Refused: False`、`Capabilities` 空）。
+
+## 工坊发布记录
+
+| 序号 | 日期 | 版本 | 物品 ID | 可见性 | 服务端校验 |
+| --- | --- | --- | --- | --- | --- |
+| r1 | 2026-11-26 | 0.7.0 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9628192`（与本地包 9.2 MB 一致）、`banned=False`、封面已上传、描述 564 字 |
+
+- 上传账号：凉宫千夏（`76561198227891812`），经本机已登录的 Steam 会话调用 `SteamUGC`，未使用任何密码或 API key。
+- 封面已按用户要求去掉卖点胶囊条，改为纯立绘 + 标题构图。
+- 后续更新：`.\工具库\build\Publish-Workshop.ps1 -Mod Freya -Id 3846263756 -Note "v0.7.1 ..."`。
