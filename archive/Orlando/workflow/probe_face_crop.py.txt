@@ -1,0 +1,14 @@
+# -*- coding: utf-8 -*-
+"""裁出候选面部块并放大 2 倍，用于人工确认五官框。"""
+import os
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "_work")
+im = Image.open(os.path.join(WORK, "raw_base.png")).convert("RGB")
+
+CAND = (600, 230, 990, 520)
+crop = im.crop(CAND)
+crop.resize((crop.size[0] * 2, crop.size[1] * 2), Image.Resampling.NEAREST).save(
+    os.path.join(WORK, "probe_face_2x.png"))
+print("cand", CAND, "->", crop.size)

@@ -1,0 +1,789 @@
+{
+  "session": "982b96f698cf406ebaec22042a36e7b9",
+  "world": "a86ef66cf3504d99813b521cada43dbc",
+  "elapsedSec": 260.3,
+  "total": 130,
+  "failed": 23,
+  "checks": [
+    {
+      "s": "S00",
+      "c": "运行在 Slot 1 测试档",
+      "ok": true,
+      "d": "{\"ok\": true, \"day\": 3, \"gateOpen\": true, \"stack\": 0, \"freyaInStack\": false}"
+    },
+    {
+      "s": "S00",
+      "c": "day == 12",
+      "ok": false,
+      "d": "{\"ok\": true, \"day\": 3, \"gateOpen\": true, \"stack\": 0, \"freyaInStack\": false}"
+    },
+    {
+      "s": "S00",
+      "c": "初始现金 == 130",
+      "ok": true,
+      "d": "130"
+    },
+    {
+      "s": "S01",
+      "c": "morning -> MORNING",
+      "ok": true,
+      "d": "{\"ok\": true, \"storeState\": \"MORNING\", \"stack\": 0}"
+    },
+    {
+      "s": "S01",
+      "c": "open -> OPEN",
+      "ok": true,
+      "d": "{\"ok\": true, \"wasMorning\": true, \"doorClosed\": false, \"storeState\": \"OPEN\", \"mono\": {\"activeSelf\": true, \"activeInHierarchy\": true, \"sprite\": \"cp_hd_portrait_femaleScav14\"}, \"frontVisible\": true}"
+    },
+    {
+      "s": "S01",
+      "c": "开门后前台可见",
+      "ok": true,
+      "d": "{\"ok\": true, \"storeState\": \"OPEN\", \"mono\": {\"activeSelf\": true, \"activeInHierarchy\": true, \"sprite\": \"cp_hd_portrait_femaleScav14\"}, \"current\": null, \"stack\": 8, \"freyaInStack\": false, \"owned\": {\"tota"
+    },
+    {
+      "s": "S01",
+      "c": "closeshutter -> 非 OPEN",
+      "ok": true,
+      "d": "{\"ok\": true, \"storeState\": \"CLOSED\", \"doorClosed\": true, \"frontVisible\": true}"
+    },
+    {
+      "s": "S01",
+      "c": "反复开关 3 轮状态稳定",
+      "ok": false,
+      "d": "见日志"
+    },
+    {
+      "s": "S01",
+      "c": "首次 gen 排入 freya_gate_intro",
+      "ok": true,
+      "d": "[\"story_scrap_seller\", \"lower_level_flexi_buyer\", \"scavGenericFoodSeller\", \"mentor_display_case\", \"freya_gate_intro\", \"ai_deepseek\", \"ai_doubao\"]"
+    },
+    {
+      "s": "S01",
+      "c": "B3 后 story_step == 3",
+      "ok": true,
+      "d": "3"
+    },
+    {
+      "s": "S01",
+      "c": "lastbeat 记为当天",
+      "ok": true,
+      "d": "state_v05|met_story|lastbeat=5|story_step=3|stepday=5"
+    },
+    {
+      "s": "S01",
+      "c": "同日 step 拨回也不重复排 B3",
+      "ok": true,
+      "d": "[\"story_scrap_seller\", \"lower_level_flexi_buyer\", \"scavGenericFoodSeller\", \"mentor_display_case\", \"ai_deepseek\", \"ai_doubao\"]"
+    },
+    {
+      "s": "S02",
+      "c": "无枪证 -> gateOpen == false",
+      "ok": true,
+      "d": "{\"ok\": true, \"day\": 2, \"gateOpen\": false, \"stack\": 0, \"freyaInStack\": false}"
+    },
+    {
+      "s": "S02",
+      "c": "Day2 gen 不排任何 Freya 剧情",
+      "ok": true,
+      "d": "[\"junker2\", \"lowerRepairman\", \"food_scav_story2\", \"mentorAfterhours\"]"
+    },
+    {
+      "s": "S02",
+      "c": "睡前引荐服务未解锁",
+      "ok": true,
+      "d": "{\"id\": \"FREYA_MERC_REFERRAL\", \"name\": \"芙蕾雅的雇佣兵渠道\", \"cost\": 30, \"unlocked\": false, \"isUsing\": false, \"cooldown\": 0}"
+    },
+    {
+      "s": "S03",
+      "c": "B1 排入 freya_story",
+      "ok": true,
+      "d": "[\"mentor_visual_inspection\", \"story_cigarette_vendor\", \"spacerFoodI\", \"scavGeneral\", \"wanted3\", \"freya_story\"]"
+    },
+    {
+      "s": "S03",
+      "c": "B1 后 story_step == 1",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|lastbeat=3|story_step=1|stepday=3\", \"step\": 1, \"stepday\": 3, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": false}"
+    },
+    {
+      "s": "S03",
+      "c": "met_story 置位",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|lastbeat=3|story_step=1|stepday=3\", \"step\": 1, \"stepday\": 3, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": false}"
+    },
+    {
+      "s": "S03",
+      "c": "B1 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"第一次来你这儿，打扰了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S03",
+      "c": "立绘为芙蕾雅立绘",
+      "ok": true,
+      "d": "{\"activeSelf\": true, \"activeInHierarchy\": true, \"sprite\": \"freya_cornell_portrait\"}"
+    },
+    {
+      "s": "S03",
+      "c": "B1 四句开场白齐全",
+      "ok": true,
+      "d": "[\"第一次来你这儿，打扰了。\", \"手底下有个外勤办事没守规矩，人是我捞回来的，这把枪就扣下来抵了救援费。\", \"手底下有个外勤办事没守规矩，人是我捞回来的，这把枪就扣下来抵了救援费。\", \"导轨和扳机改得太糙，留在我工作室占地方。\", \"导轨和扳机改得太糙，留在我工作室占地方。\", \"放你柜台上了，看看收不收。\", \"放你柜台上了，看看收不收。\"]"
+    },
+    {
+      "s": "S03",
+      "c": "B1 柜台上出现遗留手枪",
+      "ok": false,
+      "d": "before=1 after=1"
+    },
+    {
+      "s": "S03",
+      "c": "打发后未购买的手枪被清走",
+      "ok": true,
+      "d": "before=1 afterDismiss=1"
+    },
+    {
+      "s": "S04",
+      "c": "B2 排入 freya_scrap",
+      "ok": true,
+      "d": "[\"wild2\", \"scavGeneral\", \"mentor_event_tip\", \"supplierIntro\", \"freya_scrap\", \"merchant\", \"landlord\", \"ai_deepseek\", \"ai_doubao\"]"
+    },
+    {
+      "s": "S04",
+      "c": "B2 后 story_step == 2",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|lastbeat=7|story_step=2|stepday=7\", \"step\": 2, \"stepday\": 7, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": false}"
+    },
+    {
+      "s": "S04",
+      "c": "B2 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"借个地方站一会儿，右眼的散热模组刚重启完。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S04",
+      "c": "B2 选项为[收下零件]",
+      "ok": false,
+      "d": "[\"不用客气，先把店里的周转跑顺吧。\"]"
+    },
+    {
+      "s": "S04",
+      "c": "B2 到账 match_barrel x1",
+      "ok": false,
+      "d": "before=0 after=0"
+    },
+    {
+      "s": "S04",
+      "c": "B2 到账 gun_part x2",
+      "ok": false,
+      "d": "before=0 after=0"
+    },
+    {
+      "s": "S05",
+      "c": "识别 met_pre_gate",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|met_pre_gate|lastbeat=8|story_step=3|stepday=8\", \"step\": 3, \"stepday\": 8, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gate"
+    },
+    {
+      "s": "S05",
+      "c": "B3 排入 freya_gate_intro",
+      "ok": true,
+      "d": "[\"mentor_bargain\", \"food_scav_story3\", \"lower_level_flexi_buyer\", \"appraisalBoardIntro\", \"inventor\", \"freya_gate_intro\", \"ai_deepseek\", \"ai_doubao\"]"
+    },
+    {
+      "s": "S05",
+      "c": "B3 后 story_step == 3",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|met_pre_gate|lastbeat=8|story_step=3|stepday=8\", \"step\": 3, \"stepday\": 8, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": false}"
+    },
+    {
+      "s": "S05",
+      "c": "B3a 首句（熟人）正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"治安部那边的军火经营许可批下来了？效率不错。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S05",
+      "c": "B3 选项为[收下名片与芯片]",
+      "ok": true,
+      "d": "[\"[收下名片与芯片]\"]"
+    },
+    {
+      "s": "S05",
+      "c": "到账 芙蕾雅的名片",
+      "ok": true,
+      "d": "before=0 after=1"
+    },
+    {
+      "s": "S05",
+      "c": "到账 printer_chip_silencer",
+      "ok": true,
+      "d": "before=0 after=1"
+    },
+    {
+      "s": "S05",
+      "c": "gate_intro 置位",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|met_pre_gate|lastbeat=8|story_step=3|stepday=8|gate_intro\", \"step\": 3, \"stepday\": 8, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": "
+    },
+    {
+      "s": "S05",
+      "c": "电话簿出现 7712",
+      "ok": true,
+      "d": "见 entries"
+    },
+    {
+      "s": "S05",
+      "c": "睡前引荐服务已解锁",
+      "ok": true,
+      "d": "{\"id\": \"FREYA_MERC_REFERRAL\", \"name\": \"芙蕾雅的雇佣兵渠道\", \"cost\": 30, \"unlocked\": true, \"isUsing\": false, \"cooldown\": 0}"
+    },
+    {
+      "s": "S06",
+      "c": "无 met_pre_gate（B3b 分支）",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|lastbeat=4|story_step=3|stepday=4\", \"step\": 3, \"stepday\": 4, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": false"
+    },
+    {
+      "s": "S06",
+      "c": "B3 排入 freya_gate_intro",
+      "ok": true,
+      "d": "[\"story_cigarette_vendor2\", \"upperLowerVisitor\", \"lower_level_flexi_buyer\", \"insuranceIntroduction\", \"freya_gate_intro\", \"ai_deepseek\"]"
+    },
+    {
+      "s": "S06",
+      "c": "B3b 首句（新客）正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S06",
+      "c": "此时尚未发放名片",
+      "ok": true,
+      "d": "now=1"
+    },
+    {
+      "s": "S06",
+      "c": "关闸后 gate_intro 仍置位（兜底生效）",
+      "ok": false,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|met_story|lastbeat=4|story_step=3|stepday=4\", \"step\": 3, \"stepday\": 4, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": false"
+    },
+    {
+      "s": "S06",
+      "c": "兜底发放 芙蕾雅的名片",
+      "ok": false,
+      "d": "before=1 after=1"
+    },
+    {
+      "s": "S06",
+      "c": "兜底发放 printer_chip_silencer",
+      "ok": false,
+      "d": "before=1 after=1"
+    },
+    {
+      "s": "S06",
+      "c": "兜底后睡前服务仍解锁",
+      "ok": false,
+      "d": "{\"id\": \"FREYA_MERC_REFERRAL\", \"name\": \"芙蕾雅的雇佣兵渠道\", \"cost\": 30, \"unlocked\": false, \"isUsing\": false, \"cooldown\": 0}"
+    },
+    {
+      "s": "S06",
+      "c": "兜底后 7712 仍在电话簿",
+      "ok": true,
+      "d": "见 entries"
+    },
+    {
+      "s": "S16",
+      "c": "服务已解锁且成本 30",
+      "ok": true,
+      "d": "{\"id\": \"FREYA_MERC_REFERRAL\", \"name\": \"芙蕾雅的雇佣兵渠道\", \"cost\": 30, \"unlocked\": true, \"isUsing\": false, \"cooldown\": 0}"
+    },
+    {
+      "s": "S16",
+      "c": "勾选引荐服务 isUsing == true",
+      "ok": true,
+      "d": "{\"ok\": true, \"isUsing\": true, \"unlocked\": true, \"cost\": 30, \"cooldown\": 0}"
+    },
+    {
+      "s": "S16",
+      "c": "夜间 hook 排入雇佣兵买家",
+      "ok": true,
+      "d": "added=['mercenaryBuyer@0', 'mercenaryBuyer@0'] all=['mercenaryBuyer@0', 'mercenaryBuyer@0']"
+    },
+    {
+      "s": "S16",
+      "c": "一次引荐 1~2 名",
+      "ok": true,
+      "d": "added=2"
+    },
+    {
+      "s": "S07",
+      "c": "B4 排入 freya_firstjob",
+      "ok": true,
+      "d": "[\"janitorIntroduction\", \"wanted4\", \"maintenanceWorker\", \"scavGeneral\", \"freya_firstjob\", \"ai_deepseek\", \"ai_glm\"]"
+    },
+    {
+      "s": "S07",
+      "c": "B4 后 story_step == 4",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|gate_intro|order_done|met_story|lastbeat=10|story_step=4|stepday=10\", \"step\": 4, \"stepday\": 10, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": true, \"met\": true, \"gateIntro\": true}"
+    },
+    {
+      "s": "S07",
+      "c": "B4a 首句（已交单）正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"上次交过来的定制枪，客户试射过了，公差控制得很稳。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S07",
+      "c": "B4 选项为[收下改良弹簧]",
+      "ok": true,
+      "d": "[\"[收下改良弹簧]\"]"
+    },
+    {
+      "s": "S07",
+      "c": "到账 internal_springs_improved",
+      "ok": true,
+      "d": "before=0 after=1"
+    },
+    {
+      "s": "S08",
+      "c": "兜底排入 freya_firstjob",
+      "ok": true,
+      "d": "[\"georgio3\", \"shadyCustomerInformation\", \"patrolOfficer\", \"freya_firstjob\", \"hagicode_visitor_02\", \"lowerLevelChemist\", \"scavCrate\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S08",
+      "c": "B4b 首句（未交单兜底）正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"前阵子的单子没顾上接？没关系，我这儿排期不强求。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S08",
+      "c": "B4b 仍发弹簧（绝不卡死）",
+      "ok": true,
+      "d": "before=1 after=2"
+    },
+    {
+      "s": "S09",
+      "c": "B5 排入 freya_favor",
+      "ok": true,
+      "d": "[\"eleanor4\", \"freya_favor\", \"mod_landlord_docs\", \"hagicode_visitor_06\", \"spacerFood\", \"scavStamp\", \"aug_med\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S09",
+      "c": "B5 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S09",
+      "c": "B5 选项为承接托管",
+      "ok": false,
+      "d": "[\"多谢。定金和调拨单你收好，铅封保持原样，路由清空后我过来结清尾款。\", \"理解，独立经营确实该把合规风险排在第一位。\"]"
+    },
+    {
+      "s": "S09",
+      "c": "托管定金 +150",
+      "ok": false,
+      "d": "before=130 after=130"
+    },
+    {
+      "s": "S09",
+      "c": "arc_helped 置位",
+      "ok": false,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|gate_intro|met_story|lastbeat=29|story_step=5|stepday=29\", \"step\": 5, \"stepday\": 29, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gat"
+    },
+    {
+      "s": "S09",
+      "c": "到账 光学冗余件调拨单",
+      "ok": false,
+      "d": "before=0 after=0"
+    },
+    {
+      "s": "S10",
+      "c": "B6A 排入 freya_record（不是 _no）",
+      "ok": true,
+      "d": "[\"freya_record\", \"mod_landlord_docs\", \"aug_material\", \"scavGeneral\", \"spacerFood\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S10",
+      "c": "B6A 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"内网的物流溯源记录昨晚已经彻底覆盖了，这几天没触发你们街区的安检扫描吧。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S10",
+      "c": "B6 选项为尾款+门禁卡",
+      "ok": false,
+      "d": "[\"款项结清。你的终端链路很干净，合作愉快。\"]"
+    },
+    {
+      "s": "S10",
+      "c": "尾款 +250",
+      "ok": false,
+      "d": "before=130 after=130"
+    },
+    {
+      "s": "S10",
+      "c": "到账 eng_keycard",
+      "ok": false,
+      "d": "before=0 after=0"
+    },
+    {
+      "s": "S10",
+      "c": "B7 排入 freya_epilogue",
+      "ok": true,
+      "d": "[\"landlordVending\", \"georgioLoan\", \"serpico4\", \"shadyCustomerInformation\", \"freya_epilogue\", \"mod_landlord_docs\", \"miner\", \"normalFoodBarter\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S10",
+      "c": "B7A 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"前主管刚从上层发来确认函，集团数据库里最后一条关联索引也已经注销了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S10",
+      "c": "B7A 选项为[收下“裁决”、打印芯片与模组]",
+      "ok": true,
+      "d": "[\"[收下“裁决”、打印芯片与模组]\"]"
+    },
+    {
+      "s": "S10",
+      "c": "到账 “裁决”定制重型左轮",
+      "ok": true,
+      "d": "before=0 after=1"
+    },
+    {
+      "s": "S10",
+      "c": "到账 3D 打印芯片（裁决制式）",
+      "ok": true,
+      "d": "before=0 after=1"
+    },
+    {
+      "s": "S10",
+      "c": "b7 标记置位",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|gate_intro|arc_helped|met_story|lastbeat=43|story_step=7|stepday=43|b7\", \"step\": 7, \"stepday\": 43, \"loan\": -1, \"helped\": true, \"refused\": false, \"orderDone\": false, \"met"
+    },
+    {
+      "s": "S10",
+      "c": "B7 后 story_step == 7",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|gate_intro|arc_helped|met_story|lastbeat=43|story_step=7|stepday=43|b7\", \"step\": 7, \"stepday\": 43, \"loan\": -1, \"helped\": true, \"refused\": false, \"orderDone\": false, \"met\": true, \"gateIntro\": true}"
+    },
+    {
+      "s": "S11",
+      "c": "B5 排入 freya_favor",
+      "ok": true,
+      "d": "[\"freya_favor\", \"mod_landlord_docs\", \"waterSeller\", \"scavCrate\", \"aug_med\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S11",
+      "c": "B5 拒绝分支选项存在",
+      "ok": false,
+      "d": "[\"多谢。定金和调拨单你收好，铅封保持原样，路由清空后我过来结清尾款。\", \"理解，独立经营确实该把合规风险排在第一位。\"]"
+    },
+    {
+      "s": "S11",
+      "c": "拒绝分支现金不变",
+      "ok": true,
+      "d": "before=130 after=130"
+    },
+    {
+      "s": "S11",
+      "c": "arc_refused 置位且 arc_helped 未置位",
+      "ok": false,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|gate_intro|met_story|lastbeat=50|story_step=5|stepday=50\", \"step\": 5, \"stepday\": 50, \"loan\": -1, \"helped\": false, \"refused\": false, \"orderDone\": false, \"met\": true, \"gat"
+    },
+    {
+      "s": "S11",
+      "c": "B6B 排入 freya_record_no",
+      "ok": true,
+      "d": "[\"landlordVending\", \"shadyCustomerInformation\", \"freya_record_no\", \"mod_landlord_docs\", \"mercenaryBuyer\", \"foodBankBuyer\", \"aug_med\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S11",
+      "c": "B6B 到账 match_barrel",
+      "ok": true,
+      "d": "before=1 after=2"
+    },
+    {
+      "s": "S11",
+      "c": "B7B 排入 freya_epilogue",
+      "ok": true,
+      "d": "[\"freya_epilogue\", \"mod_landlord_docs\", \"wanted3\", \"spacerFoodVariety\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S11",
+      "c": "B7B 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"上层集团那边的历史审计已经彻底结案，以后不必再顾虑合规部的暗线排查了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S11",
+      "c": "B7B 选项为[收下打印芯片与模组]",
+      "ok": true,
+      "d": "[\"[收下打印芯片与模组]\"]"
+    },
+    {
+      "s": "S11",
+      "c": "B7B 到账芯片",
+      "ok": true,
+      "d": "before=1 after=2"
+    },
+    {
+      "s": "S11",
+      "c": "B7B 不给孤品真枪",
+      "ok": true,
+      "d": "before=1 after=1"
+    },
+    {
+      "s": "S11",
+      "c": "B7B 置位 b7",
+      "ok": true,
+      "d": "{\"ok\": true, \"raw\": \"state_v05|gate_intro|arc_refused|met_story|lastbeat=64|story_step=7|stepday=64|b7\", \"step\": 7, \"stepday\": 64, \"loan\": -1, \"helped\": false, \"refused\": true, \"orderDone\": false, \"me"
+    },
+    {
+      "s": "S12",
+      "c": "吊销枪证 -> 冻结期台词",
+      "ok": true,
+      "d": "[\"[芙蕾雅] 治安部冻结了你的军火许可吧？合规审查解除前货我先替你扣在仓里，恢复资质再拨专线。\"]"
+    },
+    {
+      "s": "S12",
+      "c": "正常拨入 -> 4 个选项（含打印芯片）",
+      "ok": true,
+      "d": "[\"0:[订购枪械改装配件包]\", \"1:[订购未改装的原厂底枪]\", \"2:[申领“裁决”制式左轮打印芯片]\", \"3:[挂断电话]\"]"
+    },
+    {
+      "s": "S12",
+      "c": "电话簿显示 7712",
+      "ok": true,
+      "d": "{\"hasEntry\": true, \"shownInBook\": true, \"phoneState\": \"Regular\"}"
+    },
+    {
+      "s": "S12",
+      "c": "下单配件包 -> order_mods 置位",
+      "ok": true,
+      "d": "state_v05|gate_intro|story_step=3|stepday=4|b7|order_mods"
+    },
+    {
+      "s": "S12",
+      "c": "下单后队列出现 freya_courier",
+      "ok": true,
+      "d": "[\"freya_courier@2\"]"
+    },
+    {
+      "s": "S12",
+      "c": "冷却期内再次拨打被拒",
+      "ok": true,
+      "d": "[\"[芙蕾雅] 上一批物资还在排产备料，工坊这边工位满了，过两天再拨过来吧。\"]"
+    },
+    {
+      "s": "S12",
+      "c": "挂单未签收时下新单被拦",
+      "ok": true,
+      "d": "[\"[芙蕾雅] 我是芙蕾雅，通讯线路是加密的。\", \"[芙蕾雅] 店里要补哪一类货？\", \"-> [芙蕾雅] 上一单外勤已经在派送途中了，等签收完再下新单。\"]"
+    },
+    {
+      "s": "S13",
+      "c": "外勤送达 match_barrel",
+      "ok": false,
+      "d": "before=2 after=2"
+    },
+    {
+      "s": "S13",
+      "c": "外勤送达 silencer2",
+      "ok": false,
+      "d": "before=0 after=0"
+    },
+    {
+      "s": "S13",
+      "c": "签收后清除 order_mods",
+      "ok": true,
+      "d": "state_v05|gate_intro|b7|met_story|lastbeat=70|story_step=4|stepday=70"
+    },
+    {
+      "s": "S13",
+      "c": "下单底枪 -> order_gun 置位",
+      "ok": true,
+      "d": "state_v05|gate_intro|story_step=3|stepday=4|order_gun"
+    },
+    {
+      "s": "S13",
+      "c": "底枪送达（柜台至少 +2 件原厂底枪）",
+      "ok": false,
+      "d": "front 12 -> 12 ids=['newspaper', 'newspaper', 'newspaper', 'newspaper', 'newspaper', 'newspaper']"
+    },
+    {
+      "s": "S13",
+      "c": "签收后清除 order_gun",
+      "ok": true,
+      "d": "state_v05|gate_intro|met_story|lastbeat=71|story_step=4|stepday=71"
+    },
+    {
+      "s": "S13",
+      "c": "下单芯片 -> order_chip 置位",
+      "ok": true,
+      "d": "state_v05|gate_intro|b7|story_step=7|stepday=64|order_chip"
+    },
+    {
+      "s": "S13",
+      "c": "芯片送达",
+      "ok": false,
+      "d": "before=2 after=2"
+    },
+    {
+      "s": "S13",
+      "c": "签收后清除 order_chip",
+      "ok": true,
+      "d": "state_v05|gate_intro|b7|story_step=7|stepday=64"
+    },
+    {
+      "s": "S14",
+      "c": "周三排入 freya_premium",
+      "ok": true,
+      "d": "[\"freya_premium\", \"scavGeneral\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S14",
+      "c": "premium 首句正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"工作室这周刚整理出一批富裕的货，顺路带过来给你看看。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S14",
+      "c": "一次上货 ≥3 件",
+      "ok": true,
+      "d": "front 12 -> 12"
+    },
+    {
+      "s": "S15",
+      "c": "周五排入 freya_gun_order",
+      "ok": true,
+      "d": "[\"inventor\", \"OldScav1\", \"freya_gun_order\", \"merchant\", \"ai_deepseek\", \"ai_gemini\"]"
+    },
+    {
+      "s": "S15",
+      "c": "派单开场正确",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"这周的外勤定制单，客户那边的真实用途和参数要求我都核实过了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S15",
+      "c": "CreateDeliveryFollowUp 对芙蕾雅返回 null（不串台索要近战）",
+      "ok": true,
+      "d": "{\"ok\": true, \"followUpNull\": true}"
+    },
+    {
+      "s": "S17",
+      "c": "verify_v06 返回成功",
+      "ok": true,
+      "d": "{\"ok\": true, \"saveSlot\": 1, \"items\": {\"hasVerdict\": true, \"vName\": \"“裁决”定制重型左轮\", \"vVal\": 920, \"vModSprite\": true, \"fittedMods\": [\"rds\", \"laser2\", \"barrel\", \"stock\", \"match_barrel\", \"grip(replica)\"], \""
+    },
+    {
+      "s": "S17",
+      "c": "展示柜单次加成 verdictDelta == 120",
+      "ok": true,
+      "d": "{\"baseAttr\": 250, \"verdictAttr\": 370, \"verdictDelta\": 120, \"verdictPredictions\": [\"freya_arms_connoisseur:75:freya_verdict:防务采购专员\", \"privateSecurityContractor:60:freya_verdict:私人安保承包商\"], \"replicaAttr\": 295, \"replicaDelta\": 45, \"replicaPredictions\": [\"privateSecurityContractor:35:freya_verdict_replic"
+    },
+    {
+      "s": "S17",
+      "c": "展示柜单次加成 replicaDelta == 45",
+      "ok": true,
+      "d": "{\"baseAttr\": 250, \"verdictAttr\": 370, \"verdictDelta\": 120, \"verdictPredictions\": [\"freya_arms_connoisseur:75:freya_verdict:防务采购专员\", \"privateSecurityContractor:60:freya_verdict:私人安保承包商\"], \"replicaAttr\": 295, \"replicaDelta\": 45, \"replicaPredictions\": [\"privateSecurityContractor:35:freya_verdict_replic"
+    },
+    {
+      "s": "S17",
+      "c": "展示预测命中防务采购专员 75",
+      "ok": true,
+      "d": "[\"freya_arms_connoisseur:75:freya_verdict:防务采购专员\", \"privateSecurityContractor:60:freya_verdict:私人安保承包商\"]"
+    },
+    {
+      "s": "S17",
+      "c": "自定义物品 5 件全部就绪",
+      "ok": true,
+      "d": "{\"hasVerdict\": true, \"vName\": \"“裁决”定制重型左轮\", \"vVal\": 920, \"vModSprite\": true, \"fittedMods\": [\"rds\", \"laser2\", \"barrel\", \"stock\", \"match_barrel\", \"grip(replica)\"], \"moddedShape\": \"8x3\", \"replicaGripShape\": \"4x3\", \"hasReplica\": true, \"rName\": \"“裁决”制式左轮\", \"rVal\": 580, \"rModSprite\": true, \"hasChip\": true, \"cName\": \"3D打印机芯片（"
+    },
+    {
+      "s": "S17",
+      "c": "裁决单价 920 / 复刻 580 / 芯片 520",
+      "ok": true,
+      "d": "v=920 r=580 c=520"
+    },
+    {
+      "s": "S17",
+      "c": "裁决走模组贴图",
+      "ok": true,
+      "d": "{\"hasVerdict\": true, \"vName\": \"“裁决”定制重型左轮\", \"vVal\": 920, \"vModSprite\": true, \"fittedMods\": [\"rds\", \"laser2\", \"barrel\", \"stock\", \"match_barrel\", \"grip(replica)\"], \"moddedShape\": \"8x3\", \"replicaGripShap"
+    },
+    {
+      "s": "S17",
+      "c": "芯片占 1x1",
+      "ok": true,
+      "d": "\"1x1\""
+    },
+    {
+      "s": "S17",
+      "c": "6 类配件全部装得上",
+      "ok": true,
+      "d": "[\"rds\", \"laser2\", \"barrel\", \"stock\", \"match_barrel\", \"grip(replica)\"]"
+    },
+    {
+      "s": "S17",
+      "c": "裁决扩展形状 8x3",
+      "ok": true,
+      "d": "\"8x3\""
+    },
+    {
+      "s": "S17",
+      "c": "复刻品握把 4x3",
+      "ok": true,
+      "d": "\"4x3\""
+    },
+    {
+      "s": "S17",
+      "c": "私人安保承包商也对复刻品出价 35",
+      "ok": true,
+      "d": "[\"privateSecurityContractor:35:freya_verdict_replica:私人安保承包商\"]"
+    },
+    {
+      "s": "S17",
+      "c": "12 个客户蓝图全部注册",
+      "ok": true,
+      "d": "n=12"
+    },
+    {
+      "s": "S17",
+      "c": "防务采购专员意图 BUY",
+      "ok": true,
+      "d": "{\"id\": \"freya_arms_connoisseur\", \"registered\": true, \"displayName\": \"防务采购专员\", \"intent\": \"BUY\", \"firstLine\": \"冲着展示柜里那把柯涅尔原型左轮进来的。有这件样品在，省得我再去核验你的军工渠道资质了。\"}"
+    },
+    {
+      "s": "S17",
+      "c": "芙蕾雅本人全程同名",
+      "ok": true,
+      "d": "见 clients"
+    },
+    {
+      "s": "S17",
+      "c": "派送员另有身份名",
+      "ok": true,
+      "d": "{\"id\": \"freya_courier\", \"registered\": true, \"displayName\": \"工坊外勤派送员\", \"intent\": \"SELL\", \"firstLine\": \"柯涅尔工坊发出的加密物资箱，防拆封签完好，请核对签收。\"}"
+    },
+    {
+      "s": "S17",
+      "c": "防务买手到店并有台词",
+      "ok": true,
+      "d": "{\"ok\": true, \"active\": true, \"title\": \"防务采购专员\", \"text\": \"冲着展示柜里那把柯涅尔原型左轮进来的。有这件样品在，省得我再去核验你的军工渠道资质了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "s": "S18",
+      "c": "全程无 [Freya] ERROR",
+      "ok": true,
+      "d": "[]"
+    }
+  ]
+}

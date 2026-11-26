@@ -1,0 +1,36 @@
+# -*- coding: utf-8 -*-
+"""解析用户重写版 docx，输出变更清单（只保留真正改动过的条目）。"""
+import io, json, os
+from docx import Document
+
+DOCX = r"D:\0TavernWeave\probably-stolen\notes\TEXTS-FULL-重写版.docx"
+OUT = r"D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\texts_changes.json"
+
+doc = Document(DOCX)
+rows = []
+for ti, t in enumerate(doc.tables):
+    if len(t.columns) != 4:
+        continue
+    header = [c.text.strip() for c in t.rows[0].cells]
+    if header[:3] != ["编号", "定位", "原文"]:
+        continue
+    for r in t.rows[1:]:
+        cells = [c.text.strip() for c in r.cells]
+        if len(cells) < 4:
+            continue
+        idx, loc, old, new = cells[0], cells[1], cells[2], cells[3]
+        if not idx or not loc or not old:
+            continue
+        rows.append({"no": idx, "loc": loc, "old": old, "new": new,
+                     "changed": (new != old and new != "")})
+
+changed = [r for r in rows if r["changed"]]
+print("总条目:", len(rows), " 已改写:", len(changed), " 未改:", len(rows) - len(changed))
+print()
+for r in changed:
+    print("%s  %-46s" % (r["no"], r["loc"][:46]))
+    print("    旧: %s" % r["old"][:90])
+    print("    新: %s" % r["new"][:90])
+
+io.open(OUT, "w", encoding="utf-8").write(json.dumps(rows, ensure_ascii=False, indent=1))
+print("\n写出:", OUT)

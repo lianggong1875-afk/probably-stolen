@@ -1,0 +1,79 @@
+# -*- coding: utf-8 -*-
+"""验证：伞萝萝与芙蕾雅完全并行 —— 剧情日同一天两人可以一起出现，且不需要枪证。"""
+import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+
+def probe(c):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": c}))
+
+def J(x): return json.dumps(x, ensure_ascii=False)
+
+def stack():
+    return probe("queue").get("stack") or []
+
+FAILS = []
+def chk(tag, name, cond, detail=""):
+    ok = bool(cond)
+    print(("[PASS] " if ok else "[FAIL] ") + tag + " · " + name + ("" if ok else "   ⟵ " + str(detail)[:200]), flush=True)
+    if not ok:
+        FAILS.append((tag, name, str(detail)[:200]))
+
+print("========== 剧情日 + 无枪证：两人可以同时排上 ==========", flush=True)
+both = 0
+story_only = 0
+sl_only = 0
+for i in range(18):
+    probe("morning"); probe("stackclear")
+    probe("nopermit")
+    probe("day %d" % (3 + i))
+    probe("reset_freya"); probe("storyset 0")     # step=0 且 day>=3 → 今天会排 B1
+    probe("open")
+    probe("gen")
+    time.sleep(0.12)
+    s = stack()
+    has_story = any(str(x) == "freya_story" for x in s)
+    has_sl = any(str(x).startswith("shuangluoluo_") for x in s)
+    if has_story and has_sl:
+        both += 1
+        print("   第 %d 轮 同一天并存：%s" % (i + 1, J(s)[:150]), flush=True)
+    elif has_story:
+        story_only += 1
+    elif has_sl:
+        sl_only += 1
+    probe("closeshutter"); probe("morning")
+
+print("   统计：并存=%d  只有剧情=%d  只有伞萝萝=%d" % (both, story_only, sl_only), flush=True)
+chk("并行", "剧情日同一天两人同时排上（至少一次）", both >= 1, "both=%d" % both)
+chk("并行", "每轮都排上了剧情", story_only + both >= 15, "story=%d" % (story_only + both))
+
+print("\n========== 第 2 天（芙蕾雅还没开口）她也能来 ==========", flush=True)
+hit2 = 0
+for i in range(12):
+    probe("morning"); probe("stackclear")
+    probe("day 2")
+    probe("reset_freya")
+    probe("open"); probe("gen")
+    time.sleep(0.1)
+    s = stack()
+    if any(str(x).startswith("shuangluoluo_") for x in s) and not any(str(x) == "freya_story" for x in s):
+        hit2 += 1
+    probe("closeshutter"); probe("morning")
+print("   第 2 天命中 %d / 12" % hit2, flush=True)
+chk("并行", "第 2 天她可以自己来（芙蕾雅尚未开口）", hit2 >= 1, "hit=%d" % hit2)
+
+print("\n========== 有枪证 + 每周货场日：三者互不干扰 ==========", flush=True)
+probe("morning"); probe("stackclear"); probe("permit"); probe("day 17")
+probe("open"); probe("gen"); time.sleep(0.2)
+s3 = stack()
+print("   day17 栈：", J(s3)[:200], flush=True)
+chk("回归", "每周货场照常排入", "freya_premium" in s3, J(s3))
+probe("closeshutter"); probe("morning"); probe("closeall")
+
+print("\n========== 汇总：%d 项失败 ==========" % len(FAILS), flush=True)
+for f in FAILS:
+    print("  FAIL:", f, flush=True)

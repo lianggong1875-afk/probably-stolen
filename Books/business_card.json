@@ -1,0 +1,235 @@
+{
+  "id": "business_card",
+  "title": "芙蕾雅的名片",
+  "background": "freya_card_front",
+  "designWidth": 360,
+  "designHeight": 210,
+  "width": 720,
+  "height": 420,
+  "draggable": true,
+  "zoomable": true,
+  "sounds": true,
+  "item": {
+    "id": "freya_business_card",
+    "name": "芙蕾雅的名片",
+    "description": "印着白蔷薇暗纹的冷银色名片，正面印着芙蕾雅·柯涅尔的私人加密专线 7712。",
+    "sprite": "freya_business_card",
+    "value": 0,
+    "important": true
+  },
+  "chrome": [
+    {
+      "type": "button",
+      "action": "close",
+      "id": "close",
+      "x": 336,
+      "y": 10,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "button",
+      "action": "zoom",
+      "id": "zoom",
+      "x": 314,
+      "y": 10,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "button",
+      "action": "flip_left",
+      "id": "flip_left",
+      "x": 14,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "button",
+      "action": "flip_right",
+      "id": "flip_right",
+      "x": 330,
+      "y": 188,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "text",
+      "action": "page_indicator",
+      "id": "page_indicator",
+      "style": "page_number",
+      "align": "center",
+      "valign": "middle",
+      "wrap": false,
+      "x": 160,
+      "y": 188,
+      "w": 40,
+      "h": 16,
+      "color": "#526882"
+    }
+  ],
+  "pages": [
+    {
+      "elements": [
+        {
+          "type": "text",
+          "id": "top_banner",
+          "x": 32,
+          "y": 12,
+          "w": 270,
+          "h": 18,
+          "text": "CORNELL PRECISION WORKSHOP // 柯涅尔精密工坊",
+          "style": "caption",
+          "align": "left",
+          "valign": "middle",
+          "color": "#dce6f2",
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "name_cn",
+          "x": 142,
+          "y": 54,
+          "w": 195,
+          "h": 28,
+          "text": "芙蕾雅·柯涅尔",
+          "style": "header",
+          "align": "left",
+          "valign": "top",
+          "color": "#182230",
+          "fontSize": 15
+        },
+        {
+          "type": "text",
+          "id": "name_en",
+          "x": 142,
+          "y": 80,
+          "w": 195,
+          "h": 18,
+          "text": "FREYA CORNELL",
+          "style": "caption",
+          "align": "left",
+          "valign": "top",
+          "color": "#465870",
+          "fontSize": 7.5
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "x": 142,
+          "y": 102,
+          "w": 195,
+          "h": 20,
+          "text": "精密改枪 · 外勤委托对接",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#283648",
+          "fontSize": 8.5
+        },
+        {
+          "type": "text",
+          "id": "hotline_label",
+          "x": 142,
+          "y": 128,
+          "w": 195,
+          "h": 22,
+          "text": "加密专线：7712",
+          "style": "section",
+          "align": "left",
+          "valign": "top",
+          "color": "#1e5288",
+          "fontSize": 10.5
+        },
+        {
+          "type": "text",
+          "id": "services",
+          "x": 142,
+          "y": 154,
+          "w": 195,
+          "h": 30,
+          "text": "原厂底枪调配 / 精密模组定制\n外勤改枪派单 / 防务买家引荐",
+          "style": "caption",
+          "align": "left",
+          "valign": "top",
+          "color": "#3d4f63",
+          "wrap": true,
+          "fontSize": 7
+        }
+      ]
+    },
+    {
+      "elements": [
+        {
+          "type": "image",
+          "sprite": "freya_card_back",
+          "x": 0,
+          "y": 0,
+          "w": 360,
+          "h": 210,
+          "fit": "stretch"
+        },
+        {
+          "type": "text",
+          "id": "back_title",
+          "x": 46,
+          "y": 38,
+          "w": 268,
+          "h": 22,
+          "text": "合作须知",
+          "style": "title",
+          "align": "center",
+          "valign": "top",
+          "color": "#9ad2f5",
+          "fontSize": 11
+        },
+        {
+          "type": "text",
+          "id": "clause_1",
+          "x": 46,
+          "y": 68,
+          "w": 268,
+          "h": 34,
+          "text": "1. 所有外包定制单均已核实买家背景与用途，按要求验收，溢价全额结算。",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#dce6f2",
+          "wrap": true,
+          "fontSize": 7.5
+        },
+        {
+          "type": "text",
+          "id": "clause_2",
+          "x": 46,
+          "y": 106,
+          "w": 268,
+          "h": 34,
+          "text": "2. 加密专线仅限持证军火商与合作枪匠直拨，确认下单后次日由工坊专人送达。",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#dce6f2",
+          "wrap": true,
+          "fontSize": 7.5
+        },
+        {
+          "type": "text",
+          "id": "clause_3",
+          "x": 46,
+          "y": 144,
+          "w": 268,
+          "h": 24,
+          "text": "3. 不问货源，不泄客户信息。账目干净，欢迎长期合作。",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#9ab2cc",
+          "wrap": true,
+          "fontSize": 7.5
+        }
+      ]
+    }
+  ]
+}

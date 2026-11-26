@@ -1,0 +1,83 @@
+from PIL import Image, ImageDraw, ImageFont
+import json, os
+
+base = r'D:\0TavernWeave\probably-stolen\mods\freya'
+paper_dir = os.path.join(base, 'Textures', 'Paper')
+book_dir = os.path.join(base, 'Books')
+out_dir = os.path.join(base, '_debug_archive', 'previews')
+os.makedirs(out_dir, exist_ok=True)
+
+def hex_col(h):
+    h = h.lstrip('#')
+    return (int(h[0:2],16), int(h[2:4],16), int(h[4:6],16), 255)
+
+def wrap_text(dr, txt, font, max_w):
+    lines = []
+    for para in txt.split('\n'):
+        cur = ''
+        for ch in para:
+            test = cur + ch
+            if dr.textlength(test, font=font) <= max_w:
+                cur = test
+            else:
+                if cur: lines.append(cur)
+                cur = ch
+        lines.append(cur)
+    return lines
+
+def render_book_page(spec, page_idx):
+    dw, dh = spec['designWidth'], spec['designHeight']
+    scale = 2
+    W, H = dw * scale, dh * scale
+    bg_name = spec['background']
+    page = spec['pages'][page_idx]
+    for el in page['elements']:
+        if el.get('type') == 'image' and el.get('sprite'):
+            bg_name = el['sprite']
+    bg = Image.open(os.path.join(paper_dir, bg_name + '.png')).convert('RGBA').resize((W, H), Image.NEAREST)
+    dr = ImageDraw.Draw(bg)
+    for el in page['elements']:
+        if el.get('type') != 'text': continue
+        fs = int(round(el.get('fontSize', 8) * scale * 1.15))
+        bold = el.get('style') in ('header', 'title', 'section')
+        fpath = r'C:\Windows\Fonts\msyhbd.ttc' if bold else r'C:\Windows\Fonts\msyh.ttc'
+        font = ImageFont.truetype(fpath, max(11, fs))
+        col = hex_col(el.get('color', '#222222'))
+        x, y, w, h = el['x']*scale, el['y']*scale, el['w']*scale, el['h']*scale
+        lines = wrap_text(dr, el['text'], font, w) if el.get('wrap', False) else el['text'].split('\n')
+        cy = y + (h - int(fs*1.25))//2 if el.get('valign') == 'middle' else y
+        for ln in lines:
+            tw = dr.textlength(ln, font=font)
+            cx = x + (w - tw)/2 if el.get('align') == 'center' else x
+            dr.text((cx, cy), ln, fill=col, font=font)
+            cy += int(fs * 1.32)
+    return bg
+
+with open(os.path.join(book_dir, 'business_card.json'), 'r', encoding='utf-8') as f:
+    card_spec = json.load(f)
+with open(os.path.join(book_dir, 'zeus_briefing.json'), 'r', encoding='utf-8') as f:
+    zeus_spec = json.load(f)
+
+c1 = render_book_page(card_spec, 0)
+c2 = render_book_page(card_spec, 1)
+z1 = render_book_page(zeus_spec, 0)
+z2 = render_book_page(zeus_spec, 1)
+
+board = Image.new('RGBA', (1520, 1440), (26, 22, 34, 255))
+dr = ImageDraw.Draw(board)
+title_font = ImageFont.truetype(r'C:\Windows\Fonts\msyhbd.ttc', 22)
+sub_font = ImageFont.truetype(r'C:\Windows\Fonts\msyh.ttc', 16)
+dr.text((28, 18), '《深空当铺》原生像素风 PaperUI 阅读效果预览 —— 芙蕾雅特种名片（正/反）与「宙斯」调校简报（P1/P2）', fill=(235, 228, 212, 255), font=title_font)
+
+dr.text((28, 58), '名片正面 (freya_card_front + TMP 排版)', fill=(180, 208, 235, 255), font=sub_font)
+board.alpha_composite(c1, (28, 86))
+dr.text((780, 58), '名片背面 (freya_card_back + TMP 排版)', fill=(180, 208, 235, 255), font=sub_font)
+board.alpha_composite(c2, (780, 86))
+
+dr.text((28, 526), '「宙斯」简报 第 1 页 (仿底线公报像素版画 + TMP 排版)', fill=(225, 205, 160, 255), font=sub_font)
+board.alpha_composite(z1, (28, 554))
+dr.text((780, 526), '「宙斯」简报 第 2 页 (像素红章/热波采样框 + TMP 排版)', fill=(225, 205, 160, 255), font=sub_font)
+board.alpha_composite(z2, (780, 554))
+
+board.save(os.path.join(out_dir, 'preview_paper_documents.png'))
+print('Saved preview_paper_documents.png')

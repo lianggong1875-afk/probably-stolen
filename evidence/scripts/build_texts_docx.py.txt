@@ -1,0 +1,141 @@
+# -*- coding: utf-8 -*-
+"""把文案总表输出成 Word（.docx），方便直接在 Word 里改写。"""
+import io, json, os
+from docx import Document
+from docx.shared import Pt, Cm, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+RAW = os.path.join(DEV, "_debug_archive", "texts_raw.json")
+OUT = r"D:\0TavernWeave\probably-stolen\notes\TEXTS-FULL.docx"
+
+FILE_DOC = [
+    ("FreyaClients.cs", "B1 初见 + 她的统一身份设定",
+     "B1（她第一次上门卖外勤遗留手枪）的 4 句开场白、成交/收尾台词、她的名字、拔枪时的统一警告。"),
+    ("FreyaStory.cs", "B2 ~ B7 主线剧情",
+     "B2 义眼余料、B4 首单验收（交过单/没交单）、B5 暗流分叉（承接/拒绝）、B6A 守约清账、B6B 独力解决、B7A 孤品结局、B7B 商业合作结局。"),
+    ("FreyaGateIntro.cs", "B3 开门建联（两条分支）",
+     "许可证下来后她正式上门：熟人分支 / 新客分支的开场白，收下名片与芯片的选项与回话。"),
+    ("FreyaPhone.cs", "电话专线 7712",
+     "拨号后的完整对话树：许可被吊销的冻结期、正常下单、排产冷却、重复挂单拦截。"),
+    ("FreyaCourier.cs", "工坊外勤派送员", "次日上门送货那位外勤的台词：签收、成交、收尾。"),
+    ("FreyaPremium.cs", "每周三 · 高级货场", "定期带货上门那一拍的台词。"),
+    ("FreyaGunOrder.cs", "每周五 · 定制派单", "派单开场、验收台词、收尾台词。"),
+    ("FreyaNightly.cs", "睡前终端 · 雇佣兵引荐服务", "服务名、夜间回执。"),
+    ("FreyaWeapons.cs", "「裁决」系列武器 / 芯片 / 防务采购专员",
+     "两把自定义左轮与打印芯片的名称与描述、防务采购专员的出价台词。"),
+    ("FreyaModules.cs", "她手调的自制模组", "模组名称与描述。"),
+    ("FreyaLocalization.cs", "UI 文案接管", "睡前服务那条 tooltip 等 UI 文案。"),
+    ("business_card.json", "PaperUI 文档 · 芙蕾雅的名片", "翻开名片看到的全部正文。"),
+    ("zeus_briefing.json", "PaperUI 文档 · 光学冗余件调拨单", "B5 承接托管后收到的调拨单正文。"),
+    ("manifest.xml", "模组信息", "Mod 列表里显示的名字与简介。"),
+]
+HIDDEN_KINDS = {"内部日志（玩家看不到）", "标识符（勿改）"}
+
+def set_font(run, name="微软雅黑", size=10.5, bold=False):
+    run.font.name = name
+    run.font.size = Pt(size)
+    run.font.bold = bold
+    run._element.rPr.rFonts.set(qn("w:eastAsia"), name)
+
+def main():
+    rows = json.load(io.open(RAW, encoding="utf-8"))
+    by_file = {}
+    for r in rows:
+        if r["kind"] in HIDDEN_KINDS:
+            continue
+        by_file.setdefault(r["file"], []).append(r)
+
+    doc = Document()
+    style = doc.styles["Normal"]
+    style.font.name = "微软雅黑"
+    style.font.size = Pt(10.5)
+    style.element.rPr.rFonts.set(qn("w:eastAsia"), "微软雅黑")
+
+    h = doc.add_heading("", level=0)
+    r = h.add_run("芙蕾雅·柯涅尔（FreyaCornell v0.6.1）文案总表")
+    set_font(r, size=20, bold=True)
+
+    total = sum(len(v) for v in by_file.values())
+    p = doc.add_paragraph()
+    set_font(p.add_run("只包含这一个模组；共 %d 条玩家可见文本。每条都给出代码定位与原文，"
+                       "「新文案」那一栏留空，你直接写在里面就行。" % total), size=10)
+
+    doc.add_heading("改写注意", level=1)
+    for line in [
+        "代码定位（比如 FreyaStory.cs:392）只用来告诉我是哪一句，你不用改它。",
+        "选项标签外面那对方括号保留（游戏里渲染成按钮），里面的字随便改。",
+        "台词里不要写具体价格数字：价格由游戏按物品价值自动算并在面板显示，写死数字会对不上。",
+        "单句建议不超过 40 个汉字，超了会折行，不影响显示。",
+        "世界观口径：西方深空科幻 / 空间站企业 / PMC 防务承包商 / 审计合规 / 冷储冗余件；不要中式古风与老当铺市井词。",
+    ]:
+        p = doc.add_paragraph(line, style="List Bullet")
+        for run in p.runs:
+            set_font(run, size=10)
+
+    n = 0
+    for idx, (fname, title, desc) in enumerate(FILE_DOC, start=1):
+        items = by_file.get(fname)
+        if not items:
+            continue
+        doc.add_heading("%d. %s" % (idx, title), level=1)
+        p = doc.add_paragraph()
+        src_run = p.add_run("来源：%s　|　%s" % (fname, desc))
+        set_font(src_run, size=9)
+        src_run.font.color.rgb = RGBColor(0x66, 0x66, 0x66)
+
+        table = doc.add_table(rows=1, cols=4)
+        table.style = "Table Grid"
+        hdr = ["编号", "定位", "原文", "新文案（在这里改）"]
+        widths = [Cm(1.4), Cm(3.4), Cm(8.6), Cm(5.2)]
+        for i, t in enumerate(hdr):
+            cell = table.rows[0].cells[i]
+            cell.text = ""
+            set_font(cell.paragraphs[0].add_run(t), size=9.5, bold=True)
+            cell.width = widths[i]
+        for r0 in sorted(items, key=lambda x: (x["line"], x["text"])):
+            n += 1
+            row = table.add_row()
+            loc = ("%s:%d" % (fname, r0["line"])) if r0["line"] else ("%s>%s" % (fname, r0["method"]))
+            vals = ["%03d" % n, loc, r0["text"].replace("\n", " / "), ""]
+            for i, v in enumerate(vals):
+                cell = row.cells[i]
+                cell.text = ""
+                set_font(cell.paragraphs[0].add_run(v), size=9)
+                cell.width = widths[i]
+        doc.add_paragraph()
+
+    doc.add_heading("附：按游戏进度的阅读索引", level=1)
+    idx_rows = [
+        ("第 3 天她第一次上门（B1）", "1"),
+        ("第 7 天白送零件（B2）", "2"),
+        ("许可证下来后（B3，熟人 / 新客）", "2、3"),
+        ("交过第一张定制单（B4，交过 / 没交）", "2"),
+        ("暗流分叉（B5 → B6 → B7，两条结局）", "2"),
+        ("平时打 7712 订货", "4"),
+        ("次日外勤送货", "5"),
+        ("每周三货场 / 每周五派单", "6 / 7"),
+        ("睡前界面那条服务", "8"),
+        ("两把「裁决」与防务买手", "9"),
+        ("她那几个自制模组", "10"),
+        ("翻名片 / 看调拨单", "12 / 13"),
+    ]
+    t2 = doc.add_table(rows=1, cols=2)
+    t2.style = "Table Grid"
+    for i, t in enumerate(["游戏进度", "看第几节"]):
+        c = t2.rows[0].cells[i]
+        c.text = ""
+        set_font(c.paragraphs[0].add_run(t), size=9.5, bold=True)
+    for a, b in idx_rows:
+        row = t2.add_row()
+        for i, v in enumerate([a, b]):
+            c = row.cells[i]
+            c.text = ""
+            set_font(c.paragraphs[0].add_run(v), size=9)
+
+    doc.save(OUT)
+    print("写出：", OUT, os.path.getsize(OUT), "bytes |", n, "条")
+
+if __name__ == "__main__":
+    main()

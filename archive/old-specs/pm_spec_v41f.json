@@ -1,0 +1,83 @@
+{
+  "target_files": [
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaWeapons.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaStory.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaPhone.cs"
+  ],
+  "exact_copy_spec": {
+    "freya_verdict": {
+      "name": "“裁决”特调左轮手枪",
+      "shortDescription": "柯涅尔亲手锻造配平的象牙白重型左轮。护罩蚀刻白蔷薇暗纹，预留全套标准导轨与枪口螺纹。",
+      "flavorText": "“实验室只管纸面公差，街面上只看谁先出枪。”",
+      "unitValue": 920,
+      "stats": { "firepower": 88, "style": 85, "reliability": 82, "recoil": 68, "ergonomics": 76, "accuracy": 84, "caliber": 10, "repairability": 85 },
+      "condition": "Excellent",
+      "giftedMods": ["rds", "laser2", "match_barrel", "internal_springs_improved"]
+    },
+    "freya_verdict_replica": {
+      "name": "“裁决”量产型左轮",
+      "shortDescription": "按柯涅尔工坊流出蓝图打印拼装的制式左轮。省去了手工雕花与配重微调，底子依旧扎实。",
+      "flavorText": "没有署名，没有编号，胜在闭锁利落、好修耐操。",
+      "unitValue": 580,
+      "stats": { "firepower": 56, "style": 62, "reliability": 60, "recoil": 52, "ergonomics": 58, "accuracy": 62, "caliber": 10, "repairability": 78 },
+      "condition": "Good"
+    },
+    "freya_chip_verdict_replica": {
+      "name": "3D打印机芯片（“裁决”量产型）",
+      "shortDescription": "烧录着“裁决”量产型公差参数的加密芯片。备齐枪械零件、金属锭与通用电子元件即可在3D打印机中投产。",
+      "unitValue": 520,
+      "recipe": [["gun_part", 4], ["metal_ingot", 2], ["common_electronic", 1]],
+      "progress": 60
+    },
+    "freya_arms_connoisseur": {
+      "displayName": "防务承包买手",
+      "faction": "FACTION_UPPER_LEVEL",
+      "budgetExpr": "680 + RNG.GetRandomInt(0, 260) + (StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 1) * 3",
+      "introSets": [
+        [
+          "路过橱窗看见那把白蔷薇护罩的左轮，顺脚进来瞧瞧。",
+          "能在下层区摆出柯涅尔的私调真货，你这儿的进货路子应该不浅。",
+          "队伍最近缺一批趁手的枪支、防具和实弹，成色过得去的尽管往台面上摆。"
+        ],
+        [
+          "展柜里那把“裁决”保养得不错，上层区好几个防务主管都在打听它的下落。",
+          "既然有这种硬货压柜，想来你库房里不会只有点破铜烂铁。",
+          "把店里能上台面的家伙和弹药拿出来看看，合适我一并收走。"
+        ],
+        [
+          "冲着你橱窗里那把象牙白左轮进来的。认得这门手艺的店，手头的货差不到哪去。",
+          "明早要押趟远门，急着补齐枪械和备用弹药。",
+          "别拿土制拼装货糊弄，有好东西直接上秤。"
+        ]
+      ],
+      "acceptLine": "成色规整，留在单子上吧。",
+      "rejectLine": "这种拼凑的杂牌货就算了，我要正经军火和弹药。"
+    },
+    "story_b7_lines": {
+      "b7a_lines": [
+        "前主管那边刚递了话，上层区档案里最后一点尾巴也清理干净了。",
+        "这枚均衡模组是我重调右眼散热回路时顺手做出来的，稳定性比市面流通货高一截。",
+        "这把“裁决”按我随身配枪的参数重新配平过；旁边那枚芯片里烧了量产型的图纸，吃料重些，不过外头那些防务买手很认这个底子。",
+        "以后有什么需要，随时联系，合作伙伴。"
+      ],
+      "b7a_choice": "[收下“裁决”、打印芯片与模组]",
+      "b7a_fallback_name": "“裁决”特调左轮手枪",
+      "b7b_lines": [
+        "上层区那边的旧账总算彻底翻篇了，以后不用再防着公司的暗哨。",
+        "这枚均衡模组是我调试设备时顺手做出来的；另外给你带了枚“裁决”量产型的打印芯片，吃料重些，转手给雇佣兵很稳当。",
+        "以后店里缺货或者接单，我们按老规矩长期合作。"
+      ],
+      "b7b_choice": "[收下打印芯片与模组]"
+    },
+    "phone_lines": {
+      "choice": "[调配“裁决”量产型打印芯片]",
+      "reply": "“裁决”量产型的芯片我再给你烧一枚备着，明天让跑腿一并捎过去。"
+    },
+    "showcase_hidden_effect": {
+      "verdict_attractiveness_bonus": 120,
+      "replica_attractiveness_bonus": 45,
+      "verdict_predictions": [["freya_arms_connoisseur", 75, "freya_verdict"], ["privateSecurityContractor", 60, "freya_verdict"]],
+      "replica_predictions": [["privateSecurityContractor", 35, "freya_verdict_replica"]]
+    }
+  }
+}

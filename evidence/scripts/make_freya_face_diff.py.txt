@@ -1,0 +1,109 @@
+# -*- coding: utf-8 -*-
+"""芙蕾雅差分表情：只重绘五官区，再羽化贴回原立绘 —— 身体/头发/构图完全不动。
+
+流程：
+  1. 从原立绘裁出五官框（眉→下巴，双眼+嘴）
+  2. 以这块为参考图做 images/edits，只改表情
+  3. 等比缩回原尺寸，羽化边缘贴回原图
+  4. 输出 Textures/freya_<expr>.png（画布与原立绘一致）
+"""
+import os, sys
+from PIL import Image, ImageFilter, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from make_freya_edit import edit_image
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+TEX = os.path.join(DEV, "Textures")
+BASE = os.path.join(TEX, "freya_portrait.png")
+RAW = os.path.join(HERE, "freya_diff_raw")
+os.makedirs(RAW, exist_ok=True)
+
+# 五官框（用网格量出来的）
+FACE = (438, 328, 742, 546)   # left, top, right, bottom  -> 304 x 218
+FEATHER = 10                  # 边缘羽化像素
+
+# 只把生成图里的「眼睛(含眉)」和「嘴」贴回去，脸颊/下巴/鼻子轮廓一律保留原图，
+# 这样不会有贴图接缝，角色脸型也不会被模型改胖改瘦。
+EYE_RECT = (452, 346, 738, 444)     # 绝对坐标
+MOUTH_RECT = (524, 444, 672, 532)
+PATCH_FEATHER = 9
+
+PROMPTS = {
+    "happy": ("Only change the facial expression of this pixel-art face to a warm, genuinely happy smile: "
+              "eyes softly narrowed in a smile, eyebrows slightly raised, mouth curved upward showing a hint of teeth. "
+              "Keep the exact same face shape, skin tone, eye color (pale cyan-blue), teal under-eye marks, "
+              "hair strands framing the face, pixel-art rendering and the pure white background. "
+              "Do not move or resize anything."),
+    "sad": ("Only change the facial expression of this pixel-art face to a disappointed, downcast look: "
+            "eyes lowered and half-closed, inner eyebrows raised in sadness, mouth slightly downturned. "
+            "Keep the exact same face shape, skin tone, eye color (pale cyan-blue), teal under-eye marks, "
+            "hair strands framing the face, pixel-art rendering and the pure white background. "
+            "Do not move or resize anything."),
+    "afraid": ("Only change the facial expression of this pixel-art face to alarm and fear: "
+               "eyes wide open with smaller pupils, eyebrows raised high, mouth slightly open in a gasp. "
+               "Keep the exact same face shape, skin tone, eye color (pale cyan-blue), teal under-eye marks, "
+               "hair strands framing the face, pixel-art rendering and the pure white background. "
+               "Do not move or resize anything."),
+}
+
+def feather_mask(size, feather):
+    w, h = size
+    m = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(m)
+    d.rectangle([feather, feather, w - feather - 1, h - feather - 1], fill=255)
+    return m.filter(ImageFilter.GaussianBlur(feather * 0.6))
+
+def main(only=None):
+    base = Image.open(BASE).convert("RGBA")
+    W, H = base.size
+    l, t, r, b = FACE
+    fw, fh = r - l, b - t
+    face = base.crop(FACE)
+
+    for name, prompt in PROMPTS.items():
+        if only and name != only:
+            continue
+        ref_path = os.path.join(RAW, "face_ref_%s.png" % name)
+        face.save(ref_path)
+        out_raw = os.path.join(RAW, "face_%s.png" % name)
+        print("[%s] 生成中…" % name, flush=True)
+        res = edit_image(prompt, ref_path, out_raw, size="1536x1024")
+        print("   ", res, flush=True)
+        if not res.startswith("OK"):
+            continue
+
+        gen = Image.open(out_raw).convert("RGBA")
+        # 生成图裁成与参考图相同比例，再缩回原尺寸
+        gw, gh = gen.size
+        ratio = fw / float(fh)
+        if gw / float(gh) > ratio:
+            nw2 = int(round(gh * ratio))
+            x0 = (gw - nw2) // 2
+            gen = gen.crop((x0, 0, x0 + nw2, gh))
+        else:
+            nh2 = int(round(gw / ratio))
+            y0 = (gh - nh2) // 2
+            gen = gen.crop((0, y0, gw, y0 + nh2))
+        gen = gen.resize((fw, fh), Image.LANCZOS)
+
+        # 把生成结果按"脸框"整体对齐，但只取眼睛区与嘴区贴回原图
+        gen_full = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        gen_full.paste(gen, (l, t))
+
+        canvas = base.copy()
+        for rect in (EYE_RECT, MOUTH_RECT):
+            rw = rect[2] - rect[0]
+            rh = rect[3] - rect[1]
+            if rw <= 0 or rh <= 0:
+                continue
+            patch = gen_full.crop(rect)
+            canvas.paste(patch, (rect[0], rect[1]), feather_mask((rw, rh), PATCH_FEATHER))
+
+        dst = os.path.join(TEX, "freya_%s.png" % name)
+        canvas.save(dst)
+        print("    -> %s" % dst, flush=True)
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

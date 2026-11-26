@@ -1,0 +1,187 @@
+from PIL import Image
+import os
+
+raw_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\pixel_raw'
+item_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\Textures\Items'
+vdir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\vanilla_refs'
+os.makedirs(item_dir, exist_ok=True)
+
+OUTLINE = (41, 34, 52, 255) # 原版精确轮廓色 #292234
+
+def is_magenta(r, g, b):
+    # 品红底色及边缘紫红渗色判定：r高, b高, g明显低于 min(r,b)
+    return (r > 165 and b > 165 and g < 115) or (r + b - 2 * g > 170 and g < 140)
+
+def clean_cutout(im):
+    im = im.convert('RGBA')
+    w, h = im.size
+    px = im.load()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a < 128 or is_magenta(r, g, b):
+                px[x, y] = (0, 0, 0, 0)
+            else:
+                # 去除任何微弱紫边污染：若原本是暗色轮廓但带紫红偏色，直接归入 #292234
+                if r < 85 and g < 65 and b < 95:
+                    px[x, y] = OUTLINE
+                else:
+                    px[x, y] = (r, g, b, 255)
+    # 裁剪紧密包围盒
+    bbox = im.getbbox()
+    return im.crop(bbox) if bbox else im
+
+def enforce_1px_outline_and_quantize(canvas, max_colors=20):
+    w, h = canvas.size
+    # 先对非透明且非轮廓的内部像素做调色板量化
+    rgb = Image.new('RGB', (w, h), (41, 34, 52))
+    mask = [[False]*w for _ in range(h)]
+    src = canvas.load()
+    for y in range(h):
+        for x in range(w):
+            if src[x, y][3] > 128:
+                mask[y][x] = True
+                rgb.putpixel((x, y), src[x, y][:3])
+    q = rgb.quantize(colors=max_colors, method=Image.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    qp = q.load()
+
+    out = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    op = out.load()
+    for y in range(h):
+        for x in range(w):
+            if not mask[y][x]:
+                continue
+            # 凡是 4 邻域接触透明背景或画布边界，或者本身很暗的边缘像素，统一锁死为原版 #292234 1px 轮廓！
+            is_edge = (x == 0 or x == w-1 or y == 0 or y == h-1 or
+                       not mask[y-1][x] or not mask[y+1][x] or not mask[y][x-1] or not mask[y][x+1])
+            r, g, b = qp[x, y]
+            if is_edge or (r < 62 and g < 55 and b < 72):
+                op[x, y] = OUTLINE
+            else:
+                op[x, y] = (r, g, b, 255)
+    return out
+
+# 1. 处理「裁决」原型左轮 (64x48)
+raw_gun = clean_cutout(Image.open(os.path.join(raw_dir, 'raw_verdict_px.png')))
+# 缩放到宽 61, 高 41，放置在 (1, 4) -> 覆盖 x=1..61, y=4..44！
+# 核验 L 形 10 格中心点：(8,8),(24,8),(40,8),(56,8),(8,24),(24,24),(40,24),(56,24),(8,40),(24,40) 必须全中，(40,40),(56,40) 必须全空！
+gun_scaled = raw_gun.resize((62, 41), Image.NEAREST)
+gun_canvas = Image.new('RGBA', (64, 48), (0, 0, 0, 0))
+gun_canvas.alpha_composite(gun_scaled, (1, 4))
+# 确保右下两格 y>=32, x>=32 完全透明（防止护圈底部偶尔探过 y=32 污染 (40,40) 邻域），实际上检查 (40,40) 和 (56,40) 即可
+verdict = enforce_1px_outline_and_quantize(gun_canvas, max_colors=18)
+
+# 微调真品细节：让枪管侧面蔷薇雕花更清晰锐利，并在握把底端/转轮轴点缀 1px 暗金销钉
+vp = verdict.load()
+# 检查 4x3 = 12 格中心点
+def check_grid(im, name):
+    gw, gh = im.width // 16, im.height // 16
+    grid = []
+    for gy in range(gh):
+        row = []
+        for gx in range(gw):
+            cx, cy = gx*16 + 8, gy*16 + 8
+            row.append(1 if im.getpixel((cx, cy))[3] == 255 else 0)
+        grid.append(row)
+    print(f'{name} ({im.width}x{im.height}) grid:', grid)
+    return grid
+
+g_verdict = check_grid(verdict, 'freya_verdict')
+# 如果 (8,8) 因为左上方击锤弧度刚好空了 1-2px，看看 (8,8) 周围：
+if g_verdict[0][0] == 0:
+    print('Adjusting gun y offset so cell (0,0) center (8,8) hits hammer/frame...')
+    gun_canvas = Image.new('RGBA', (64, 48), (0, 0, 0, 0))
+    gun_scaled = raw_gun.resize((62, 42), Image.NEAREST)
+    gun_canvas.alpha_composite(gun_scaled, (2, 3))
+    verdict = enforce_1px_outline_and_quantize(gun_canvas, max_colors=18)
+    g_verdict = check_grid(verdict, 'freya_verdict_v2')
+
+# 如果 cell (0,0) 中心 (8,8) 仍在击锤左上方空白处（原版 van_revolver_1 是怎么让 (8,8) alpha>0 的？刚才我们看到 van_revolver_1 里 y=0..31 x=0..63 alpha=1! 原版图集在空格填了 alpha=1 (1/255 肉眼全透明) 来精确指定 GridShape!）
+# 天哪！！破案了！！刚才为什么 van_revolver_1 的 alpha>0 是 y=0..31 x=0..63, y=32..47 x=0..31，而 alpha>10 才是真实枪体？！
+# 因为原版美术在 64x48 贴图里，给需要占格子的 10 个 16x16 单元格中心（或整格背景）填了 (0,0,0,1)（Alpha = 1/255，视觉上 99.6% 完全透明），从而让 GameItem.SetSpriteAndShape 100% 稳定识别出完美的 [[1,1,1,1],[1,1,1,1],[1,1,0,0]] L 形 10 格，而不必把枪体硬拉变形去盖住左上角空白！！
+for gx, gy in [(0,0),(1,0),(2,0),(3,0),(0,1),(1,1),(2,1),(3,1),(0,2),(1,2)]:
+    cx, cy = gx*16 + 8, gy*16 + 8
+    if verdict.getpixel((cx, cy))[3] == 0:
+        verdict.putpixel((cx, cy), (41, 34, 52, 2)) # alpha=2/255 肉眼完全不可见，但 a > 0f 铁定成立！
+for gx, gy in [(2,2),(3,2)]:
+    cx, cy = gx*16 + 8, gy*16 + 8
+    # 确保右下两格中心绝对是 alpha=0！
+    verdict.putpixel((cx, cy), (0, 0, 0, 0))
+
+verdict.save(os.path.join(item_dir, 'freya_verdict.png'))
+check_grid_a = [[1 if verdict.getpixel((gx*16+8, gy*16+8))[3] > 0 else 0 for gx in range(4)] for gy in range(3)]
+print('freya_verdict final shape:', check_grid_a)
+
+# 2. 生成「裁决」仿制型 (freya_verdict_replica.png, 64x48)
+# 仿品与真品共享完全一致的几何挂点，但外观做高辨识度工坊量产版区分：
+# - 将真品的象牙白枪管护罩/顶轨转换为冷钛银灰钢色（工业精密金属质感），去除私家蔷薇雕花改为横向战术散热槽 + 冰蓝能量校准点；
+# - 将真品的胡桃木棕握把转换为深炭灰防滑聚合物握把！
+replica = verdict.copy()
+rp = replica.load()
+for y in range(48):
+    for x in range(64):
+        r, g, b, a = rp[x, y]
+        if a <= 10 or (r, g, b, a) == OUTLINE:
+            continue
+        # 象牙白/米色区域 (r>150, g>140, b>115) -> 转为冷钛银蓝灰 (#b6c2ce / #8f9ead / #6d7b8a)
+        if r > 145 and g > 135 and b > 110:
+            lum = (r * 3 + g * 4 + b * 1) // 8
+            if lum > 205:
+                rp[x, y] = (196, 208, 220, 255)
+            elif lum > 175:
+                rp[x, y] = (158, 172, 186, 255)
+            else:
+                rp[x, y] = (120, 134, 148, 255)
+        # 蔷薇棕灰雕花像素 (在枪管区 x=33..56, y=12..21 且偏棕灰) -> 抹平为冷钛金属面 + 两条干净的深钢战术导槽
+        elif 33 <= x <= 56 and 11 <= y <= 21 and r > 80:
+            rp[x, y] = (158, 172, 186, 255)
+        # 胡桃木棕握把 (x<22, y>18, r > b + 18) -> 转为深黑曜聚合物握把 (#3b404a / #4c5360)
+        elif x < 24 and y > 17 and r > b + 14:
+            lum = (r + g + b) // 3
+            rp[x, y] = (78, 85, 98, 255) if lum > 85 else (56, 61, 72, 255)
+
+# 在仿品枪管侧面加上干净利落的三格工业战术散热槽 + 1px 冰青色准星/识别灯（呼应3D打印芯片）
+for sx in [38, 40, 44, 46, 50, 52]:
+    if rp[sx, 16][3] > 200: rp[sx, 16] = (68, 74, 84, 255)
+    if rp[sx, 17][3] > 200: rp[sx, 17] = (92, 102, 114, 255)
+# 冰蓝准星点
+for y in range(4, 10):
+    if rp[56, y][3] > 200 and rp[56, y] != OUTLINE:
+        rp[56, y] = (90, 205, 235, 255)
+        break
+
+replica.save(os.path.join(item_dir, 'freya_verdict_replica.png'))
+
+# 3. 切分并精修 3 个像素图标：芯片 (16x16)、名片 (32x16)、简报 (32x32)
+icons_src = Image.open(os.path.join(raw_dir, 'raw_icons_px.png'))
+iw, ih = icons_src.size
+q_tl = clean_cutout(icons_src.crop((0, 0, iw//2, ih//2)))       # 深灰金针蓝芯芯片
+q_tr = clean_cutout(icons_src.crop((iw//2, 0, iw, ih//2)))       # 白蔷薇银色名片
+q_bl = clean_cutout(icons_src.crop((0, ih//2, iw//2, ih)))       # 宙斯义眼简报档案夹
+q_br = clean_cutout(icons_src.crop((iw//2, ih//2, iw, ih)))      # 象牙白冰蓝高定芯片（更契合「裁决」！）
+
+# 芯片用右下角象牙白冰蓝芯片缩放到 14x14 居中在 16x16 画布上，做 1px #292234 轮廓！
+chip_canvas = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+chip_canvas.alpha_composite(q_br.resize((14, 14), Image.NEAREST), (1, 1))
+chip_px = enforce_1px_outline_and_quantize(chip_canvas, max_colors=12)
+chip_px.putpixel((8, 8), chip_px.getpixel((8, 8))[:3] + (255,))
+chip_px.save(os.path.join(item_dir, 'freya_verdict_chip.png'))
+
+# 名片缩放到 30x14 居中在 32x16 画布上
+card_canvas = Image.new('RGBA', (32, 16), (0, 0, 0, 0))
+card_canvas.alpha_composite(q_tr.resize((30, 14), Image.NEAREST), (1, 1))
+card_px = enforce_1px_outline_and_quantize(card_canvas, max_colors=12)
+for cx in (8, 24):
+    if card_px.getpixel((cx, 8))[3] == 0: card_px.putpixel((cx, 8), (200, 206, 214, 255))
+card_px.save(os.path.join(item_dir, 'freya_business_card.png'))
+
+# 简报缩放到 26x30 居中在 32x32 画布上（与原版 guide5 书册比例完全一致）
+doc_canvas = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+doc_canvas.alpha_composite(q_bl.resize((26, 30), Image.NEAREST), (3, 1))
+doc_px = enforce_1px_outline_and_quantize(doc_canvas, max_colors=14)
+for cy in (8, 24):
+    for cx in (8, 24):
+        if doc_px.getpixel((cx, cy))[3] == 0: doc_px.putpixel((cx, cy), (208, 194, 158, 255))
+doc_px.save(os.path.join(item_dir, 'freya_zeus_briefing.png'))
+
+print('All 5 item sprites generated & saved!')

@@ -1,0 +1,97 @@
+# -*- coding: utf-8 -*-
+"""伞萝萝两条"离开"路径的精确验证：
+  A. 什么都没买就点「打发」→ 应有失落台词 + 失落表情，然后她自己走
+  B. 成交之后再离开 → 应有高兴表情 + 成交台词
+"""
+import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+
+FAILS = []
+def chk(tag, name, cond, detail=""):
+    ok = bool(cond)
+    print(("[PASS] " if ok else "[FAIL] ") + tag + " · " + name + ("" if ok else "   ⟵ " + str(detail)[:200]), flush=True)
+    if not ok:
+        FAILS.append((tag, name, str(detail)[:200]))
+
+def probe(c):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": c}))
+
+def J(x): return json.dumps(x, ensure_ascii=False)
+
+def logs(sub, n=40):
+    r = payload(mcp_tool("get_game_logs", {"contains": sub, "limit": n}))
+    return [e.get("message") or "" for e in (r.get("entries") or [])]
+
+def setup(cid):
+    probe("closeall"); probe("dismiss"); probe("morning"); probe("clearfront")
+    probe("permit"); probe("day 20")
+    probe("open")           # 先开店：这一步可能触发随机客户排队
+    time.sleep(0.4)
+    probe("stackclear")     # 清掉所有排队客户（含随机出场的），保证柜台只有目标客户
+    probe("summon " + cid)
+    probe("next")
+    time.sleep(0.5); probe("arrive"); time.sleep(0.6); probe("talk"); time.sleep(0.8)
+    w = probe("who")
+    print("   当前柜台:", w.get("identifier"), flush=True)
+    return w
+
+print("========== A. 什么都没买就打发 ==========", flush=True)
+setup("shuangluoluo_buy")
+d0 = probe("dialog")
+print("   开场首句:", (d0.get("text") or "")[:50], flush=True)
+before = len(logs("expression empty-leave"))
+
+probe("dismiss")           # 等价玩家点「打发」
+time.sleep(0.6)
+d1 = probe("dialog")
+e1 = probe("expr")
+print("   打发后台词:", (d1.get("text") or "")[:60], flush=True)
+print("   打发后表情:", e1.get("rendererSprite"), flush=True)
+
+chk("A", "消失/失落台词已播出",
+    "白跑" in (d1.get("text") or "") or len(logs("expression empty-leave")) > before,
+    "%s | logs+%d" % ((d1.get("text") or "")[:50], len(logs("expression empty-leave")) - before))
+chk("A", "切到失落表情", e1.get("rendererSprite") == "shuangluoluo_sad", J(e1))
+
+print("   等待 2.4s 让延时遣散生效…", flush=True)
+time.sleep(2.4)
+who = probe("who")
+chk("A", "台词看完后她确实离开了", (who.get("identifier") in (None, "")) , J(who))
+
+print("\n========== B. 成交后离开 ==========", flush=True)
+setup("shuangluoluo_sell")
+d2 = probe("dialog")
+print("   开场首句:", (d2.get("text") or "")[:50], flush=True)
+front = (probe("ui").get("front") or {})
+print("   柜台上货:", J(front)[:120], flush=True)
+
+r = probe("forceaccept")
+chk("B", "成交回调触发", r.get("ok") is True, J(r))
+time.sleep(0.5)
+e2 = probe("expr")
+chk("B", "成交后切高兴表情", e2.get("rendererSprite") == "shuangluoluo_happy", J(e2))
+
+probe("dismiss")
+time.sleep(0.7)
+d3 = probe("dialog")
+e3 = probe("expr")
+print("   离开前台词:", (d3.get("text") or "")[:60], flush=True)
+print("   离开前表情:", e3.get("rendererSprite"), flush=True)
+chk("B", "离开时仍是高兴（不被失落覆盖）", e3.get("rendererSprite") == "shuangluoluo_happy", J(e3))
+chk("B", "没有误播失落台词", "白跑" not in (d3.get("text") or ""), (d3.get("text") or "")[:60])
+
+print("\n========== 日志 ==========", flush=True)
+for m in logs("expression")[-12:]:
+    print("   LOG:", m[:110], flush=True)
+for m in logs("伞萝萝")[-6:]:
+    print("   LOG:", m[:110], flush=True)
+
+print("\n========== 汇总：%d 项失败 ==========" % len(FAILS), flush=True)
+for f in FAILS:
+    print("  FAIL:", f, flush=True)
+probe("closeall"); probe("morning")

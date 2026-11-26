@@ -1,0 +1,156 @@
+# -*- coding: utf-8 -*-
+"""把 texts_raw.json 排成一份可直接改写的中文文案总表（Markdown）。
+
+正文只收玩家看得见的文本（台词 / 选项 / UI 文案 / 角色名 / PaperUI 文档正文 / 模组信息），
+内部日志与代码标识符统一放到最后的附录，避免干扰改写。
+"""
+import io, json, os
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+RAW = os.path.join(DEV, "_debug_archive", "texts_raw.json")
+OUT = os.path.join(DEV, "_debug_archive", "TEXTS-FULL.md")
+
+FILE_DOC = {
+    "FreyaClients.cs": ("B1 初见 + 她的统一身份设定",
+                        "B1（她第一次上门卖外勤遗留手枪）的 4 句开场白、成交/收尾台词、她的名字、拔枪时的统一警告。"),
+    "FreyaStory.cs": ("B2 ~ B7 主线剧情",
+                      "B2 义眼余料、B4 首单验收（交过单/没交单两条）、B5 暗流分叉（承接/拒绝）、B6A 守约清账、B6B 独力解决、B7A 孤品结局、B7B 商业合作结局 —— 全部台词与选项。"),
+    "FreyaGateIntro.cs": ("B3 开门建联（两条分支）",
+                          "许可证下来后她正式上门那一拍：熟人分支 / 新客分支的开场白，收下名片与芯片的选项与回话。"),
+    "FreyaPhone.cs": ("电话专线 7712",
+                      "拨号后的完整对话树：许可被吊销时的冻结期、正常下单（配件包 / 原厂底枪 / 复刻芯片）、排产冷却期、重复挂单拦截。"),
+    "FreyaCourier.cs": ("工坊外勤派送员",
+                        "次日上门送货那位外勤的台词：签收、成交、收尾。"),
+    "FreyaPremium.cs": ("每周三 · 高级货场",
+                        "她定期带货上门那一拍的三句开场白与成交/收尾台词。"),
+    "FreyaGunOrder.cs": ("每周五 · 定制派单",
+                         "派单开场、验收台词、收尾台词。"),
+    "FreyaNightly.cs": ("睡前终端 · 雇佣兵引荐服务",
+                        "服务名、夜间回执（次晨简报里那一句）、解锁日志。"),
+    "FreyaWeapons.cs": ("「裁决」系列武器 / 芯片 / 防务采购专员",
+                        "两把自定义左轮与打印芯片的名称与描述、防务采购专员的出价台词、组装配件命名。"),
+    "FreyaModules.cs": ("她手调的自制模组", "模组名称与描述。"),
+    "FreyaBooks.cs": ("PaperUI 书册注册", "名片与调拨单的书册 id/标题。"),
+    "FreyaLocalization.cs": ("UI 文案接管", "睡前服务那条 tooltip 等 UI 文案。"),
+    "business_card.json": ("PaperUI 文档 · 芙蕾雅的名片", "游戏里翻开这张名片看到的全部正文。"),
+    "zeus_briefing.json": ("PaperUI 文档 · 光学冗余件调拨单",
+                           "B5 承接托管后收到的调拨单正文（伪装成企业标准调拨/核销表）。"),
+    "manifest.xml": ("模组信息", "Mod 列表里显示的名字与简介。"),
+    "FreyaStock.cs": ("上货工具（内部）", "内部调试日志。"),
+    "FreyaState.cs": ("剧情状态存取（内部）", "内部日志。"),
+    "FreyaShotgunGuard.cs": ("她在柜台时禁用霰弹枪（内部）", "内部日志。"),
+}
+
+HIDDEN_KINDS = {"内部日志（玩家看不到）", "标识符（勿改）"}
+HIDDEN_FILES = {"FreyaStock.cs", "FreyaState.cs", "FreyaShotgunGuard.cs"}
+
+def main():
+    rows = json.load(io.open(RAW, encoding="utf-8"))
+    visible = [r for r in rows if r["kind"] not in HIDDEN_KINDS and r["file"] not in HIDDEN_FILES]
+    hidden = [r for r in rows if r not in visible]
+
+    order = []
+    for r in visible:
+        if r["file"] not in order:
+            order.append(r["file"])
+    # 按玩家实际遇到的顺序排，而不是文件名首字母
+    PREFERRED = [
+        "FreyaClients.cs",     # B1
+        "FreyaStory.cs",       # B2~B7
+        "FreyaGateIntro.cs",   # B3
+        "FreyaPhone.cs",       # 电话
+        "FreyaCourier.cs",     # 外勤
+        "FreyaPremium.cs",     # 每周三
+        "FreyaGunOrder.cs",    # 每周五
+        "FreyaNightly.cs",     # 睡前
+        "FreyaWeapons.cs",     # 武器/买手
+        "FreyaModules.cs",     # 自制模组
+        "FreyaLocalization.cs",
+        "business_card.json",
+        "zeus_briefing.json",
+        "manifest.xml",
+    ]
+    rank = {f: i for i, f in enumerate(PREFERRED)}
+    order = sorted(order, key=lambda f: rank.get(f, 999))
+
+    by_file = {}
+    for r in visible:
+        by_file.setdefault(r["file"], []).append(r)
+
+    out = []
+    out.append("# 芙蕾雅·柯涅尔（FreyaCornell v0.6.1）文案总表\n")
+    out.append("> 只包含这一个模组的文本。正文 **%d** 条玩家可见文本；内部日志与代码标识符放在最后附录（%d 条，勿改）。\n"
+               % (len(visible), len(hidden)))
+    out.append("\n## 怎么用\n")
+    out.append("""想改哪条，直接回我「编号 + 新文案」即可，例如：
+
+```
+007 换掉重写：有个外勤在站内私自动手，人是我从治安部手里捞回来的，这把枪抵了保释的钱。
+```
+
+想整段重写某一拍，就说「第 2 节 B2 整段重写」并给出新台词顺序。
+
+## 改写注意
+
+1. **编号带「勿改」的不要动**：代码标识符、内部日志，玩家永远看不到，改了会出问题（都放在附录）。
+2. **选项标签**（`[收下零件]` 这种）保留方括号，游戏里渲染成按钮；里面的字随便改。
+3. **NPC 台词里不要写具体价格数字**：价格由游戏系统按物品价值自行计算并显示在面板上，一旦台词里写死数字就会和系统算出来的对不上。这是当前版本特意清掉的。
+4. 单句建议 ≤ 40 个汉字（聊天框一行的量级），超了会折行，不影响显示。
+5. 世界观按你的口径：西方深空科幻 / 空间站企业 / PMC 防务承包商 / 审计合规 / 冷储冗余件；不要中式古风与老当铺市井词。
+""")
+    out.append("\n---\n")
+
+    idx = 0
+    sec = 0
+    for f in order:
+        sec += 1
+        title, desc = FILE_DOC.get(f, (f, ""))
+        out.append("\n## %d. %s　`%s`\n" % (sec, title, f))
+        if desc:
+            out.append("> %s\n" % desc)
+        items = by_file[f]
+        items.sort(key=lambda r: (r["line"], r["text"]))
+        out.append("\n| 编号 | 定位 | 类型 | 原文 |\n|---|---|---|---|\n")
+        for r in items:
+            idx += 1
+            loc = ("%s:%d" % (f, r["line"])) if r["line"] else ("%s → %s" % (f, r["method"]))
+            text = r["text"].replace("|", "\\|").replace("\n", " ")
+            out.append("| %03d | `%s` | %s | %s |\n" % (idx, loc, r["kind"], text))
+        out.append("\n")
+
+    out.append("\n---\n\n## 附：按游戏进度的阅读索引\n")
+    out.append("""| 游戏进度 | 看第几节 |
+|---|---|
+| 第 3 天她第一次上门（B1） | 1 |
+| 第 7 天白送零件（B2） | 2 |
+| 许可证下来后（B3，熟人 / 新客两条） | 2、3 |
+| 交过第一张定制单（B4，交过 / 没交两条） | 2 |
+| 暗流分叉（B5 承接 / 拒绝 → B6A/B6B → B7A/B7B） | 2 |
+| 平时打 7712 订货 | 4 |
+| 次日外勤送货 | 5 |
+| 每周三货场 / 每周五派单 | 6 / 7 |
+| 睡前界面那条服务 | 8 |
+| 两把「裁决」与防务买手 | 9 |
+| 她那几个自制模组 | 10 |
+| 翻名片 / 看调拨单 | 12 / 13 |
+| Mod 列表里的名字与简介 | 14 |
+""")
+
+    csv_path = os.path.join(DEV, "_debug_archive", "TEXTS-FULL.csv")
+    buf = ["编号,定位,类型,原文,新文案（在这里改）"]
+    n = 0
+    for f in order:
+        for r in sorted(by_file[f], key=lambda x: (x["line"], x["text"])):
+            n += 1
+            loc = ("%s:%d" % (f, r["line"])) if r["line"] else ("%s>%s" % (f, r["method"]))
+            def esc(s):
+                return '"' + s.replace('"', '""').replace("\n", " / ") + '"'
+            buf.append(",".join(["%03d" % n, esc(loc), esc(r["kind"]), esc(r["text"]), ""]))
+    io.open(csv_path, "w", encoding="utf-8-sig", newline="\r\n").write("\n".join(buf) + "\n")
+    print("写出 CSV：", csv_path)
+
+    io.open(OUT, "w", encoding="utf-8", newline="\n").write("".join(out))
+    print("写出：", OUT, os.path.getsize(OUT), "bytes | 正文", idx, "条 | 附录", len(hidden), "条")
+
+if __name__ == "__main__":
+    main()

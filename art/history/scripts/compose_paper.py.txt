@@ -1,0 +1,111 @@
+import os
+from PIL import Image, ImageDraw
+
+BASE = r"D:\0TavernWeave\probably-stolen\mods\freya"
+ARCH = os.path.join(BASE, "_debug_archive")
+PAPER = os.path.join(BASE, "Textures", "Paper")
+os.makedirs(PAPER, exist_ok=True)
+
+# 1. freya_card_front.png (720 x 420)
+card_raw = Image.open(os.path.join(ARCH, "raw_card_front.png")).convert("RGBA")
+# raw is 1536 x 1024 (1.5), target is 720 x 420 (1.714) -> center crop height to 1536 / (720/420) = 896
+crop_h = int(round(card_raw.width * 420 / 720))
+top = (card_raw.height - crop_h) // 2
+card_cropped = card_raw.crop((0, top, card_raw.width, top + crop_h)).resize((720, 420), Image.Resampling.LANCZOS)
+# 稍微加深右侧拉丝金属区域亮度对比（叠加一层 45% 深岩蓝半透明蒙版在 x>212 区域，确保浅色 TMP 字体 100% 高对比清晰）
+overlay = Image.new("RGBA", (720, 420), (0, 0, 0, 0))
+od = ImageDraw.Draw(overlay)
+od.rectangle([212, 0, 720, 420], fill=(14, 19, 28, 125))
+card_front = Image.alpha_composite(card_cropped, overlay).convert("RGB")
+card_front.save(os.path.join(PAPER, "freya_card_front.png"), "PNG", optimize=True)
+
+# 2. freya_card_back.png (720 x 420) - 精致冷银灰坐标网格+微缩芯片频谱背板
+back = Image.new("RGB", (720, 420), (232, 237, 244))
+bd = ImageDraw.Draw(back)
+for gx in range(20, 700, 20):
+    bd.line([(gx, 20), (gx, 400)], fill=(218, 225, 235), width=1)
+for gy in range(20, 400, 20):
+    bd.line([(20, gy), (700, gy)], fill=(218, 225, 235), width=1)
+bd.rectangle([16, 16, 703, 403], outline=(110, 132, 160), width=2)
+bd.rectangle([22, 22, 697, 397], outline=(170, 185, 205), width=1)
+bd.rectangle([16, 16, 703, 22], fill=(61, 110, 165))
+# 底部精密条形码装饰带 (y=362..382, x=480..675)
+pattern = [3,2,1,2,4,1,1,3,2,1,2,3,1,2,4,2,1,1,3,2,1,3]
+cx = 500
+for idx, pw in enumerate(pattern):
+    if idx % 2 == 0:
+        bd.rectangle([cx, 364, cx + pw * 2, 382], fill=(60, 78, 102))
+    cx += pw * 2 + 2
+back.save(os.path.join(PAPER, "freya_card_back.png"), "PNG", optimize=True)
+
+# 3. freya_zeus_page1.png (680 x 860, design 340 x 430, scale 2x)
+zeus_raw = Image.open(os.path.join(ARCH, "raw_zeus_schematic.png")).convert("RGBA")
+# 取原图中间义眼主体区域 (y=90..870 of 1024x1536) 等比缩放到宽度 620，放入第 1 页上半插图框 (y=116..376 in 680x860, i.e., design y=58..188)
+eye_crop = zeus_raw.crop((20, 105, 1004, 855))
+target_w = 616
+target_h = int(round(eye_crop.height * (target_w / eye_crop.width)))
+eye_resized = eye_crop.resize((target_w, target_h), Image.Resampling.LANCZOS)
+# 若高度超过 252px，居中裁到 252px
+if eye_resized.height > 252:
+    ey_top = (eye_resized.height - 252) // 2
+    eye_resized = eye_resized.crop((0, ey_top, target_w, ey_top + 252))
+
+p1 = Image.new("RGB", (680, 860), (236, 240, 246))
+d1 = ImageDraw.Draw(p1)
+# 深海蓝档案顶栏 (y=0..104 -> design y=0..52)
+d1.rectangle([0, 0, 680, 104], fill=(24, 34, 48))
+d1.rectangle([0, 104, 680, 110], fill=(70, 130, 190))
+# 外框线
+d1.rectangle([24, 122, 656, 804], outline=(145, 160, 180), width=2)
+# 贴入 AI 生成的高精度义眼剖面蓝图 (x=32, y=126..378 -> design y=63..189)
+p1.paste(eye_resized.convert("RGB"), (32, 126))
+d1.rectangle([32, 126, 32 + target_w, 126 + eye_resized.height], outline=(120, 145, 175), width=2)
+
+# 下方参数区背景条纹分隔 (design y=195..318 -> px y=390..636)
+d1.line([(44, 636), (636, 636)], fill=(175, 188, 204), width=2)
+
+# 底部绘制精致热失控对比曲线框 (design y=340..398 -> px y=680..796, x=320..632 -> design x=160..316)
+# 左侧 design x=30..158 留给图例文字，右侧 design x=165..315 画曲线图，图文左右分栏绝不重叠！
+gx0, gy0, gx1, gy1 = 336, 654, 634, 788
+d1.rectangle([gx0, gy0, gx1, gy1], fill=(226, 232, 241), outline=(140, 156, 178), width=2)
+for k in range(1, 4):
+    yy = gy0 + (gy1 - gy0) * k // 4
+    d1.line([(gx0, yy), (gx1, yy)], fill=(205, 214, 226), width=1)
+# 安全阈值红虚线
+thresh_y = gy0 + 44
+for xx in range(gx0 + 4, gx1 - 4, 12):
+    d1.line([(xx, thresh_y), (min(xx + 7, gx1 - 4), thresh_y)], fill=(200, 72, 56), width=2)
+# 原型机热失控红曲线（指数上升越过阈值）與校准后稳压蓝曲线（平缓收敛在阈值下）
+pts_red = []
+pts_blue = []
+steps = 60
+for i in range(steps + 1):
+    t = i / steps
+    px = gx0 + 8 + t * (gx1 - gx0 - 16)
+    py_red = (gy1 - 10) - (t ** 2.15) * (gy1 - gy0 - 22)
+    py_blue = (gy1 - 10) - (1 - (1 - t) ** 2.2) * 58
+    pts_red.append((px, py_red))
+    pts_blue.append((px, py_blue))
+d1.line(pts_blue, fill=(58, 120, 188), width=3)
+d1.line(pts_red, fill=(204, 52, 46), width=3)
+# 顶底页脚深色条（让底部白色/浅蓝页码指示器清晰可读）
+d1.rectangle([0, 812, 680, 860], fill=(24, 34, 48))
+p1.save(os.path.join(PAPER, "freya_zeus_page1.png"), "PNG", optimize=True)
+
+# 4. freya_zeus_page2.png (680 x 860)
+p2 = Image.new("RGB", (680, 860), (236, 240, 246))
+d2 = ImageDraw.Draw(p2)
+d2.rectangle([0, 0, 680, 76], fill=(24, 34, 48))
+d2.rectangle([0, 76, 680, 82], fill=(70, 130, 190))
+d2.rectangle([24, 98, 656, 796], outline=(145, 160, 180), width=2)
+# 批次信息框 (design y=82..122 -> px 164..244)
+d2.rectangle([48, 164, 632, 244], fill=(224, 231, 242), outline=(155, 172, 194), width=2)
+# 主管批注框 (design y=132..275 -> px 264..550)
+d2.rectangle([48, 264, 632, 550], fill=(243, 246, 250), outline=(165, 180, 198), width=2)
+d2.rectangle([48, 264, 56, 550], fill=(61, 110, 165))
+# 芙蕾雅手记签章框 (design y=290..375 -> px 580..750)
+d2.rectangle([48, 580, 632, 750], fill=(228, 234, 243), outline=(140, 158, 182), width=2)
+d2.rectangle([0, 812, 680, 860], fill=(24, 34, 48))
+p2.save(os.path.join(PAPER, "freya_zeus_page2.png"), "PNG", optimize=True)
+
+print("Composed all 4 high-res PaperUI textures successfully!")

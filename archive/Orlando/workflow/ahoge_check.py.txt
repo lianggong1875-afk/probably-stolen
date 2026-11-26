@@ -1,0 +1,17 @@
+# -*- coding: utf-8 -*-
+"""检查头顶呆毛是否完整（4x 近邻放大，深色衬底）。"""
+import os
+from PIL import Image
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+OUT = os.path.join(DEV, "Textures", "new_char_portraits")
+WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_work")
+im = Image.open(os.path.join(OUT, "char_portrait.png")).convert("RGBA")
+box = (500, 0, 810, 150)
+cell = im.crop(box)
+z = cell.resize((cell.size[0] * 4, cell.size[1] * 4), Image.Resampling.NEAREST)
+bg = Image.new("RGBA", z.size, (35, 40, 46, 255))
+bg.alpha_composite(z)
+p = os.path.join(WORK, "ahoge_check.png")
+bg.convert("RGB").save(p)
+print(p, bg.size)

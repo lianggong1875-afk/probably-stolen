@@ -1,0 +1,23 @@
+# 《深空当铺：可能是群友》0.7.0｜唯一进度与交接
+
+[工作区规则](../AGENTS.md) · [开发流程](../共享开发/开发流程与经验.md) · [模组清单](manifest.xml)
+
+## 当前状态
+
+- 工程身份 `freya_cornell`，运行入口 `DeepSpacePawn.dll`，清单无额外能力声明；活跃角色是芙蕾雅·柯涅尔、伞萝萝、塞壬。不要用旧名 `FreyaCornell.dll`，不要把奥兰多、银狼、电玩光盘或电玩开发桥工件放入活动目录。奥兰多原文件及过程稿见 [奥兰多档案](archive/Orlando/ORLANDO_PROFILE.md)，不是新角色接入任务。
+- 迁移不改源码或游戏内容。[清理后重建的 DLL](build/migration-final/DeepSpacePawn.dll) 由 22 个源文件独立编译，SHA256 `5FAE5F9DBBA6EBEFF5D40B7C75F7E7044538A2D23A6237071E1FF5AFF3FC8EEB`，与 [已安装 DLL](<D:/steam/steamapps/common/Probably Stolen/Mods/DeepSpacePawn/DeepSpacePawn.dll>) 相同。只证明产物相同，不声称当前已加载或 v0.7.0 已验收。
+- 写作资料在 `writing/`： [芙蕾雅角色底稿](writing/CHARACTER-BRIEF-FILLED.docx)、[塞壬角色底稿](writing/SIREN-BRIEF-FILLED.docx)、[文案原件](writing/TEXTS-FULL.docx)、[历史重写版](writing/TEXTS-FULL-重写版.docx) 和 [可检索文案](writing/TEXTS-FULL.md)。历史草稿和底稿不自动回写游戏。工程建模见 [芙蕾雅设计](docs/DESIGN-FREYA.md)、[剧情路线](docs/STORYLINE-FREYA.md)、[角色扩展](docs/EXTENDING.md)。
+
+## 继承经验与验证边界
+
+- [入口](src/FreyaModCore.cs#L25-L94)先注册角色/资产，再挂来客、读档等生命周期；记得成对解绑，不重复执行 loader 已处理的 `PatchAll`。判断冷启和热更分别走哪条 [生命周期](src/FreyaModCore.cs#L101-L130)；报热重载成功也不能替代冷启动。
+- [v0.6.1 历史基线](evidence/ACCEPTANCE-v0.6.1-full.md)是 22 组 / 119 条断言，不是 0.7.0 证据。[历史断言数据](evidence/v061/full_live_matrix_v061.json)、[回归补充](evidence/v061/full_regression_v061.json)、[人工游览记录](evidence/v061/human_tour_report.json)分层保存。选项回调要在推进前补齐目标节点；白名单只在该 ID 上幂等；原版打印机要看 `READY→WORKING→READY` 整条链，不用强制产出代验。
+- 旧原版对照曾见 `DismissCurrentClient` 走 `OnDismiss`，不保证执行 `SetEndAction`，强制清场甚至可让原版 `scavGeneral` 空面板。保留此方法论：分自然离场/强制离场/纯展示探针，观察解绑、重复进入和延迟事件。不要以旧反编译替代实际宿主版本。电话条目要查实际注册表和可见 UI，不能从注册成功推断一定可拨、可下单。
+- [历史 v0.2 验收](evidence/ACCEPTANCE-v0.2.md)与 `archive/recovery/` 仅用于追溯。历史稿或调试 `.txt` 可能含旧绝对路径和危险操作；不运行，不用其授权替代当前约定。
+
+## 本次交接
+
+- **本次目标**：将群友项目从旧混放目录迁成独立工程，保留角色、素材、历史验收和可编辑文案。
+- **完成了什么**：复制并校验活动输入与归档；按角色和模组归属拆分旧调试资料；单独重建 `DeepSpacePawn.dll`，本地哈希与已装副本相同。没有启动、部署或碰存档。
+- **遗留什么**：迁移不包含 v0.7.0 游戏实测；旧基线不覆盖伞萝萝、塞壬全部当前行为，也没有这次的人工验收。
+- **下一步从哪继续**：有群友需求时先确认具体角色或流程，从 [入口](src/FreyaModCore.cs#L25-L94)读到实际注册/API，再复验该子流程。若约真机，先重新发现桥接与加载身份，并按隔离 Slot 1 规则取证；不要因电玩待验就改群友。

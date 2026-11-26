@@ -1,0 +1,50 @@
+# -*- coding: utf-8 -*-
+"""测量 raw_base.png：非白 bbox、四周接触情况、并给出候选面部框。"""
+import os
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "_work")
+p = os.path.join(WORK, "raw_base.png")
+im = Image.open(p).convert("RGB")
+W, H = im.size
+px = im.load()
+
+
+def is_white(x, y, tol=8):
+    r, g, b = px[x, y]
+    return r >= 255 - tol and g >= 255 - tol and b >= 255 - tol
+
+
+l, t, r, b = W, H, -1, -1
+for y in range(H):
+    for x in range(W):
+        if not is_white(x, y):
+            if x < l:
+                l = x
+            if x > r:
+                r = x
+            if y < t:
+                t = y
+            if y > b:
+                b = y
+print("size", (W, H))
+print("content bbox", (l, t, r, b), "w=%d h=%d" % (r - l + 1, b - t + 1))
+
+for name, cond in (("top row", lambda x, y: y == 0), ("bottom row", lambda x, y: y == H - 1),
+                   ("left col", lambda x, y: x == 0), ("right col", lambda x, y: x == W - 1)):
+    cnt = 0
+    if name.endswith("row"):
+        y = 0 if name == "top row" else H - 1
+        cnt = sum(1 for x in range(W) if not is_white(x, y))
+    else:
+        x = 0 if name == "left col" else W - 1
+        cnt = sum(1 for y in range(H) if not is_white(x, y))
+    print("%-11s non-white px = %d" % (name, cnt))
+
+# 行/列投影，帮助定位五官
+print("\n每 32px 行的非白起始/结束 x（用于定位头肩）:")
+for y0 in range(0, H, 64):
+    xs = [x for x in range(W) if not is_white(x, y0)]
+    if xs:
+        print("  y=%4d  x:[%4d..%4d]  n=%4d" % (y0, xs[0], xs[-1], len(xs)))

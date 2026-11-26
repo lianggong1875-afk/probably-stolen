@@ -1,0 +1,78 @@
+# -*- coding: utf-8 -*-
+"""真机验证：芙蕾雅在柜台时霰弹枪拿不起来；其它角色不受影响。"""
+import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+
+def probe(cmd):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": cmd}))
+
+def P(label, r):
+    print(label, "->", json.dumps(r, ensure_ascii=False)[:300], flush=True)
+
+def to_counter(cid):
+    probe("morning"); probe("stackclear")
+    probe("summon " + cid); probe("open"); probe("next")
+    time.sleep(0.5); probe("arrive"); time.sleep(0.6); probe("talk"); time.sleep(0.7)
+    return probe("dialog")
+
+FAILS = []
+def chk(tag, name, cond, detail=""):
+    ok = bool(cond)
+    print(("[PASS] " if ok else "[FAIL] ") + tag + " " + name + ("  " + str(detail)[:180] if not ok else ""), flush=True)
+    if not ok:
+        FAILS.append((tag, name, str(detail)[:180]))
+
+print("===== 无客户时：应可拿枪 =====", flush=True)
+probe("morning"); probe("permit"); probe("day 3"); probe("reset_freya")
+P("canpickup(空店)", probe("canpickup"))
+
+print("\n===== 芙蕾雅在柜台：应拿不起来 =====", flush=True)
+probe("gen")
+d = to_counter("freya_story")
+P("首句", d)
+cp = probe("canpickup")
+P("canpickup(芙蕾雅)", cp)
+chk("guard", "芙蕾雅在柜台时 CanPickup == false", cp.get("canPickup") is False, json.dumps(cp, ensure_ascii=False))
+
+before = probe("dialog")
+P("shoot 尝试", probe("shoot"))
+time.sleep(1.0)
+after = probe("dialog")
+who = probe("who")
+chk("guard", "开火被拦截（她仍在柜台，未被打走）", (who.get("identifier") == "freya_story"),
+    "who=%s before=%s after=%s" % (who.get("identifier"), (before.get("text") or "")[:30], (after.get("text") or "")[:30]))
+logs = payload(mcp_tool("get_game_logs", {"contains": "shotgun shot suppressed", "limit": 10}))
+sup = len(logs.get("entries") or [])
+chk("guard", "日志记录了一次拦截", sup >= 1, "count=%d" % sup)
+
+print("\n===== 派送员在柜台：应不受影响 =====", flush=True)
+d2 = to_counter("freya_courier")
+P("派送员首句", d2)
+cp2 = probe("canpickup")
+P("canpickup(派送员)", cp2)
+chk("scope", "派送员在柜台时 CanPickup == true", cp2.get("canPickup") is True, json.dumps(cp2, ensure_ascii=False))
+
+print("\n===== 防务采购专员：应不受影响 =====", flush=True)
+d3 = to_counter("freya_arms_connoisseur")
+P("买手首句", d3)
+cp3 = probe("canpickup")
+P("canpickup(买手)", cp3)
+chk("scope", "防务买手在柜台时 CanPickup == true", cp3.get("canPickup") is True, json.dumps(cp3, ensure_ascii=False))
+
+print("\n===== 普通原版客户：应不受影响 =====", flush=True)
+probe("morning"); probe("stackclear")
+probe("summon scavGeneral"); probe("open"); probe("next")
+time.sleep(0.5); probe("arrive"); time.sleep(0.6)
+cp4 = probe("canpickup")
+P("canpickup(普通客户)", cp4)
+chk("scope", "普通客户 CanPickup 不受影响", cp4.get("canPickup") is True, json.dumps(cp4, ensure_ascii=False))
+
+probe("morning"); probe("closeall")
+print("\n===== 汇总：%d 项失败 =====" % len(FAILS), flush=True)
+for f in FAILS:
+    print("  FAIL:", f, flush=True)

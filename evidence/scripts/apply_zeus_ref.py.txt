@@ -1,0 +1,141 @@
+from PIL import Image, ImageDraw
+import os
+
+zeus_ref_path = r'C:\Users\qianxia1\AppData\Local\Deepseek Harness EAC\dpx\dsh-environments\eac-beta\dsh-home\attachments\v1\objects\d8\d865ad156c8c8b928556ebf34bbab6cd3651901bafcade4eef648707257ec2a1'
+base = r'D:\0TavernWeave\probably-stolen\mods\freya'
+paper_dir = os.path.join(base, 'Textures', 'Paper')
+item_dir = os.path.join(base, 'Textures', 'Items')
+
+ref = Image.open(zeus_ref_path).convert('RGBA')
+print('Zeus ref size:', ref.size, 'bbox:', ref.getbbox())
+
+OUTLINE = (41, 34, 52, 255) # 原版 #292234
+
+# 1. 将 246x225 的「宙斯」原设图像素化为 96x88 逻辑像素（在 170x215 的简报 P1 逻辑画布上半幅正中央占 96x88，放大 4x 即 384x352，每一颗像素都是锐利 4x4 方块，与整页 4x 像素密度 100% 严丝合缝！）
+bbox = ref.getbbox()
+ref_crop = ref.crop(bbox)
+
+def pixelize_zeus(src_rgba, target_w, target_h, n_colors=14):
+    # 先用 BOX 采样提取干净色块，再用 alpha 阈值硬切边缘，杜绝半透明毛边
+    resized = src_rgba.resize((target_w, target_h), Image.BOX)
+    rp = resized.load()
+    mask = [[False]*target_w for _ in range(target_h)]
+    rgb = Image.new('RGB', (target_w, target_h), (214, 200, 168))
+    for y in range(target_h):
+        for x in range(target_w):
+            r, g, b, a = rp[x, y]
+            if a >= 115:
+                mask[y][x] = True
+                # 若原像素接近纯黑描边，归入原版深色轮廓色系
+                if r < 48 and g < 48 and b < 52:
+                    rgb.putpixel((x, y), (41, 34, 52))
+                else:
+                    rgb.putpixel((x, y), (r, g, b))
+    q = rgb.quantize(colors=n_colors, method=Image.FASTOCTREE, dither=Image.Dither.NONE).convert('RGB')
+    qp = q.load()
+    out = Image.new('RGBA', (target_w, target_h), (0, 0, 0, 0))
+    op = out.load()
+    for y in range(target_h):
+        for x in range(target_w):
+            if not mask[y][x]:
+                continue
+            edge = (x == 0 or x == target_w-1 or y == 0 or y == target_h-1 or
+                    not mask[y-1][x] or not mask[y+1][x] or not mask[y][x-1] or not mask[y][x+1])
+            r, g, b = qp[x, y]
+            if edge or (r < 55 and g < 50 and b < 58):
+                op[x, y] = OUTLINE
+            else:
+                op[x, y] = (r, g, b, 255)
+    return out
+
+zeus_96 = pixelize_zeus(ref_crop, 96, 88, n_colors=16)
+
+# 2. 重构 170x215 逻辑像素的 freya_zeus_page1，保留旧档案纸边框、四角微缩检测框与引线，将中央旧机械镜头干净擦除为档案纸网格底纹，再嵌入正宗像素化「宙斯」义眼！
+p1_full = Image.open(os.path.join(paper_dir, 'freya_zeus_page1.png')).convert('RGBA')
+p1_1x = p1_full.resize((170, 215), Image.NEAREST)
+pp = p1_1x.load()
+
+# 采样原简报泛黄羊皮纸的亮色/暗纹色，铺满中央插图区 (x=32..138, y=10..114) 擦除旧镜头，同时保护四角小框：
+# 左上小框 x=7..39, y=8..38; 右上小框 x=131..162, y=8..38; 左下小框 x=7..35, y=82..114; 右下小框 x=131..162, y=88..114
+PAPER_A = (210, 195, 162, 255)
+PAPER_B = (203, 188, 155, 255)
+GRID_LN = (190, 175, 143, 255)
+LINE_DK = (118, 106, 86, 255)
+
+def in_corner_box(x, y):
+    if x <= 40 and y <= 39: return True
+    if x >= 130 and y <= 39: return True
+    if x <= 36 and y >= 81: return True
+    if x >= 130 and y >= 87: return True
+    return False
+
+for y in range(8, 116):
+    for x in range(8, 162):
+        if in_corner_box(x, y):
+            continue
+        # 绘制细微复古工程坐标纸底纹
+        if x % 12 == 0 or y % 12 == 0:
+            pp[x, y] = GRID_LN
+        else:
+            pp[x, y] = PAPER_A if (x * 3 + y * 5) % 7 != 0 else PAPER_B
+
+# 更新左上角小框 (x=9..37, y=10..36) 内的虹膜特写为「宙斯」同款青绿神经纹虹膜！
+for y in range(12, 35):
+    for x in range(11, 36):
+        dx, dy = x - 23, y - 23
+        d2 = dx*dx + dy*dy
+        if 64 <= d2 <= 95:
+            pp[x, y] = OUTLINE
+        elif 20 <= d2 < 64:
+            pp[x, y] = (58, 98, 92, 255) if (dx*dy + x) % 3 != 0 else OUTLINE
+        elif d2 < 20:
+            pp[x, y] = OUTLINE
+
+# 画四条像素折线标尺引线，从四角检测框指向中央「宙斯」主体
+dr1 = ImageDraw.Draw(p1_1x)
+dr1.line([(40, 24), (52, 24), (58, 30)], fill=LINE_DK)       # 左上 -> 神经导管束
+dr1.line([(130, 24), (118, 24), (112, 30)], fill=LINE_DK)    # 右上 -> 散热峰值监测
+dr1.line([(36, 96), (46, 96), (52, 86)], fill=LINE_DK)       # 左下 -> 青绿虹膜前端
+dr1.line([(130, 100), (118, 100), (112, 90)], fill=LINE_DK)  # 右下 -> 稳压接口
+
+# 将 96x88 的像素「宙斯」叠合到上半幅正中央 (x=37, y=14)！
+p1_1x.alpha_composite(zeus_96, (37, 14))
+
+# 4x 最近邻放大回 680x860 保存！
+p1_4x = p1_1x.resize((680, 860), Image.NEAREST)
+p1_4x.save(os.path.join(paper_dir, 'freya_zeus_page1.png'), optimize=True)
+
+# 3. 同步更新 32x32 背包简报图标 freya_zeus_briefing.png 上的微缩图标（框区域 x=9..25, y=8..19）为白壳+青瞳+金触须像素缩略图！
+brief = Image.open(os.path.join(item_dir, 'freya_zeus_briefing.png')).convert('RGBA')
+bp = brief.load()
+# 清空封面内框 x=10..24, y=9..19 为干净旧纸底色，再叠上 15x13 微缩像素「宙斯」
+for y in range(8, 21):
+    for x in range(9, 26):
+        if x in (9, 25) or y in (8, 20):
+            bp[x, y] = (102, 94, 78, 255)
+        else:
+            bp[x, y] = (212, 198, 162, 255)
+
+zeus_mini = ref_crop.resize((13, 11), Image.BOX)
+mp = zeus_mini.load()
+for my in range(11):
+    for mx in range(13):
+        r, g, b, a = mp[mx, my]
+        if a < 100: continue
+        tx, ty = 11 + mx, 9 + my
+        if r < 60 and g < 60 and b < 60:
+            bp[tx, ty] = OUTLINE
+        elif g > r + 12 and b > r: # 青绿虹膜
+            bp[tx, ty] = (54, 108, 98, 255)
+        elif r > 185 and g > 185 and b > 180: # 白色装甲眼球外壳
+            bp[tx, ty] = (232, 234, 236, 255)
+        elif r > b + 25: # 黄铜金神经触须
+            bp[tx, ty] = (188, 166, 98, 255)
+        else:
+            bp[tx, ty] = (156, 160, 164, 255)
+# 确保微缩眼球左下瞳孔与青绿环清晰可辨
+bp[13, 16] = (236, 238, 240, 255); bp[14, 15] = (236, 238, 240, 255)
+bp[12, 17] = (54, 108, 98, 255); bp[13, 18] = (54, 108, 98, 255); bp[12, 18] = OUTLINE
+brief.save(os.path.join(item_dir, 'freya_zeus_briefing.png'))
+
+print('Updated freya_zeus_page1.png and freya_zeus_briefing.png with authentic Zeus pixel art!')

@@ -1,0 +1,31 @@
+# -*- coding: utf-8 -*-
+"""放大导出某张立绘的面部特写，用于检查差分接缝与五官表现。
+
+用法: python zoom_face.py <png> [scale]
+"""
+import os
+import sys
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "_work")
+FACE = (600, 200, 980, 520)   # 绝对坐标，含双侧鬓发
+
+
+def main():
+    src = sys.argv[1]
+    scale = int(sys.argv[2]) if len(sys.argv) > 2 else 2
+    im = Image.open(src).convert("RGBA")
+    crop = im.crop(FACE)
+    # 透明处铺深灰，避免检查时被白底骗过
+    bg = Image.new("RGBA", crop.size, (35, 40, 46, 255))
+    bg.alpha_composite(crop)
+    out = os.path.join(WORK, "zoom_%s.png" % os.path.splitext(os.path.basename(src))[0])
+    z = bg.convert("RGB").resize((crop.size[0] * scale, crop.size[1] * scale),
+                                 Image.Resampling.NEAREST)
+    z.save(out)
+    print(out, z.size)
+
+
+if __name__ == "__main__":
+    main()

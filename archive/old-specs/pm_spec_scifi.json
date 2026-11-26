@@ -1,0 +1,213 @@
+{
+  "version": "0.6.1",
+  "target_files": [
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaWeapons.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaStory.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaGateIntro.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaPhone.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaCourier.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaLocalization.cs",
+    "D:\\0TavernWeave\\probably-stolen\\mods\\freya\\src\\FreyaState.cs"
+  ],
+  "pitfall_hardening_requirements": {
+    "pitfall_2_save_decoding": "在 FreyaWeapons.cs 的所有可能被读档恢复子物品（UncheckedAccept -> ValidateShapeState / GetSpriteModifiers）触发的 Harmony 补丁中，凡是涉及创建新对象或调用 DirectoryMaster.Item（尤其是 VerdictDisassembleWeaponPatch.Postfix），必须加 `if (SaveManager.IsDecoding) return;` 守卫。",
+    "pitfall_10_14_harmony_try_catch": "FreyaWeapons.cs 中全部 21 个 Harmony 补丁类（包含 VerdictSetRDSModPatch 等所有 Set*Mod / Set*Shape 补丁与 VerdictDisassembleWeaponPatch.Prefix）以及 FreyaLocalization.cs 中 LocHelperGetLocalizedUIPatch、LocHelperGetLocalizedClientNamePatch 的方法体，必须 100% 包裹在 `try { ... } catch (Exception e) { FreyaLog.Error(..., e); }` 中（Prefix 在 catch 后 return true 放行原方法），严禁任何异常冒泡回原版 UI/渲染调用链。",
+    "pitfall_49_explicit_set_shape": "在 FreyaWeapons.CreateVerdictReplicaChip() 调用 SetSpriteAndShapeFromMod 之后，显式补调 `chip.SetShape(new GridShapeBuilder().SetDataFill(1, 1, 1).Build());`（或确认 GridShapeBuilder.SetDataFill(1,1,1) 返回值类型匹配 GameItem.SetShape(GridShapeBuilder / GridShape) 重载，与 GameItem.cs:415 `SetShape(new GridShapeBuilder().SetData(array, num))` 一致），确保即使贴图未命中也拥有合法 1x1 形状。",
+    "client_display_name_cache_refresh": "在 FreyaClients.Register() 或 FreyaWeapons.Register() 完成客户注册后、以及 HotReloadActivate 中，调用 `StoreClientListDict.ClearDisplayNameCache();`，防止热重载或改名后展示柜预测 UI 仍读到旧缓存名。",
+    "state_key_hygiene": "FreyaState.Key 保持 `__freya_state__`（仅读写此单键，绝不写入任何物品 ID 键，避免与 GeneralHelper.GetDisplayNameFromID 冲突）。",
+    "pitfall_16_mod_folder_whitelist": "部署到 `D:\\steam\\steamapps\\common\\Probably Stolen\\Mods\\FreyaCornell` 时，目录内只允许存在：`manifest.xml`、`FreyaCornell.dll`、`Books\\business_card.json`、`Books\\zeus_briefing.json`、`Textures\\freya_portrait.png`、`Textures\\Items\\*.png`、`Textures\\Paper\\*.png`。严禁在 `Mods\\FreyaCornell` 内留下任何 `.bak`、`.orig`、`.py`、`.ps1`、`.cs`、`.pdb` 或 `_debug_archive` 文件夹！"
+  },
+  "exact_copy_spec": {
+    "freya_verdict": {
+      "name": "“裁决”定制重型左轮",
+      "shortDescription": "柯涅尔精密工坊手工配重的 10 毫米象牙白战术左轮。枪身刻着白蔷薇暗纹，配有全套军规导轨与枪口螺纹接口。",
+      "flavorText": "“研发中心只看测试数据，到了外环防区，活下来的只看谁打得准。”",
+      "unitValue": 920,
+      "stats": {
+        "firepower": 88,
+        "style": 85,
+        "reliability": 82,
+        "recoil": 68,
+        "ergonomics": 76,
+        "accuracy": 84,
+        "caliber": 10,
+        "repairability": 85
+      },
+      "condition": "Excellent",
+      "giftedMods": [
+        "rds",
+        "laser2",
+        "match_barrel",
+        "internal_springs_improved"
+      ]
+    },
+    "freya_verdict_replica": {
+      "name": "“裁决”制式左轮",
+      "shortDescription": "按柯涅尔工坊授权图纸 3D 打印组装的量产版左轮。省去了手工雕花和私人配重，但保留了完整的导轨扩展性。",
+      "flavorText": "无序列号外勤批次，结构紧凑、好保养，在私人防务圈子里很抢手。",
+      "unitValue": 580,
+      "stats": {
+        "firepower": 56,
+        "style": 62,
+        "reliability": 60,
+        "recoil": 52,
+        "ergonomics": 58,
+        "accuracy": 62,
+        "caliber": 10,
+        "repairability": 78
+      },
+      "condition": "Good"
+    },
+    "freya_chip_verdict_replica": {
+      "name": "3D 打印机芯片（“裁决”制式左轮）",
+      "shortDescription": "存有“裁决”制式左轮全套图纸的加密芯片。备齐枪械零件、金属锭和电子元件就能直接用 3D 打印机量产。",
+      "unitValue": 520,
+      "recipe": [
+        [
+          "gun_part",
+          4
+        ],
+        [
+          "metal_ingot",
+          2
+        ],
+        [
+          "common_electronic",
+          1
+        ]
+      ],
+      "progress": 60
+    },
+    "freya_arms_connoisseur": {
+      "displayName": "防务采购专员",
+      "faction": "FACTION_UPPER_LEVEL",
+      "budgetExpr": "680 + RNG.GetRandomInt(0, 260) + (StoreStation.Instance != null ? StoreStation.Instance.dayCounter : 1) * 3",
+      "introSets": [
+        [
+          "路过瞥见你柜子里那把带白蔷薇的左轮了——柯涅尔工坊流出来的原型枪？",
+          "能在下城区弄到她的私用测试枪，看来你路子比我想的硬。",
+          "小队下周要进危险区，店里状态好的枪、护甲和子弹，我按上层的价收。"
+        ],
+        [
+          "柜子里那把“裁决”调得真漂亮，上层好几家防务公司的军械官都在找这批货。",
+          "当铺里能摆出这种级别的货，你库里的实战装备肯定也差不了。",
+          "把品相好的枪和子弹拿出来瞧瞧，合适的话我直接给现钱。"
+        ],
+        [
+          "冲着你柜里那把柯涅尔原型左轮进来的。有它镇店，我也懒得再打听你进货路子了。",
+          "护航队明早就出发，我得赶紧补一批靠谱的枪、护甲和子弹。",
+          "下城区那些拼凑的劣质货就别拿出来了，我只看军规正经货。"
+        ]
+      ],
+      "acceptLine": "成色和手感都没毛病，这件我要了。",
+      "rejectLine": "这种拼装杂牌我可不敢用，只收正规枪、护甲和子弹。"
+    },
+    "gate_intro_lines": {
+      "met_before_gate": [
+        "治安部的军火许可批下来了？动作挺快啊。",
+        "那咱们就能正式合作了。重新认识一下，芙蕾雅·柯涅尔。",
+        "我在站里帮雇佣兵小队对接委托，手里常年有定制枪的单子，正缺个手艺靠谱的合作对象。",
+        "名片收好。店里缺原厂底枪或者改装件，直接打上面的加密号码就行。"
+      ],
+      "gunsmith_first_meet": [
+        "听说下城区新开了家懂改枪的当铺，特意过来瞧瞧。",
+        "认识一下，芙蕾雅·柯涅尔，平时在站里帮人调枪，也接外勤小队的委托。",
+        "我手里常年有外勤定制枪的单子，正缺个手艺稳、账目也干净的合作当铺。",
+        "这是我的名片，以后缺原厂底枪或者改装件，直接打上面的加密号码。"
+      ],
+      "choice": "[收下名片和芯片]",
+      "after_take": "另外，我手里也有点人脉。愿意花点钱的话，找我接活的佣兵，我都可以推荐过来看看。"
+    },
+    "courier_lines": {
+      "displayName": "工坊派送员",
+      "openLine": "柯涅尔工坊的交付件，编号和封条都对过了，点一下签个字吧。",
+      "acceptLine": "账清了，签收单我也传回工坊了。",
+      "doneLine": "货交完了，那我先走了。"
+    },
+    "story_b5_b6_b7_lines": {
+      "b2_lines": [
+        "借你这儿站一会儿，右眼散热刚重启，还有点发晕。",
+        "上次那把枪你处理得挺干净，没在街区留什么记录。",
+        "我以前在上层研发中心带测试，最看不得好枪被外行糟蹋。",
+        "这几个是工坊换下来的好零件，放我那儿也是吃灰，送你了。",
+        "等你把正规军火许可办下来，咱们再聊长期合作的事。"
+      ],
+      "b2_choice": "[收下零件]",
+      "b2_reply": "不用客气，先把店里的生意跑顺了再说。",
+      "b5_lines": [
+        "今天不谈生意。有箱不方便见光的东西，想先在你这儿藏几天。",
+        "当年离开上层研发中心时，我把一块实验用的义眼核心留在了右眼里。",
+        "东西好用，就是一高负荷就发烫。老上司刚借着报废的名义，帮我从冷库偷调了套散热零件。",
+        "这批零件还挂着公司的资产编号，直接寄去我工坊，查账的马上就找上门。",
+        "我想把假单子和铅封箱先寄存在你这儿避两天风头，等我把运单记录抹掉就来取，定金现在给。"
+      ],
+      "b5_choice_help": "[帮她藏几天（收下 300₵ 定金）]",
+      "b5_reply_help": "谢了。定金和单子收好，封条别碰，等运单记录清完我就来结尾款。",
+      "b5_choice_refuse": "[拒绝，不想惹上层公司的麻烦]",
+      "b5_replies_refuse": [
+        "理解，开当铺确实没必要去趟大公司的浑水。",
+        "我改走外环中转仓多绕一圈就是了，不影响咱们平时合作。"
+      ],
+      "b5_fallback_note_body": "「ZEUS-01」散热零件调拨单。\n封条别拆，记录清干净我就来取。—— F.C.",
+      "b5_fallback_note_title": "「ZEUS-01」内部调拨单",
+      "b5_fallback_note_author": "后勤调度组",
+      "b6a_lines": [
+        "网上的货运记录昨晚全抹干净了，这几天没惹来安检找你麻烦吧？",
+        "散热零件装上了，右眼总算不再动不动就发烫了。",
+        "这是说好的尾款。另外这张工程部的备用门禁卡我用不上，留给你吧。"
+      ],
+      "b6a_choice": "[收下 500₵ 尾款和工程部门禁卡]",
+      "b6a_reply": "钱结清了。你这边嘴严、手脚也干净，跟你打交道省心。",
+      "b6b_lines": [
+        "顺口跟你说一声，那套散热零件我已经从外环港口提回来了。",
+        "多费了点周折，好在没出岔子，右眼过热的毛病总算彻底解决了。",
+        "这根竞赛级枪管是顺路给你带的，以后有活咱们照常合作。"
+      ],
+      "b6b_choice": "[收下零件]",
+      "b7a_lines": [
+        "老上司刚给我发了消息，公司系统里最后一点跟我有关的记录也删干净了。",
+        "这颗均衡模组是我改右眼散热时顺手做出来的，比外面卖的工业货稳多了。",
+        "这把“裁决”照我自用枪的手感调过；芯片里是量产图纸，虽说挑材料，但跑外勤的买家很认它。",
+        "以后缺什么货随时打专线找我，老搭档。"
+      ],
+      "b7a_choice": "[收下“裁决”、打印芯片和模组]",
+      "b7a_fallback_name": "“裁决”定制重型左轮",
+      "b7b_lines": [
+        "公司那边的旧账总算彻底翻篇了，以后不用再提防查账的暗中盯着。",
+        "这颗均衡模组是我调设备顺手做的，再送你一枚“裁决”打印芯片。虽然挑材料，但防务买家很认。",
+        "以后店里缺货或者想接定制单，咱们照常合作就行。"
+      ],
+      "b7b_choice": "[收下打印芯片和模组]"
+    },
+    "phone_lines": {
+      "revoked_line": "治安部把你军火许可冻了吧？风头过去前货先存我仓里，解冻了再打给我。",
+      "cooldown_line": "上批货还在赶工呢，工坊这两天排满了，过两天再打吧。",
+      "pending_line": "上一单已经在路上了，签收完再下新的吧。",
+      "mods_choice": "[订购枪械改装配件包]",
+      "mods_reply": "记下了，配件打好包贴上封条，明天让跑腿的给你送过去。",
+      "bare_gun_choice": "[订购原厂底枪]",
+      "bare_gun_reply": "收到，我挑两把来路干净的原厂底枪，明天派人送过去。",
+      "chip_choice": "[再要一枚“裁决”打印芯片]",
+      "chip_reply": "行，我再给你拷一枚“裁决”的打印芯片备用，明天一起让人送过去。"
+    }
+  },
+  "forbidden_archaic_substrings": [
+    "顺脚",
+    "压柜",
+    "破铜烂铁",
+    "上秤",
+    "押趟远门",
+    "老家伙",
+    "收执",
+    "硬货",
+    "镇店货",
+    "资深军火买主",
+    "街面上",
+    "暗哨",
+    "递了话",
+    "「裁决」· 柯涅尔原型",
+    "特调左轮手枪",
+    "量产型左轮",
+    "防务承包买手"
+  ]
+}

@@ -1,0 +1,385 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FreyaCornell
+{
+    /// <summary>
+    /// 伞萝萝 · 上层区的神秘穿越少女（随机上门的散客，不走剧情线）。
+    ///
+    /// 两种形态，随机挑一种上门：
+    ///   · 买家（BUY）：买点心 / 种子 / 饮料，预算中等，**拒收违禁品**。
+    ///   · 卖家（SELL）：把背包里用不上的东西整堆处理掉 —— 奢侈品 / 药品 / 化学品 / 材料 / 工具，
+    ///     带 33% 批发折扣。
+    ///
+    /// 出场规则（已按需求表确认）：
+    ///   · 随机上门、一天最多一次、第 2 天起出现
+    ///   · **不需要枪证**，也**不受芙蕾雅的剧情日影响**（两条线互不相干）
+    ///
+    /// 表情差分：注册一套 FreyaExpressionSet（默认/高兴/失落/害怕 + 空手离开与被枪指着的台词）。
+    ///
+    /// 台词来自用户填写的《角色需求表》：卖方 2 组、买方 2 组、通用 1 组（买卖都能抽到），
+    /// 风格是"玩家穿越进游戏"的元气少女（OwO / QAQ / 窝 / 辣 / 惹），不要按写实口吻去润色。
+    /// </summary>
+    internal static class Shuangluoluo
+    {
+        internal const string BuyClientId = "shuangluoluo_buy";
+        internal const string SellClientId = "shuangluoluo_sell";
+        internal const string DisplayName = ShuangluoluoCharacterDef.DisplayName;
+
+        /// <summary>身份一句话（Mod 描述与日志用）。</summary>
+        internal const string IdentityLine = "上层区的神秘穿越少女";
+
+        // ---- 立绘（4 张差分；贴图文件名与 key 同名）----
+        internal const string SpriteNeutral = "shuangluoluo_portrait";
+        internal const string SpriteHappy = "shuangluoluo_happy";
+        internal const string SpriteSad = "shuangluoluo_sad";
+        internal const string SpriteAfraid = "shuangluoluo_afraid";
+
+        // ---- 出场与交易参数 ----
+        /// <summary>每天开店时来一次的百分比概率（需求表留空 → 默认 28）。</summary>
+        internal const int VisitChancePercent = 28;
+        /// <summary>买家预算：需求表填「中」—— 比防务买手低一档，但比普通路人高。</summary>
+        internal const int BuyBudgetBase = 430;
+        internal const int BuyBudgetRandom = 200;
+        internal const int BuyBudgetPerDay = 2;
+        /// <summary>卖家形态的批发折扣（33%）。</summary>
+        internal const int SellWholesaleDiscount = 33;
+        /// <summary>卖家形态一次带几件（需求表留空 → 默认 3~5）。</summary>
+        internal const int SellItemMin = 3;
+        internal const int SellItemMax = 5;
+
+        private const string StateKey = "__shuangluoluo_state__";
+
+        // ================================================================ 台词
+        // 卖方开场（2 组）
+        private static readonly string[][] SellIntroSets =
+        {
+            new[]
+            {
+                "老板你好呀！窝刚在外面攒了一堆材料、药品和稀奇古怪的奢侈品，背包格子都快塞爆辣！OwO",
+                "这些东西对我来说用不上，留着又占负重，听说这附近藏着一家收购行就跑过来看看。",
+                "快帮我估个价叭，看在窝辛苦跑图的份上，价格可别压太狠鸭QAQ",
+            },
+            new[]
+            {
+                "老板在吗——！窝今天搜刮出好多好东西。真是重死窝惹>_<",
+                "我平时根本用不到这些东西，放仓库里看着又好占格子，干脆全都拿来换点零花钱好啦！",
+                "应该都挺值钱的吧？老板你眼光这么好，肯定不会坑萌萌的窝的对叭——QvQ",
+            },
+        };
+
+        // 买方开场（2 组）
+        private static readonly string[][] BuyIntroSets =
+        {
+            new[]
+            {
+                "呼——刚才对着假人练了整整一下午的连招手法，感觉体力条都要见底啦！QAQ",
+                "老板，快把你店里最好吃的点心和饮料拿出来，我要赶紧吃点料理回回蓝！=v=",
+                "要是还有什么稀奇的种子也一起看看，说不定种出来能搓出高级 Buff 呢，嘿嘿 OvO",
+            },
+            new[]
+            {
+                "老板老板，今天的商店货架刷新了没有呀？OwO",
+                "窝刚从上层区溜达下来，突然好想喝点甜滋滋的饮料配小点心，要是能顺便淘到几包种子带回去种就更完美惹！",
+                "不过先说好哦，太离谱的溢价窝的小钱包可是会痛哭流涕的，给个公道价叭 QAQ",
+            },
+        };
+
+        // 通用开场（1 组）：买/卖都能抽到
+        private static readonly string[][] CommonIntroSets =
+        {
+            new[]
+            {
+                "哇，绕了好大一圈，总算又找到这家藏在角落里的隐藏商店辣！",
+                "话说老板，泥头上怎么一直没有感叹号呀？难道要先多交易几次刷满好感度，才会触发隐藏主线吗？OwO",
+                "不管了，今天不管是买点补给还是清清背包，都拜托老板多多关照啦！QvQ",
+            },
+        };
+
+        private const string DealLine = "好耶——！交易达成！老板泥人真好，比其他那些黑心商店大方多辣！OvO";
+        private const string DealLeaveLine = "那窝先回上层区整理一下东西咯，下次刷完图再来找老板玩！OwO";
+        private const string EmptyLeaveLine = "诶——就这么把窝打发走啦？好叭~那窝下次再来好惹QAQ";
+        private const string ThreatLine = "呜哇哇哇？！等等、等一下老板，有话好好说别开红名呀！这游戏的痛觉反馈超级真实的，挨一枪会痛死窝的 QAQ！！";
+        private const string RejectLine = "唔……窝拿这些东西没什么用鸭！给我换点正常的点心、饮料或者种子就好啦 >_<";
+
+        // ================================================================ 卖家物品池
+        // 需求表：卖「奢侈品 / 药品 / 化学品 / 材料 / 工具」，全部用原版既有物品，不新增资源。
+        private static readonly string[] LuxuryPool =
+        {
+            "skincare_cream", "neuroactive_perfume", "pheromone_perfume", "self_refilling_neuroactive_perfume",
+        };
+        private static readonly string[] MedicalPool =
+        {
+            "blue_blood_bag", "blood_bag", "common_medical", "salve", "topical_bandage_item",
+        };
+        private static readonly string[] ChemicalPool =
+        {
+            "common_chemical", "advanced_flux_agent", "turbo_booster_adv",
+        };
+        private static readonly string[] MaterialPool =
+        {
+            "scrap_metal", "metal_ingot", "common_electronic", "printer_plastic", "kotton_fabric",
+        };
+        private static readonly string[] ToolPool =
+        {
+            "wire_cutter", "screwdriver", "metal_scanner", "water_test_strip",
+        };
+
+        private static readonly string[][] SellPools =
+        {
+            LuxuryPool, MedicalPool, ChemicalPool, MaterialPool, ToolPool,
+        };
+
+        // ================================================================ 注册
+
+        internal static void Register()
+        {
+            try
+            {
+                FreyaExpressions.Register(new FreyaExpressionSet
+                {
+                    Name = DisplayName,
+                    ClientIds = new[] { BuyClientId, SellClientId },
+                    NeutralKey = SpriteNeutral,
+                    HappyKey = SpriteHappy,
+                    SadKey = SpriteSad,
+                    AfraidKey = SpriteAfraid,
+                    DealLeaveLine = DealLeaveLine,
+                    EmptyLeaveLine = EmptyLeaveLine,
+                    ThreatLine = ThreatLine,
+                });
+                EnsureSprites();
+                FreyaLog.Info("shuangluoluo registered (" + IdentityLine + "): buy=" + BuyClientId
+                    + " sell=" + SellClientId + " chance=" + VisitChancePercent + "%");
+            }
+            catch (Exception e) { FreyaLog.Error("shuangluoluo register failed", e); }
+        }
+
+        /// <summary>
+        /// 幂等注册 4 张差分立绘。
+        /// 为什么每次建客户都要再调：Init 阶段 SpriteDict 还没就绪；而游戏中途重建 SpriteDict
+        /// （结束一天 / 载入存档）后我们的 key 会丢，必须每次创建客户时按实际存在性补回。
+        /// </summary>
+        internal static void EnsureSprites()
+        {
+            FreyaPortrait.RegisterSprite(SpriteNeutral, SpriteNeutral);
+            FreyaPortrait.RegisterSprite(SpriteHappy, SpriteHappy);
+            FreyaPortrait.RegisterSprite(SpriteSad, SpriteSad);
+            FreyaPortrait.RegisterSprite(SpriteAfraid, SpriteAfraid);
+        }
+
+        // ================================================================ 买家形态
+
+        internal static StoreClient CreateBuyer()
+        {
+            EnsureSprites();
+            StoreClient c = new StoreClient();
+            c.identifier = BuyClientId;
+            c.displayName = DisplayName;
+            c.spriteName = SpriteNeutral;
+            c.clientFaction = StoreClient.FACTION_UPPER;
+
+            try { StoreClientFactionSetup.InitUpperLevelCitizen(c); }
+            catch (Exception e) { FreyaLog.Error("shuangluoluo InitUpperLevelCitizen failed", e); }
+
+            c.clientIntent = StoreClient.ClientIntent.BUY;
+            c.SetBudget(BuyBudgetBase + RNG.GetRandomInt(0, BuyBudgetRandom)
+                        + SafeDay() * BuyBudgetPerDay);
+            // 需求表：拒收违禁品
+            c.noAcceptingContraband = true;
+
+            // 需求表：点心 / 种子 / 饮料（原版把"饮料"拼成 BREVAGE，照抄）
+            c.clientBuyingTagList.Add("TREAT");
+            c.clientBuyingTagList.Add("SEED");
+            c.clientBuyingTagList.Add("BREVAGE");
+
+            // 原版「玩家拔枪」会优先念客户的 unholsterDialogue，挂上它才能保证是我们的台词
+            c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, ThreatLine);
+
+            SayIntro(c, BuyIntroSets);
+            c.AddBasicCheck();
+            c.AddBasicDialog();
+
+            // 注意顺序：AddBasicDialog 会把 acceptDeal/allDone 覆盖成原版路人台词，必须放在它之后
+            c.acceptDealDialogue = new Dialogue().SetText(DisplayName, DealLine);
+            c.allDoneDialogue = new Dialogue().SetText(DisplayName, EmptyLeaveLine);
+
+            // 拒收台词：玩家把不在她采购类别里的东西放上台时念一句
+            c.onItemAddedToWeighted = (GameItem targetItem) =>
+            {
+                try
+                {
+                    if (targetItem == null) return;
+                    bool wanted = targetItem.IsTag("TREAT") || targetItem.IsTag("SEED") || targetItem.IsTag("BREVAGE")
+                                  || targetItem.IsGameItemType("TREAT") || targetItem.IsGameItemType("SEED")
+                                  || targetItem.IsGameItemType("BREVAGE");
+                    if (wanted) return;
+                    if (DialogUIManager.Instance == null) return;
+                    DialogUIManager.Instance.StartDialogue(
+                        new Dialogue().SetText(DisplayName, RejectLine), forcedStart: true);
+                }
+                catch (Exception e) { FreyaLog.Error("shuangluoluo reject line failed", e); }
+            };
+
+            c.CompleteClientCreation();
+            FreyaExpressions.AttachClient(c);
+            return c;
+        }
+
+        // ================================================================ 卖家形态
+
+        internal static StoreClient CreateSeller()
+        {
+            EnsureSprites();
+            StoreClient c = new StoreClient();
+            c.identifier = SellClientId;
+            c.displayName = DisplayName;
+            c.spriteName = SpriteNeutral;
+            c.clientFaction = StoreClient.FACTION_UPPER;
+
+            try { StoreClientFactionSetup.InitUpperLevelCitizen(c); }
+            catch (Exception e) { FreyaLog.Error("shuangluoluo InitUpperLevelCitizen failed", e); }
+
+            c.clientIntent = StoreClient.ClientIntent.SELL;
+            // 33% 批发折扣：她只想把背包清一清
+            c.SetWholesale(-SellWholesaleDiscount);
+
+            c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, ThreatLine);
+
+            Dialogue last = SayIntro(c, SellIntroSets);
+            c.AddBasicDialog();
+
+            c.acceptDealDialogue = new Dialogue().SetText(DisplayName, DealLine);
+            c.allDoneDialogue = new Dialogue().SetText(DisplayName, EmptyLeaveLine);
+
+            // 上货：整堆杂货。走 FreyaStock.Place，放不下会走溢出链而不是被静默销毁。
+            OnceGate stockGate = new OnceGate();
+            Action stock = () => StockJunk(stockGate);
+            c.OnArrival = (Action)Delegate.Combine(c.OnArrival, stock);
+            c.mainDialogue.startAction = (Action)Delegate.Combine(c.mainDialogue.startAction, stock);
+            last.endAction = (Action)Delegate.Combine(last.endAction, stock);
+
+            c.CompleteClientCreation();
+            FreyaExpressions.AttachClient(c);
+            return c;
+        }
+
+        private static void StockJunk(OnceGate gate)
+        {
+            if (gate == null || gate.TryEnter() == false) return;
+            FreyaStock.ResetCounters();
+            try
+            {
+                int n = UnityEngine.Random.Range(SellItemMin, SellItemMax + 1);
+                List<string> picked = new List<string>();
+                for (int i = 0; i < n; i++)
+                {
+                    // 每次随机挑一个类别，再在该类别里随机挑一件 —— 这样"杂货堆"的观感才对
+                    string[] pool = SellPools[UnityEngine.Random.Range(0, SellPools.Length)];
+                    string id = pool[UnityEngine.Random.Range(0, pool.Length)];
+                    GameItem it = null;
+                    try { it = DirectoryMaster.Item(id); }
+                    catch (Exception e) { FreyaLog.Warn("shuangluoluo item lookup failed: " + id + " " + e.Message); }
+                    if (it == null) continue;
+                    FreyaStock.Place(it, "shuangluoluo junk: " + id, owned: false);
+                    picked.Add(id);
+                }
+                FreyaLog.Info("shuangluoluo stocking " + picked.Count + " items -> " + FreyaStock.Summary());
+            }
+            catch (Exception e) { FreyaLog.Error("shuangluoluo StockJunk failed", e); }
+        }
+
+        // ================================================================ 开场白
+
+        /// <summary>
+        /// 铺开场白：专属池 + 通用池 混在一起抽，所以买卖两种形态都可能抽到"隐藏商店"那一组。
+        /// </summary>
+        private static Dialogue SayIntro(StoreClient c, string[][] ownSets)
+        {
+            List<string[]> pool = new List<string[]>();
+            if (ownSets != null) pool.AddRange(ownSets);
+            pool.AddRange(CommonIntroSets);
+
+            string[] lines = pool[RNG.GetRandomInt(0, pool.Count - 1)];
+            Dialogue cur = c.mainDialogue.SetText(DisplayName, lines[0]);
+            for (int i = 1; i < lines.Length; i++)
+                cur = cur.NextDialogue().SetText(DisplayName, lines[i]);
+            return cur;
+        }
+
+        // ================================================================ 随机出场
+
+        /// <summary>
+        /// 每天开店时调用：掷骰子决定她今天来不来，来了就随机挑买家或卖家形态。
+        /// 与芙蕾雅的剧情线、枪证门槛完全无关。
+        /// </summary>
+        internal static bool TryRandomVisit(StoreClientManager manager, int day)
+        {
+            try
+            {
+                if (manager == null) return false;
+                if (day < 2) return false;                       // 头两天不打扰玩家
+                if (LastVisitDay() == day) return false;         // 一天最多一次
+                if (!RNG.Roll(VisitChancePercent)) return false;
+
+                bool asSeller = RNG.Roll(40);                    // 四成概率来卖东西
+                string id = asSeller ? SellClientId : BuyClientId;
+                StoreClient c = StoreClientListDict.CreateStoreClient(id);
+                if (c == null)
+                {
+                    FreyaLog.Warn("shuangluoluo factory returned null: " + id);
+                    return false;
+                }
+                manager.AddClient(c);
+                SetLastVisitDay(day);
+                FreyaLog.Info("shuangluoluo visiting day " + day + " as " + (asSeller ? "seller" : "buyer"));
+                return true;
+            }
+            catch (Exception e)
+            {
+                FreyaLog.Error("shuangluoluo TryRandomVisit failed", e);
+                return false;
+            }
+        }
+
+        // ================================================================ 状态
+
+        private static int LastVisitDay()
+        {
+            try
+            {
+                string raw;
+                if (PlayerStore.Instance == null || PlayerStore.Instance.itemDisplayNameCache == null) return -1;
+                if (!PlayerStore.Instance.itemDisplayNameCache.TryGetValue(StateKey, out raw) || string.IsNullOrEmpty(raw))
+                    return -1;
+                foreach (string part in raw.Split('|'))
+                {
+                    if (part.StartsWith("lastday="))
+                    {
+                        int v;
+                        if (int.TryParse(part.Substring("lastday=".Length), out v)) return v;
+                    }
+                }
+            }
+            catch (Exception e) { FreyaLog.Warn("shuangluoluo LastVisitDay failed: " + e.Message); }
+            return -1;
+        }
+
+        private static void SetLastVisitDay(int day)
+        {
+            try
+            {
+                if (PlayerStore.Instance == null || PlayerStore.Instance.itemDisplayNameCache == null) return;
+                PlayerStore.Instance.itemDisplayNameCache[StateKey] = "lastday=" + day;
+            }
+            catch (Exception e) { FreyaLog.Warn("shuangluoluo SetLastVisitDay failed: " + e.Message); }
+        }
+
+        private static int SafeDay()
+        {
+            try { return StoreStation.GetDayCounter(); }
+            catch { return 1; }
+        }
+    }
+}

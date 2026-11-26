@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+"""把 Books/*.json 里跨页重名的元素 id 改成"页码前缀唯一"的形式，并做版式体检。
+
+PaperEditorValidation 会把跨页重名的 id 记成错误（"Id 'hdr_top' is used 5 times"），
+真机虽然照样能画，但编辑器打开就是一片红。这里一次性改成唯一 id，
+并顺手跑一遍：越界 / 同类元素互压 / 文本估算行高是否超出文本框。
+
+用法：
+    python fix_book_ids.py hw_manual          # 改 id + 体检
+    python fix_book_ids.py hw_manual --check   # 只体检
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = r'D:\0TavernWeave\probably-stolen\mods\arcade'
+BOOKS = os.path.join(ROOT, 'Books')
+TEX = [os.path.join(ROOT, 'Textures', 'Items'), os.path.join(ROOT, 'Textures', 'Paper')]
+
+# 中文字宽 ≈ 1.0em，ASCII ≈ 0.55em；行高 ≈ 1.32em（照 PaperUI 实际观感估）
+CJK = re.compile(r'[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]')
+
+
+def text_units(s):
+    n = 0.0
+    for ch in s:
+        n += 1.0 if CJK.match(ch) else 0.55
+    return n
+
+
+def est_lines(el):
+    """保守估算：TMP 的中文自动换行比"字宽=fontSize"更早断行（标点、避头尾），
+    实测 fontSize=16 / w=558 时一行大约只放得下 32~34 个字，
+    所以按 1.06 倍字宽算，并额外留一整行安全余量。"""
+    txt = el.get('text') or ''
+    size = float(el.get('fontSize') or 16)
+    w = float(el.get('w') or 1)
+    per_line = max(1.0, w / (size * 1.06))
+    lines = 0.0
+    for para in txt.split('\n'):
+        units = text_units(para)
+        lines += max(1.0, -(-units // per_line))
+    return lines, lines * size * 1.32
+
+
+def bounds(el):
+    return (float(el.get('x', 0)), float(el.get('y', 0)),
+            float(el.get('x', 0)) + float(el.get('w', 0)),
+            float(el.get('y', 0)) + float(el.get('h', 0)))
+
+
+def overlap(a, b):
+    ax0, ay0, ax1, ay1 = a
+    bx0, by0, bx1, by1 = b
+    return ax0 < bx1 and bx0 < ax1 and ay0 < by1 and by0 < ay1
+
+
+def check(path):
+    with open(path, encoding='utf-8') as f:
+        book = json.load(f)
+    w = float(book.get('designWidth') or book.get('width') or 0)
+    h = float(book.get('designHeight') or book.get('height') or 0)
+    sprites = set()
+    for d in TEX:
+        for f in os.listdir(d):
+            if f.endswith('.png'):
+                sprites.add(os.path.splitext(f)[0])
+    problems, warns = [], []
+    if book.get('background') and book['background'] not in sprites:
+        problems.append('背景图缺失 ' + book['background'])
+    ids = {}
+    for pi, page in enumerate(book.get('pages') or []):
+        for el in page.get('elements') or []:
+            for kind in ('sprite', 'hoverSprite'):
+                if el.get(kind) and el[kind] not in sprites:
+                    problems.append('第%d页 sprite 缺失 %s' % (pi + 1, el[kind]))
+            eid = el.get('id')
+            if eid:
+                ids[eid] = ids.get(eid, 0) + 1
+            x0, y0, x1, y1 = bounds(el)
+            if x0 < 0 or y0 < 0 or x1 > w or y1 > h:
+                problems.append('第%d页 %s 越界 (%g,%g)-(%g,%g)' % (pi + 1, eid, x0, y0, x1, y1))
+            if el.get('type') == 'text':
+                lines, need = est_lines(el)
+                if need > float(el.get('h') or 0) + 0.5:
+                    warns.append('第%d页 %s 文本约 %.1f 行 / %dpx，框只有 %dpx'
+                                 % (pi + 1, eid, lines, need, el.get('h')))
+        els = [e for e in (page.get('elements') or [])
+               if e.get('type') in ('text', 'image') and e.get('visible', True)]
+        for i in range(len(els)):
+            for j in range(i + 1, len(els)):
+                if els[i].get('type') != els[j].get('type'):
+                    continue
+                # 文本框之间允许"行内不重叠"的严格判定；图片之间必须完全分离
+                if overlap(bounds(els[i]), bounds(els[j])):
+                    problems.append('第%d页 %s 与 %s 同类重叠'
+                                    % (pi + 1, els[i].get('id'), els[j].get('id')))
+    for eid, n in ids.items():
+        if n > 1:
+            problems.append('id 重复 %s x%d' % (eid, n))
+    return problems, warns
+
+
+def fix_ids(path):
+    with open(path, encoding='utf-8') as f:
+        book = json.load(f)
+    changed = 0
+    for pi, page in enumerate(book.get('pages') or []):
+        for el in page.get('elements') or []:
+            eid = el.get('id') or ''
+            prefix = 'p%d_' % (pi + 1)
+            if eid and not eid.startswith(prefix):
+                el['id'] = prefix + eid
+                changed += 1
+    if changed:
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(book, f, ensure_ascii=False, indent=2)
+            f.write('\n')
+    return changed
+
+
+if __name__ == '__main__':
+    name = sys.argv[1] if len(sys.argv) > 1 else 'hw_manual'
+    p = os.path.join(BOOKS, name + '.json')
+    if '--check' not in sys.argv:
+        n = fix_ids(p)
+        print('[ids] 改写 %d 个元素 id -> 页码前缀唯一' % n)
+    problems, warns = check(p)
+    print('[check] %d 问题 / %d 提示' % (len(problems), len(warns)))
+    for x in problems:
+        print('  x', x)
+    for x in warns:
+        print('  -', x)
+    sys.exit(1 if problems else 0)

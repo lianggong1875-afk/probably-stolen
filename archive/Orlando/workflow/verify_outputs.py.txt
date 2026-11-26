@@ -1,0 +1,131 @@
+# -*- coding: utf-8 -*-
+"""成品自检：画布/包围盒一致性、内部是否被误抠洞、边缘白边残留、异色瞳位置取样。"""
+import os
+from collections import deque
+from PIL import Image
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+OUT = os.path.join(DEV, "Textures", "new_char_portraits")
+NAMES = ["char_portrait", "char_sad", "char_happy", "char_afraid"]
+
+
+def alpha_stats(im):
+    w, h = im.size
+    a = im.getchannel("A").load()
+    solid = 0
+    semi = 0
+    for y in range(h):
+        for x in range(w):
+            v = a[x, y]
+            if v == 255:
+                solid += 1
+            elif v:
+                semi += 1
+    return solid, semi
+
+
+def holes(im):
+    """内部透明连通块（不接触画布边缘）数量与总面积。"""
+    w, h = im.size
+    a = im.getchannel("A").load()
+    seen = bytearray(w * h)
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if not seen[y * w + x] and a[x, y] == 0:
+                seen[y * w + x] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if not seen[y * w + x] and a[x, y] == 0:
+                seen[y * w + x] = 1
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and a[nx, ny] == 0:
+                seen[ny * w + nx] = 1
+                q.append((nx, ny))
+    cnt = 0
+    area = 0
+    for y in range(h):
+        for x in range(w):
+            if not seen[y * w + x] and a[x, y] == 0:
+                # 未访问的透明像素 = 内部洞
+                cnt += 1
+                seen[y * w + x] = 1
+                q2 = deque([(x, y)])
+                while q2:
+                    cx, cy = q2.popleft()
+                    area += 1
+                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        nx, ny = cx + dx, cy + dy
+                        if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and a[nx, ny] == 0:
+                            seen[ny * w + nx] = 1
+                            q2.append((nx, ny))
+    return cnt, area
+
+
+def fringe(im, thresh=235):
+    """沿透明区边缘统计「亮且低彩度」的残留白边像素。"""
+    w, h = im.size
+    px = im.load()
+    a = im.getchannel("A").load()
+    n = 0
+    worst = 0
+    for y in range(h):
+        for x in range(w):
+            if a[x, y] == 0:
+                continue
+            adj = False
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < w and 0 <= ny < h) or a[nx, ny] == 0:
+                    adj = True
+                    break
+            if not adj:
+                continue
+            r, g, b = px[x, y][:3]
+            if min(r, g, b) >= thresh and max(r, g, b) - min(r, g, b) <= 14:
+                n += 1
+                worst = max(worst, min(r, g, b))
+    return n, worst
+
+
+def eye_sample(im):
+    """取样左右瞳孔中心色，验证异色瞳左右位置。"""
+    # 常态立绘的瞳孔在画布中的绝对坐标（由 raw_base 坐标系 - 裁剪偏移得到）
+    off = (106 - 0, 1 - 0)   # 与 finalize 的裁剪框一致
+    pts = {"viewer-left(绿色)": (700, 380), "viewer-right(红色)": (860, 375)}
+    px = im.load()
+    for k, (bx, by) in pts.items():
+        x, y = bx - off[0], by - off[1]
+        best = None
+        for dy in range(-14, 15):
+            for dx in range(-14, 15):
+                r, g, b, al = px[x + dx, y + dy]
+                if al == 0:
+                    continue
+                score = (r - (g + b) / 2.0) if "红" in k else (g - (r + b) / 2.0)
+                if best is None or score > best[0]:
+                    best = (score, r, g, b, x + dx, y + dy)
+        print("   %s 取样 (%d,%d) -> RGB%s" % (k, best[4], best[5], best[1:4]))
+
+
+def main():
+    print("== 成品自检 ==")
+    for n in NAMES:
+        p = os.path.join(OUT, n + ".png")
+        im = Image.open(p).convert("RGBA")
+        solid, semi = alpha_stats(im)
+        hc, ha = holes(im)
+        fr, wr = fringe(im)
+        print("%-14s %dx%d  bbox=%s  实心=%d 半透明=%d  内部透明块=%d(共%dpx)  边缘亮白残留=%d(max min=%s)"
+              % (n, im.size[0], im.size[1], im.getbbox(), solid, semi, hc, ha, fr, wr))
+    print("\n== 异色瞳取样（常态） ==")
+    eye_sample(Image.open(os.path.join(OUT, "char_portrait.png")).convert("RGBA"))
+
+
+if __name__ == "__main__":
+    main()

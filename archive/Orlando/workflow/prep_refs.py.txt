@@ -1,0 +1,41 @@
+# -*- coding: utf-8 -*-
+"""准备两张临时白底参考图（GPT 对透明底不友好，黑块会吃掉黑色蝴蝶结/深灰水手服的判断）。
+
+输出（临时，最终会删除）：
+  _work/ref_char_white.png   用户上传的角色原画（WebP RGBA -> #FFFFFF 底 RGB）
+  _work/ref_style_white.png  freya_portrait.png（像素风格参考，同尺寸贴到 #FFFFFF 底）
+"""
+import os
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "_work")
+
+SRC_CHAR = (r"C:\Users\qianxia1\AppData\Local\Deepseek Harness EAC\dpx\dsh-environments"
+            r"\eac-beta\dsh-home\attachments\v1\objects\9a"
+            r"\9ac98bf311badb32852f8306c2d95486ace8d573a15c1cedd57cff764d2d8ec2")
+SRC_STYLE = r"D:\0TavernWeave\probably-stolen\mods\freya\Textures\freya_portrait.png"
+
+
+def flatten_white(path, out, pad=24):
+    im = Image.open(path)
+    im = im.convert("RGBA")
+    # 去掉全透明区域后居中贴在白底上，留一点边距，避免角色贴到画面边缘被裁
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    canvas = Image.new("RGB", (im.size[0] + pad * 2, im.size[1] + pad * 2), (255, 255, 255))
+    canvas.paste(im, (pad, pad), im)
+    canvas.save(out)
+    print("%-24s %sx%s -> %sx%s" % (os.path.basename(out), im.size[0], im.size[1],
+                                    canvas.size[0], canvas.size[1]))
+
+
+def main():
+    os.makedirs(WORK, exist_ok=True)
+    flatten_white(SRC_CHAR, os.path.join(WORK, "ref_char_white.png"))
+    flatten_white(SRC_STYLE, os.path.join(WORK, "ref_style_white.png"))
+
+
+if __name__ == "__main__":
+    main()

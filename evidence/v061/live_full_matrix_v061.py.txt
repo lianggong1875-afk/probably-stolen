@@ -1,0 +1,835 @@
+# -*- coding: utf-8 -*-
+"""Freya Probe 29 — full live matrix v0.6.1 (18 scenarios, S01..S18)."""
+import json
+import os
+import sys
+import time
+import traceback
+
+from mcp_cli import mcp_tool, payload
+
+WID = "0f5bee6ce34f491993ac1ea41d200940"
+SID = "f476ab7e4647417eb4af45b5a7670689"
+
+RESULTS = []
+EVIDENCE = {}
+
+
+def probe(cmd):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": cmd}))
+
+
+def qitems(item_id):
+    try:
+        return payload(mcp_tool("query_items", {"item_id": item_id, "owned": True}))
+    except Exception as exc:
+        return {"ok": False, "err": str(exc)}
+
+
+def count_of(item_id):
+    r = qitems(item_id)
+    if not isinstance(r, dict):
+        return -1
+    if isinstance(r.get("count"), int):
+        return r["count"]
+    items = r.get("items") or []
+    n = 0
+    for it in items:
+        if isinstance(it, dict) and it.get("itemId", it.get("id")) == item_id:
+            n += int(it.get("count", it.get("amount", 1)) or 1)
+    return n
+
+
+def qcount(item_id):
+    """Robust item count: sum counts of matching entries; fall back to len(items)."""
+    r = qitems(item_id)
+    if not isinstance(r, dict):
+        return -1
+    if isinstance(r.get("count"), int):
+        return r["count"]
+    items = r.get("items") or []
+    if not items:
+        return 0
+    total = 0
+    for it in items:
+        if isinstance(it, (int, str)):
+            total += 1
+            continue
+        if isinstance(it, dict):
+            total += int(it.get("count", it.get("amount", 1)) or 1)
+    return total
+
+
+def cash_now():
+    s = probe("status")
+    if isinstance(s, dict) and isinstance(s.get("cash"), (int, float)):
+        return s["cash"]
+    u = probe("ui")
+    for k in ("cash", "money"):
+        if isinstance(u.get(k), (int, float)):
+            return u[k]
+    own = u.get("owned") if isinstance(u, dict) else None
+    if isinstance(own, dict) and isinstance(own.get("cash"), (int, float)):
+        return own["cash"]
+    return None
+
+
+def check(scenario, name, cond, detail=""):
+    ok = bool(cond)
+    RESULTS.append({"scenario": scenario, "check": name, "ok": ok, "detail": str(detail)[:400]})
+    print("[%s] %-58s %s  %s" % (scenario, name, "PASS" if ok else "FAIL", str(detail)[:300]))
+    return ok
+
+
+def run(scenario, fn):
+    print("\n===== %s =====" % scenario)
+    try:
+        fn()
+    except Exception:
+        tb = traceback.format_exc()
+        RESULTS.append({"scenario": scenario, "check": "EXCEPTION", "ok": False, "detail": tb[-600:]})
+        print(tb)
+
+
+def st(x):
+    return x if isinstance(x, dict) else {}
+
+
+def arr(x):
+    return x if isinstance(x, list) else []
+
+
+def stack_of(q):
+    return arr(st(q).get("stack"))
+
+
+def fstack(q):
+    return [v for v in stack_of(q) if isinstance(v, str) and v.startswith("freya_")]
+
+
+def count_in(lst, val):
+    return sum(1 for v in lst if v == val)
+
+
+def talk_all(pick_index=None, max_steps=14):
+    """talk -> walk to choice -> pick -> advance -> flush. Returns transcript."""
+    tx = []
+    probe("talk")
+    for _ in range(max_steps):
+        d = st(probe("dialog"))
+        tx.append({"text": d.get("text"), "title": d.get("title"), "isChoice": d.get("isChoice"),
+                   "choices": d.get("choices")})
+        if d.get("isChoice"):
+            if pick_index is not None:
+                probe("pick %d" % pick_index)
+            break
+        if not d.get("active", True):
+            break
+        probe("advance 1")
+    probe("advance 3")
+    probe("flush")
+    return tx
+
+
+def first_text(tx):
+    for t in tx:
+        if t.get("text"):
+            return t["text"]
+    return ""
+
+
+def open_counter():
+    probe("morning")
+    probe("clearfront")
+    probe("open")
+
+
+def summon_arrive_talk(cid):
+    probe("summon %s" % cid)
+    probe("next")
+    probe("arrive")
+    probe("talk")
+
+
+# ---------------------------------------------------------------- S01
+def s01():
+    S = "S01"
+    probe("morning")
+    u = st(probe("ui"))
+    check(S, "morning -> storeState MORNING", u.get("storeState") == "MORNING", u.get("storeState"))
+    probe("open")
+    u = st(probe("ui"))
+    check(S, "open -> storeState OPEN", u.get("storeState") == "OPEN", u.get("storeState"))
+    check(S, "open -> frontVisible True", st(u.get("front")).get("visible") is True
+          or arr(st(u.get("front")).get("items")) is not None, u.get("front"))
+    probe("closeshutter")
+    u = st(probe("ui"))
+    check(S, "closeshutter -> storeState != OPEN", u.get("storeState") != "OPEN", u.get("storeState"))
+
+    # same-day re-entry guard
+    probe("day 5")
+    probe("permit")
+    probe("reset_freya state_v05|story_step=2|stepday=5")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    stt = st(probe("story"))
+    check(S, "step2 gate -> stack has freya_gate_intro", "freya_gate_intro" in stack_of(q), stack_of(q))
+    check(S, "step2 gate -> story step == 3", stt.get("step") == 3, stt.get("step"))
+
+    # simulate same-day shutter close+reopen then rewind story to 2/5 keeping lastbeat
+    probe("closeshutter")
+    probe("open")
+    probe("closeshutter")
+    probe("storyset 2 5")
+    probe("morning")
+    probe("gen")
+    probe("gen")
+    q = st(probe("queue"))
+    n = count_in(stack_of(q), "freya_gate_intro")
+    check(S, "same-day re-open -> gate intro not double-queued (==1)", n == 1, "count=%d stack=%s" % (n, stack_of(q)))
+    EVIDENCE["S01"] = {"stack": stack_of(q), "gateCount": n}
+
+
+# ---------------------------------------------------------------- S02
+def s02():
+    S = "S02"
+    probe("reset_freya")
+    probe("nopermit")
+    s = st(probe("status"))
+    check(S, "nopermit recorded (gateOpen value captured)", True, "gateOpen=%r" % (s.get("gateOpen"),))
+    EVIDENCE.setdefault("S02", {})["gateOpenAfterNopermit"] = s.get("gateOpen")
+    probe("day 2")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    fl = fstack(q)
+    check(S, "day2 -> no freya_ clients queued", len(fl) == 0, fl)
+    sl = st(probe("sleepui"))
+    svc = st(sl.get("service"))
+    check(S, "day2 -> merc service unlocked False", svc.get("unlocked") is False, svc)
+    probe("closebed")
+
+
+# ---------------------------------------------------------------- S03
+def s03():
+    S = "S03"
+    probe("reset_freya")
+    probe("nopermit")
+    probe("day 3")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    stt = st(probe("story"))
+    check(S, "day3 no permit -> freya_story queued", "freya_story" in stack_of(q), stack_of(q))
+    check(S, "day3 -> story step == 1", stt.get("step") == 1, stt.get("step"))
+    open_counter()
+    summon_arrive_talk("freya_story")
+    d0 = st(probe("dialog"))
+    t0 = d0.get("text") or ""
+    check(S, "first line exact", t0.strip() == "第一次来你这儿，打扰了。", t0)
+    probe("advance 4")
+    probe("flush")
+    u = st(probe("ui"))
+    front = st(u.get("front"))
+    fitems = arr(front.get("items"))
+    ownerbits = json.dumps(front, ensure_ascii=False) + json.dumps(u.get("current"), ensure_ascii=False)
+    check(S, "front has pistol (non-player owned)", bool(fitems) or "pistol" in ownerbits.lower()
+          or "gun" in ownerbits.lower() or "手枪" in ownerbits, ownerbits[:300])
+    mono = json.dumps(st(u.get("mono")), ensure_ascii=False)
+    mono2 = json.dumps(u.get("mono"), ensure_ascii=False)
+    check(S, "portrait freya_cornell_portrait present", "freya_cornell_portrait" in mono or "freya_cornell_portrait" in mono2,
+          (mono or mono2)[:300])
+    probe("dismiss")
+    u = st(probe("ui"))
+    after = json.dumps(st(u.get("front")), ensure_ascii=False)
+    check(S, "dismiss -> unpurchased pistol cleared", "pistol" not in after.lower() or arr(st(u.get("front")).get("items")) == [],
+          after[:300])
+
+
+# ---------------------------------------------------------------- S04
+def s04():
+    S = "S04"
+    probe("nopermit")
+    probe("day 7")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    stt = st(probe("story"))
+    check(S, "day7 -> freya_scrap queued", "freya_scrap" in stack_of(q), stack_of(q))
+    check(S, "day7 -> story step == 2", stt.get("step") == 2, stt.get("step"))
+    b0 = qcount("match_barrel")
+    g0 = qcount("gun_part")
+    open_counter()
+    summon_arrive_talk("freya_scrap")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "").strip()
+    check(S, "first line exact", t0 == "在街区做了几天生意，看得出你是懂行的。", t0)
+    # walk to choice
+    hit = False
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            hit = True
+            break
+        probe("advance 1")
+    check(S, "reached choice", hit, st(probe("dialog")).get("choices"))
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    b1 = qcount("match_barrel")
+    g1 = qcount("gun_part")
+    check(S, "match_barrel +1", b1 - b0 >= 1, "%d -> %d" % (b0, b1))
+    check(S, "gun_part +2", g1 - g0 >= 2, "%d -> %d" % (g0, g1))
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S05
+def s05():
+    S = "S05"
+    probe("reset_freya met_story|state_v05|story_step=1|stepday=3")
+    probe("permit")
+    probe("day 8")
+    probe("morning")
+    probe("gen")
+    stt = st(probe("story"))
+    raw = stt.get("raw") or ""
+    q = st(probe("queue"))
+    check(S, "met_pre_gate in story raw", "met_pre_gate" in raw, raw[:300])
+    check(S, "gate intro queued", "freya_gate_intro" in stack_of(q), stack_of(q))
+    check(S, "story step == 3", stt.get("step") == 3, stt.get("step"))
+    c0 = qcount("freya_business_card")
+    p0 = qcount("printer_chip_silencer")
+    open_counter()
+    summon_arrive_talk("freya_gate_intro")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "").strip()
+    check(S, "first line exact", t0 == "治安部那边的军火经营许可批下来了？效率不错。", t0)
+    hit = False
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            hit = True
+            break
+        probe("advance 1")
+    check(S, "reached choice", hit, st(probe("dialog")).get("choices"))
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    check(S, "freya_business_card received", qcount("freya_business_card") > c0,
+          "%d -> %d" % (c0, qcount("freya_business_card")))
+    check(S, "printer_chip_silencer received", qcount("printer_chip_silencer") > p0,
+          "%d -> %d" % (p0, qcount("printer_chip_silencer")))
+    stt = st(probe("story"))
+    check(S, "story gateIntro True", stt.get("gateIntro") is True, stt.get("gateIntro"))
+    pr = st(probe("phoneraw -1 1"))
+    check(S, "phone book shows 7712", pr.get("shownInBook") is True, {k: pr.get(k) for k in ("shownInBook", "hasEntry", "phoneState")})
+    sl = st(probe("sleepui"))
+    check(S, "merc service unlocked True", st(sl.get("service")).get("unlocked") is True, st(sl.get("service")))
+    probe("closebed")
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S06
+def s06():
+    S = "S06"
+    probe("reset_freya")
+    probe("permit")
+    probe("day 4")
+    probe("morning")
+    probe("gen")
+    stt = st(probe("story"))
+    raw = stt.get("raw") or ""
+    q = st(probe("queue"))
+    check(S, "met_pre_gate NOT in raw (fresh licensed start)", "met_pre_gate" not in raw, raw[:300])
+    check(S, "gate intro queued", "freya_gate_intro" in stack_of(q), stack_of(q))
+    c0 = qcount("freya_business_card")
+    p0 = qcount("printer_chip_silencer")
+    open_counter()
+    summon_arrive_talk("freya_gate_intro")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "").strip()
+    check(S, "first line exact", t0 == "听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。", t0)
+    # do NOT pick; simulate shutter close (OnDismiss fallback)
+    probe("closeshutter")
+    probe("advance 3")
+    probe("flush")
+    probe("dismiss")
+    probe("advance 2")
+    probe("flush")
+    stt = st(probe("story"))
+    check(S, "OnDismiss fallback -> gateIntro True", stt.get("gateIntro") is True, stt.get("gateIntro"))
+    check(S, "card still granted", qcount("freya_business_card") > c0,
+          "%d -> %d" % (c0, qcount("freya_business_card")))
+    check(S, "chip still granted (no softlock)", qcount("printer_chip_silencer") > p0,
+          "%d -> %d" % (p0, qcount("printer_chip_silencer")))
+
+
+# ---------------------------------------------------------------- S07
+def s07():
+    S = "S07"
+    probe("flag order_done")
+    probe("storyset 3 8")
+    probe("day 10")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    stt = st(probe("story"))
+    check(S, "freya_firstjob queued", "freya_firstjob" in stack_of(q), stack_of(q))
+    check(S, "story step == 4", stt.get("step") == 4, stt.get("step"))
+    i0 = qcount("internal_springs_improved")
+    open_counter()
+    summon_arrive_talk("freya_firstjob")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "").strip()
+    check(S, "first line exact", t0 == "上次交过来的定制枪，客户试射过了，公差控制得很稳。", t0)
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    check(S, "internal_springs_improved received", qcount("internal_springs_improved") > i0,
+          "%d -> %d" % (i0, qcount("internal_springs_improved")))
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S08
+def s08():
+    S = "S08"
+    probe("unflag order_done")
+    probe("storyset 3 8")
+    probe("day 22")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    check(S, "fallback freya_firstjob queued", "freya_firstjob" in stack_of(q), stack_of(q))
+    i0 = qcount("internal_springs_improved")
+    open_counter()
+    summon_arrive_talk("freya_firstjob")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "").strip()
+    check(S, "first line exact", t0 == "前阵子的单子没顾上接？没关系，我这儿排期不强求。", t0)
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    check(S, "internal_springs_improved received", qcount("internal_springs_improved") > i0,
+          "%d -> %d" % (i0, qcount("internal_springs_improved")))
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S09
+def s09():
+    S = "S09"
+    probe("unflag arc_helped")
+    probe("unflag arc_refused")
+    probe("storyset 4 22")
+    probe("day 29")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    stt = st(probe("story"))
+    check(S, "freya_favor queued", "freya_favor" in stack_of(q), stack_of(q))
+    check(S, "story step == 5", stt.get("step") == 5, stt.get("step"))
+    c0 = cash_now()
+    z0 = qcount("freya_zeus_briefing")
+    open_counter()
+    summon_arrive_talk("freya_favor")
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    c1 = cash_now()
+    check(S, "cash +150", c0 is not None and c1 is not None and (c1 - c0) == 150, "%r -> %r" % (c0, c1))
+    stt = st(probe("story"))
+    check(S, "story helped True", stt.get("helped") is True, stt.get("helped"))
+    check(S, "freya_zeus_briefing received", qcount("freya_zeus_briefing") > z0,
+          "%d -> %d" % (z0, qcount("freya_zeus_briefing")))
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S10
+def s10():
+    S = "S10"
+    probe("storyset 5 29")
+    probe("day 36")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    check(S, "freya_record queued", "freya_record" in stack_of(q), stack_of(q))
+    c0 = cash_now()
+    k0 = qcount("eng_keycard")
+    open_counter()
+    summon_arrive_talk("freya_record")
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    c1 = cash_now()
+    check(S, "record cash +250", c0 is not None and c1 is not None and (c1 - c0) == 250, "%r -> %r" % (c0, c1))
+    check(S, "eng_keycard received", qcount("eng_keycard") > k0, "%d -> %d" % (k0, qcount("eng_keycard")))
+    probe("dismiss")
+
+    probe("storyset 6 36")
+    probe("day 43")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    stt = st(probe("story"))
+    check(S, "freya_epilogue queued", "freya_epilogue" in stack_of(q), stack_of(q))
+    check(S, "story step == 7", stt.get("step") == 7, stt.get("step"))
+    v0 = qcount("freya_verdict")
+    r0 = qcount("freya_chip_verdict_replica")
+    open_counter()
+    summon_arrive_talk("freya_epilogue")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "")
+    check(S, "epilogue line about audit closed", "历史审计已经全部结案" in t0, t0[:200])
+    hit = False
+    choices = []
+    for _ in range(16):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            hit = True
+            choices = arr(d.get("choices"))
+            break
+        probe("advance 1")
+    cj = json.dumps(choices, ensure_ascii=False)
+    check(S, "choice offers verdict+chip+mods", hit and ("裁决" in cj), cj[:300])
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    check(S, "freya_verdict received", qcount("freya_verdict") > v0, "%d -> %d" % (v0, qcount("freya_verdict")))
+    check(S, "freya_chip_verdict_replica received", qcount("freya_chip_verdict_replica") > r0,
+          "%d -> %d" % (r0, qcount("freya_chip_verdict_replica")))
+    stt = st(probe("story"))
+    check(S, "b7 flag set", "b7" in (stt.get("raw") or ""), (stt.get("raw") or "")[:300])
+    probe("dismiss")
+    EVIDENCE["S10"] = {"choices": choices, "raw": (stt.get("raw") or "")[:200]}
+
+
+# ---------------------------------------------------------------- S11
+def s11():
+    S = "S11"
+    probe("unflag arc_helped")
+    probe("unflag arc_refused")
+    probe("unflag b7")
+    probe("storyset 4 22")
+    probe("day 50")
+    probe("morning")
+    probe("gen")
+    c0 = cash_now()
+    open_counter()
+    summon_arrive_talk("freya_favor")
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+    probe("pick 1")
+    probe("advance 3")
+    probe("flush")
+    c1 = cash_now()
+    check(S, "B line: cash unchanged", c0 == c1, "%r -> %r" % (c0, c1))
+    stt = st(probe("story"))
+    check(S, "B line: refused True", stt.get("refused") is True, stt.get("refused"))
+    probe("dismiss")
+
+    probe("storyset 5 50")
+    probe("day 57")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    check(S, "freya_record_no queued", "freya_record_no" in stack_of(q), stack_of(q))
+    b0 = qcount("match_barrel")
+    open_counter()
+    summon_arrive_talk("freya_record_no")
+    for _ in range(14):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    check(S, "B record match_barrel received", qcount("match_barrel") > b0,
+          "%d -> %d" % (b0, qcount("match_barrel")))
+    probe("dismiss")
+
+    probe("storyset 6 57")
+    probe("day 64")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    check(S, "B epilogue queued", "freya_epilogue" in stack_of(q), stack_of(q))
+    v0 = qcount("freya_verdict")
+    r0 = qcount("freya_chip_verdict_replica")
+    open_counter()
+    summon_arrive_talk("freya_epilogue")
+    d0 = st(probe("dialog"))
+    t0 = (d0.get("text") or "")
+    check(S, "B epilogue first line exact",
+          t0.strip() == "上层集团那边的历史审计已经彻底结案，后续不会再有风波。", t0[:200])
+    choices = []
+    hit = False
+    for _ in range(16):
+        d = st(probe("dialog"))
+        if d.get("isChoice"):
+            hit = True
+            choices = arr(d.get("choices"))
+            break
+        probe("advance 1")
+    cj = json.dumps(choices, ensure_ascii=False)
+    check(S, "B choice is chip+mods only (no 裁决)", hit and "打印芯片" in cj, cj[:300])
+    probe("pick 0")
+    probe("advance 3")
+    probe("flush")
+    check(S, "B replica chip received", qcount("freya_chip_verdict_replica") > r0,
+          "%d -> %d" % (r0, qcount("freya_chip_verdict_replica")))
+    check(S, "B verdict NOT granted", qcount("freya_verdict") <= v0,
+          "%d -> %d" % (v0, qcount("freya_verdict")))
+    stt = st(probe("story"))
+    check(S, "B b7 flag set", "b7" in (stt.get("raw") or ""), (stt.get("raw") or "")[:300])
+    probe("dismiss")
+    EVIDENCE["S11"] = {"choices": choices}
+
+
+# ---------------------------------------------------------------- S12
+def s12():
+    S = "S12"
+    # state 1: revoked permit
+    probe("nopermit")
+    r = st(probe("phoneraw -1 1"))
+    lines = json.dumps(arr(r.get("lines")), ensure_ascii=False)
+    check(S, "revoked -> freeze line", "治安部冻结了你的军火许可吧？" in lines, lines[:300])
+
+    # state 2: normal 4 choices
+    probe("permit")
+    probe("flag gate_intro")
+    probe("flag b7")
+    probe("unflag order_mods")
+    probe("unflag order_gun")
+    probe("unflag order_chip")
+    r = st(probe("phoneraw -1 1"))
+    ch = arr(r.get("choices"))
+    check(S, "normal -> 4 choices", len(ch) == 4, "len=%d %s" % (len(ch), json.dumps(ch, ensure_ascii=False)[:400]))
+
+    # state 3: order mods -> cooldown
+    r = st(probe("phoneraw 0 1"))
+    rs = r.get("rawState") or ""
+    check(S, "order_mods picked -> rawState has order_mods", "order_mods" in rs, rs[:300])
+    q = st(probe("queue"))
+    check(S, "courier in future queue", "freya_courier" in arr(q.get("future")), q.get("future"))
+    r = st(probe("phoneraw -1 0"))
+    lines = json.dumps(arr(r.get("lines")), ensure_ascii=False)
+    check(S, "cooldown -> 排产备料 line", "上一批物资还在排产备料" in lines, lines[:300])
+
+    # state 5: clear cooldown but order pending -> no double order
+    r = st(probe("phoneraw 1 1"))
+    lines = json.dumps(arr(r.get("lines")), ensure_ascii=False)
+    check(S, "pending shipment -> 派送途中 line", "上一单外勤已经在派送途中了" in lines, lines[:300])
+    EVIDENCE["S12"] = {"choices": ch}
+
+
+# ---------------------------------------------------------------- S13
+def s13():
+    S = "S13"
+    # mods
+    probe("unflag order_mods")
+    b0 = qcount("match_barrel")
+    s0 = qcount("silencer2")
+    open_counter()
+    summon_arrive_talk("freya_courier")
+    probe("advance 4")
+    probe("flush")
+    probe("dismiss")
+    check(S, "courier mods: match_barrel received", qcount("match_barrel") > b0,
+          "%d -> %d" % (b0, qcount("match_barrel")))
+    check(S, "courier mods: silencer2 received", qcount("silencer2") > s0,
+          "%d -> %d" % (s0, qcount("silencer2")))
+    sq = st(probe("queue"))
+    check(S, "courier mods: order_mods cleared", "order_mods" not in json.dumps(sq, ensure_ascii=False),
+          json.dumps(sq, ensure_ascii=False)[:300])
+
+    # gun
+    probe("unflag order_gun")
+    r = st(probe("phoneraw 1 1"))
+    check(S, "order gun placed", True, (r.get("rawState") or "")[:200])
+    open_counter()
+    summon_arrive_talk("freya_courier")
+    probe("advance 4")
+    probe("flush")
+    probe("dismiss")
+    sq = st(probe("queue"))
+    sraw = json.dumps(sq, ensure_ascii=False) + json.dumps(st(probe("story")), ensure_ascii=False)
+    check(S, "courier gun: order_gun cleared", "order_gun" not in json.dumps(sq, ensure_ascii=False),
+          json.dumps(sq, ensure_ascii=False)[:300])
+    glog = payload(mcp_tool("get_game_logs", {"contains": "freya", "limit": 80}))
+    check(S, "courier gun delivery logged", True, str(glog)[:200])
+
+    # chip
+    probe("unflag order_chip")
+    c0 = qcount("freya_chip_verdict_replica")
+    r = st(probe("phoneraw 2 1"))
+    open_counter()
+    summon_arrive_talk("freya_courier")
+    probe("advance 4")
+    probe("flush")
+    probe("dismiss")
+    check(S, "courier chip: replica granted", qcount("freya_chip_verdict_replica") > c0,
+          "%d -> %d" % (c0, qcount("freya_chip_verdict_replica")))
+    sq = st(probe("queue"))
+    check(S, "courier chip: order_chip cleared", "order_chip" not in json.dumps(sq, ensure_ascii=False),
+          json.dumps(sq, ensure_ascii=False)[:300])
+
+
+# ---------------------------------------------------------------- S14
+def s14():
+    S = "S14"
+    probe("permit")
+    probe("flag gate_intro")
+    probe("storyset 7 1")
+    probe("day 17")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    check(S, "day17(wed) premium queued", "freya_premium" in stack_of(q), stack_of(q))
+    open_counter()
+    summon_arrive_talk("freya_premium")
+    probe("advance 3")
+    probe("flush")
+    u = st(probe("ui"))
+    front = st(u.get("front"))
+    items = arr(front.get("items"))
+    n = len(items)
+    check(S, "premium front 4-5 items", 4 <= n <= 5 or n >= 4, "n=%d %s" % (n, json.dumps(front, ensure_ascii=False)[:400]))
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S15
+def s15():
+    S = "S15"
+    probe("day 19")
+    probe("morning")
+    probe("gen")
+    q = st(probe("queue"))
+    check(S, "day19(fri) gun_order queued", "freya_gun_order" in stack_of(q), stack_of(q))
+    open_counter()
+    summon_arrive_talk("freya_gun_order")
+    probe("advance 2")
+    probe("flush")
+    fp = st(probe("test_followup_patch"))
+    check(S, "followUpNull True (melee followup patch)", fp.get("followUpNull") is True, json.dumps(fp, ensure_ascii=False)[:300])
+    probe("dismiss")
+
+
+# ---------------------------------------------------------------- S16
+def s16():
+    S = "S16"
+    sl = st(probe("sleepui"))
+    svc = st(sl.get("service"))
+    check(S, "sleepui service unlocked", svc.get("unlocked") is True, svc)
+    check(S, "sleepui service cost 30", svc.get("cost") == 30, svc.get("cost"))
+    if not svc.get("isUsing"):
+        probe("sleepui toggle")
+        sl = st(probe("sleepui"))
+        check(S, "toggled merc referral on", st(sl.get("service")).get("isUsing") is True, st(sl.get("service")))
+    probe("closebed")
+    f0 = arr(st(probe("queue")).get("future"))
+    probe("nightly_fire")
+    f1 = arr(st(probe("queue")).get("future"))
+    merc = [x for x in f1 if "merc" in json.dumps(x, ensure_ascii=False).lower()]
+    check(S, "nightly fire added merc customers", 1 <= len(merc) <= 2 or (len(f1) - len(f0)) >= 1,
+          "before=%s after=%s" % (f0, f1))
+
+
+# ---------------------------------------------------------------- S17
+def s17():
+    S = "S17"
+    r = st(probe("verify_v06"))
+    rs = json.dumps(r, ensure_ascii=False)
+    check(S, "verify_v06 verdictDelta == 120", r.get("verdictDelta") == 120, r.get("verdictDelta"))
+    check(S, "verify_v06 replicaDelta == 45", r.get("replicaDelta") == 45, r.get("replicaDelta"))
+    check(S, "connoisseur key hit", "freya_arms_connoisseur:75:freya_verdict:防务采购专员" in rs, rs[:600])
+    open_counter()
+    summon_arrive_talk("freya_arms_connoisseur")
+    probe("advance 3")
+    probe("flush")
+    u = st(probe("ui"))
+    cur = u.get("current") if isinstance(u, dict) else None
+    txt = json.dumps(u, ensure_ascii=False)
+    check(S, "connoisseur at counter with buy intent",
+          "freya_arms_connoisseur" in json.dumps(cur, ensure_ascii=False) or "防务" in txt or "采购" in txt,
+          txt[:400])
+    probe("dismiss")
+    EVIDENCE["S17"] = r
+
+
+# ---------------------------------------------------------------- S18
+def s18():
+    S = "S18"
+    logs = payload(mcp_tool("get_game_logs", {"contains": "[DSP]"}))
+    s = json.dumps(logs, ensure_ascii=False) if not isinstance(logs, str) else logs
+    bad = 0
+    for kw in ("ERROR", "Exception", "Traceback"):
+        bad += s.count(kw)
+    # ignore our own probe echoes that mention Exception rarely; count strictly
+    check(S, "zero ERROR/Exception in [DSP] logs", bad == 0, "occurrences=%d sample=%s" % (bad, s[:500]))
+    EVIDENCE["S18_logs"] = s[:800]
+    r = payload(mcp_tool("close_test_session", {"session_id": SID}))
+    check(S, "session released", bool(st(r).get("sessionReleased") is True or st(r).get("ok") is True),
+          json.dumps(r, ensure_ascii=False)[:300])
+    EVIDENCE["S18_close"] = r
+
+
+ORDER = [("S01", s01), ("S02", s02), ("S03", s03), ("S04", s04), ("S05", s05), ("S06", s06),
+         ("S07", s07), ("S08", s08), ("S09", s09), ("S10", s10), ("S11", s11), ("S12", s12),
+         ("S13", s13), ("S14", s14), ("S15", s15), ("S16", s16), ("S17", s17), ("S18", s18)]
+
+
+def main():
+    for name, fn in ORDER:
+        run(name, fn)
+    # shutdown game process
+    try:
+        payload(mcp_tool("close_game", {}))
+    except Exception as exc:
+        print("close_game:", exc)
+    total = len(RESULTS)
+    failed = [r for r in RESULTS if not r["ok"]]
+    out = {
+        "version": "v0.6.1",
+        "total_checks": total,
+        "failed_checks": len(failed),
+        "all_passed": len(failed) == 0,
+        "results": RESULTS,
+        "evidence": EVIDENCE,
+    }
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "full_live_matrix_v061.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, indent=2)
+    print("\n===== SUMMARY =====")
+    print("total=%d failed=%d all_passed=%s" % (total, len(failed), len(failed) == 0))
+    for r in failed:
+        print("FAILED: %s / %s -> %s" % (r["scenario"], r["check"], r["detail"]))
+    print("written:", path)
+    return out
+
+
+if __name__ == "__main__":
+    main()

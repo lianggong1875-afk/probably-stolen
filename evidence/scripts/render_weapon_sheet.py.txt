@@ -1,0 +1,124 @@
+from PIL import Image, ImageDraw, ImageFont
+import os
+
+vdir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\vanilla_refs'
+item_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\Textures\Items'
+out_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\previews'
+os.makedirs(out_dir, exist_ok=True)
+
+verdict = Image.open(os.path.join(item_dir, 'freya_verdict.png'))
+replica = Image.open(os.path.join(item_dir, 'freya_verdict_replica.png'))
+chip = Image.open(os.path.join(item_dir, 'freya_verdict_chip.png'))
+card = Image.open(os.path.join(item_dir, 'freya_business_card.png'))
+brief = Image.open(os.path.join(item_dir, 'freya_zeus_briefing.png'))
+van_rev = Image.open(os.path.join(vdir, 'van_revolver_1.png'))
+van_glock = Image.open(os.path.join(vdir, 'van_glock_receiver_0.png'))
+
+def load_mod(nm):
+    return Image.open(os.path.join(vdir, f'mod_{nm}.png'))
+
+# 精确仿照 GameItemElement.UpdateModSprite:
+# modPosition = (mx, my) -> Unity UI top-left offset = (mx, -my) relative to gun (0,0) top-left!
+def render_gun_cell(base_gun, mods_list, grid_w=7, grid_h=4, ox_cells=1, oy_cells=1):
+    # 在 (grid_w * 16, grid_h * 16) 的真实背包深紫像素网格上绘制！
+    cw, ch = grid_w * 16, grid_h * 16
+    cell = Image.new('RGBA', (cw, ch), (41, 34, 52, 255))
+    dr = ImageDraw.Draw(cell)
+    for gx in range(grid_w + 1):
+        x = gx * 16
+        if x < cw:
+            dr.line([(x, 0), (x, ch-1)], fill=(57, 46, 60, 255))
+    for gy in range(grid_h + 1):
+        y = gy * 16
+        if y < ch:
+            dr.line([(0, y), (cw-1, y)], fill=(57, 46, 60, 255))
+
+    gx0, gy0 = ox_cells * 16, oy_cells * 16
+    # 先画 priority < 0 的后置配件（如 short_stock_view）
+    for sp_nm, mx, my, prio in sorted(mods_list, key=lambda t: t[3]):
+        if prio < 0:
+            ms = load_mod(sp_nm)
+            cell.alpha_composite(ms, (int(gx0 + mx), int(gy0 - my)))
+    # 画枪本体
+    cell.alpha_composite(base_gun, (gx0, gy0))
+    # 画 priority >= 0 的常规配件
+    for sp_nm, mx, my, prio in sorted(mods_list, key=lambda t: t[3]):
+        if prio >= 0:
+            ms = load_mod(sp_nm)
+            cell.alpha_composite(ms, (int(gx0 + mx), int(gy0 - my)))
+    return cell
+
+# 先看原版 glock_receiver 的配件坐标在我们的模拟器里是不是跟实机截图 game-26 100% 像素重合！
+test_glock = render_gun_cell(van_glock, [('rds_view2', 16, 4, 0), ('laser_view', 43, -21, 0), ('silencer_view', 63, -4, 0)], 7, 4, 0, 1)
+
+# 为「裁决」(freya_verdict) 设定全配件精确坐标！
+# 对比 van_glock (顶轨 y=6, 枪口 y=7..15 x=62, 下导轨 y=22 x=35..58) 与 freya_verdict (顶轨 y=5, 枪口 y=9..16 x=63, 下导轨 y=23 x=37..58):
+VERDICT_MODS = {
+    'rds':                ('rds_view2',           24,   6,  0),
+    'rds_makeshift':      ('rds_makeshift_view',  24,  14,  0),
+    'silencer':           ('silencer_view',       63,  -5,  0),
+    'silencer2':          ('silencer2_view',      63,  -5,  0),
+    'silencer_makeshift': ('bottle_view',         63,  -4,  0),
+    'compensator':        ('compensator_view',    63,  -6,  0),
+    'barrel':             ('barrel_view',         63,  -5,  0),
+    'laser':              ('laser_view',          42, -21,  0),
+    'laser2':             ('laser2_view',         42, -21,  0),
+    'laser_toy':          ('laser_toy_view',      36, -17,  0),
+    'grip':               ('grip_view',           36, -18,  0),
+    'short_stock':        ('short_stock_view',   -18,  -6, -1),
+    'stock':              ('stock_view',         -32,  -6, -1),
+}
+
+# 生成一张 4x 放大的全配件矩阵检视大图！
+panels = [
+    ('原版左轮 (对照)', render_gun_cell(van_rev, [], 5, 4, 0, 0)),
+    ('「裁决」原型 (裸枪)', render_gun_cell(verdict, [], 5, 4, 0, 0)),
+    ('「裁决」仿制型 (裸枪)', render_gun_cell(replica, [], 5, 4, 0, 0)),
+    ('红点 + 高级消音 + 军规激光', render_gun_cell(verdict, [VERDICT_MODS['rds'], VERDICT_MODS['silencer2'], VERDICT_MODS['laser2']], 8, 4, 0, 0)),
+    ('自制红点 + 制退器 + 普通激光', render_gun_cell(verdict, [VERDICT_MODS['rds_makeshift'], VERDICT_MODS['compensator'], VERDICT_MODS['laser']], 7, 4, 0, 0)),
+    ('加长枪管 + 前握把 + 短枪托', render_gun_cell(replica, [VERDICT_MODS['barrel'], VERDICT_MODS['grip'], VERDICT_MODS['short_stock']], 8, 4, 1, 0)),
+    ('普通消音 + 玩具激光 + 全枪托', render_gun_cell(replica, [VERDICT_MODS['silencer'], VERDICT_MODS['laser_toy'], VERDICT_MODS['stock']], 9, 4, 2, 0)),
+]
+
+sheet = Image.new('RGBA', (1200, 760), (26, 22, 34, 255))
+dr = ImageDraw.Draw(sheet)
+try:
+    font = ImageFont.truetype(r'C:\Windows\Fonts\msyhbd.ttc', 18)
+    font_sm = ImageFont.truetype(r'C:\Windows\Fonts\msyh.ttc', 14)
+except:
+    font = ImageFont.load_default()
+    font_sm = font
+
+dr.text((24, 16), '《深空当铺》原生像素风对比检视板 —— 芙蕾雅专属武器「裁决」真品 / 仿品 / 全配件挂点 / 像素图标', fill=(230, 224, 210, 255), font=font)
+
+# 第一排：原版左轮 vs 裁决真品 vs 裁决仿品 + 右侧 3 个新像素图标 (全部 3x 放大)
+x_cur = 24
+for idx in range(3):
+    title, p_im = panels[idx]
+    up = p_im.resize((p_im.width * 3, p_im.height * 3), Image.NEAREST)
+    dr.text((x_cur, 56), title, fill=(180, 205, 230, 255), font=font_sm)
+    sheet.alpha_composite(up, (x_cur, 82))
+    x_cur += up.width + 24
+
+# 右上角放芯片 (1x1)、名片 (2x1)、简报 (2x2) 在真实 16px 背包格中的 3x 效果！
+icon_box = Image.new('RGBA', (6*16, 4*16), (41, 34, 52, 255))
+ib_dr = ImageDraw.Draw(icon_box)
+for gx in range(7): ib_dr.line([(gx*16, 0), (gx*16, 63)], fill=(57, 46, 60, 255))
+for gy in range(5): ib_dr.line([(0, gy*16), (95, gy*16)], fill=(57, 46, 60, 255))
+icon_box.alpha_composite(chip, (0, 0))
+icon_box.alpha_composite(card, (32, 0))
+icon_box.alpha_composite(brief, (16, 32))
+up_icons = icon_box.resize((icon_box.width * 3, icon_box.height * 3), Image.NEAREST)
+dr.text((x_cur, 56), '打印芯片(1x1) / 名片(2x1) / 简报(2x2)', fill=(240, 210, 140, 255), font=font_sm)
+sheet.alpha_composite(up_icons, (x_cur, 82))
+
+# 第二排 & 第三排：4 组全配件实装挂点预览 (3x 放大)
+positions = [(24, 305), (620, 305), (24, 530), (620, 530)]
+for i, (px, py) in enumerate(positions):
+    title, p_im = panels[3 + i]
+    up = p_im.resize((p_im.width * 3, p_im.height * 3), Image.NEAREST)
+    dr.text((px, py), title, fill=(165, 225, 185, 255), font=font_sm)
+    sheet.alpha_composite(up, (px, py + 26))
+
+sheet.save(os.path.join(out_dir, 'preview_weapons_and_mods.png'))
+print('Saved preview_weapons_and_mods.png')

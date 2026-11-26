@@ -1,0 +1,85 @@
+== 我们 patch 的目标（30 个）==
+  LocHelper                  GetLocalizedUI                   (FreyaLocalization.cs)
+  LocHelper                  GetLocalizedClientName           (FreyaLocalization.cs)
+  StoreClientListGun         CreateDeliveryFollowUp           (FreyaLocalization.cs)
+  Shotgun                    CanPickup                        (FreyaShotgunGuard.cs)
+  StoreUIManager             Shoot                            (FreyaShotgunGuard.cs)
+  GunModHelper               AllowOnlyWeapon                  (FreyaWeapons.cs)
+  GunModDirectory            SetRDSMod                        (FreyaWeapons.cs)
+  GunModDirectory            SetMakeshiftRDSMod               (FreyaWeapons.cs)
+  GunModDirectory            SetSilencerModShape              (FreyaWeapons.cs)
+  GunModDirectory            SetSilencerMod                   (FreyaWeapons.cs)
+  GunModDirectory            SetSilencerAdvShape              (FreyaWeapons.cs)
+  GunModDirectory            SetSilencerAdvMod                (FreyaWeapons.cs)
+  GunModDirectory            SetSilencerMakeshiftShape        (FreyaWeapons.cs)
+  GunModDirectory            SetSilencerMakeshiftMod          (FreyaWeapons.cs)
+  GunModDirectory            SetCompensatorShape              (FreyaWeapons.cs)
+  GunModDirectory            SetCompensatorMod                (FreyaWeapons.cs)
+  GunModDirectory            SetBarrelShape                   (FreyaWeapons.cs)
+  GunModDirectory            SetBarrelMod                     (FreyaWeapons.cs)
+  GunModDirectory            SetLaserMod                      (FreyaWeapons.cs)
+  GunModDirectory            SetLaser2Mod                     (FreyaWeapons.cs)
+  GunModDirectory            SetLaserToyMod                   (FreyaWeapons.cs)
+  GunModDirectory            SetGripShape                     (FreyaWeapons.cs)
+  GunModDirectory            SetGripMod                       (FreyaWeapons.cs)
+  GunModDirectory            SetStockShape                    (FreyaWeapons.cs)
+  GunModDirectory            SetStockMod                      (FreyaWeapons.cs)
+  GunModDirectory            SetShortStockShape               (FreyaWeapons.cs)
+  GunModDirectory            SetShortStockMod                 (FreyaWeapons.cs)
+  GunHelper                  DisassembleWeapon                (FreyaWeapons.cs)
+  ShowcaseHelper             GetDisplayCasePrediction         (FreyaWeapons.cs)
+  PlayerStore                GetCurrentStoreAttractiveness    (FreyaWeapons.cs)
+
+== 已安装模组 DLL（24 个）==
+  3828921912               AppraisalAssistant.dll
+  3829206666               SmartInventoryArrange.Mono.dll
+  3829696854               CutePortraits.dll
+  3829963738               LowerDialogue.dll
+  3831174434               AppraisalRules.dll
+  3831227725               BetterPerformance.dll
+  3832333084               GangsterWang.dll
+  3832941698               AiEmporium.dll
+  3834630400               DeepSpaceTrainer.dll
+  3834708453               ModdingKnowledge.dll
+  3835953432               ModDevBridgeNext.dll
+  3836672764               DocumentThickness.dll
+  3837470360               PhonebookPage.dll
+  3837880486               StellarOptimizer.dll
+  3838090532               Hagicode.Stonlen7.ModUpdates.dll
+  3839534065               NewspaperIllustrations.dll
+  3839773708               VanillaMachineAnimations.dll
+  3840396252               ExchangeListShortcut.dll
+  3840817561               CommissaryExpansion.dll
+  3841410158               AugGunHighlight.dll
+  3842430578               MaidensPawnshopHD.dll
+  3842926593               WaterSeller.dll
+  local:FreyaCornell       FreyaCornell.dll
+  local:ModDevBridgeNext   ModDevBridgeNext.dll
+
+== 目标方法名在其他模组 DLL 中的出现情况 ==
+  ! 3828921912             AppraisalAssistant.dll       GetLocalizedClientName
+  ! 3829206666             SmartInventoryArrange.Mono.dll GetLocalizedUI
+  ! 3834630400             DeepSpaceTrainer.dll         GetLocalizedClientName
+  ! 3834630400             DeepSpaceTrainer.dll         GetCurrentStoreAttractiveness
+  ! 3836672764             DocumentThickness.dll        GetLocalizedClientName
+  ! 3839534065             NewspaperIllustrations.dll   GetLocalizedUI
+  ! 3841410158             AugGunHighlight.dll          CanPickup
+  ! 3841410158             AugGunHighlight.dll          Shoot
+
+== 目标类名在他人 DLL 中的出现（仅参考，类名出现≠patch 同一方法）==
+  GunHelper                    —
+  GunModDirectory              —
+  GunModHelper                 —
+  LocHelper                    3828921912、3829206666、3832941698、3834630400、3836672764、3838090532、3839534065、3840817561
+  PlayerStore                  3828921912、3829696854、3831227725、3832941698、3834630400、3835953432、3836672764、3837470360、3837880486、3838090532、3839534065、3839773708、3840396252、3840817561、3841410158、3842430578、3842926593、local:ModDevBridgeNext
+  Shotgun                      3841410158
+  ShowcaseHelper               —
+  StoreClientListGun           3834630400
+  StoreUIManager               3828921912、3829696854、3829963738、3832941698、3836672764、3839534065、3839773708、3841410158、3842430578、3842926593
+
+== 全局 id / 存档 key / 电话号 撞名扫描 ==
+  我们的全局标识符：7712, FREYA_MERC_REFERRAL, __freya_state__, freya_arms_connoisseur, freya_chip_verdict_replica, freya_cornell, freya_cornell_portrait, freya_courier, freya_epilogue, freya_favor, freya_firstjob, freya_gate_intro, freya_gun_order, freya_portrait, freya_premium, freya_record, freya_record_no, freya_scrap, freya_service_merc_referral, freya_story, freya_verdict, freya_verdict_chip, freya_verdict_replica
+  无撞名：其他模组 DLL 里没有出现我们的任何 id / key / 电话号
+
+== 反向检查：FreyaCornell.dll 是否引用了其他模组的东西 ==
+  命中：无（我们没引用任何其他模组）

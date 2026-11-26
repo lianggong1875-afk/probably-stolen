@@ -1,0 +1,109 @@
+# -*- coding: utf-8 -*-
+"""为芙蕾雅生成差分表情立绘（happy / sad / afraid）。
+
+要求：
+  · 与原立绘（Textures/freya_portrait.png）同一个角色、同一套服装
+  · 白底 → 透明
+  · 人物高度对齐到原立绘，底部对齐 + 水平居中，最终画布与原立绘同尺寸
+    （这样切换表情时世界尺寸完全一致，不会跳、不会变形）
+"""
+import os, sys
+from collections import deque
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from gen_art_helper import generate_fz_image
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+TEX = os.path.join(DEV, "Textures")
+BASE = os.path.join(TEX, "freya_portrait.png")
+MODEL = "[按次计费-4X]gpt-image-2.6"
+
+COMMON = (
+    "pixel art style game portrait, anime woman, long straight white hair with a white flower hairpin, "
+    "pale cyan-blue eyes with teal under-eye marks, white tailored lab coat over black turtleneck, "
+    "small ID badge on chest, professional corporate space-station executive, half-body portrait facing viewer, "
+    "clean solid pure white background, crisp 32-bit pixel art, no text, no watermark, "
+)
+EXPRESSIONS = {
+    "happy":  "expression: warm genuine smile, relaxed friendly eyes, slightly tilted head",
+    "sad":    "expression: disappointed and downcast, lowered eyes, slight frown, subdued mood",
+    "afraid": "expression: startled and afraid, wide alarmed eyes, raising one hand defensively, tense",
+}
+
+def white_to_alpha(img, tol=18):
+    img = img.convert("RGBA")
+    w, h = img.size
+    px = img.load()
+    seen = bytearray(w * h)
+    q = deque()
+
+    def is_bg(x, y):
+        r, g, b, a = px[x, y]
+        return a > 0 and r >= 255 - tol and g >= 255 - tol and b >= 255 - tol
+
+    for x in range(w):
+        for y in (0, h - 1):
+            if is_bg(x, y) and not seen[y * w + x]:
+                seen[y * w + x] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if is_bg(x, y) and not seen[y * w + x]:
+                seen[y * w + x] = 1
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        px[x, y] = (255, 255, 255, 0)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and is_bg(nx, ny):
+                seen[ny * w + nx] = 1
+                q.append((nx, ny))
+    return img
+
+def bbox(img):
+    b = img.getbbox()
+    return b if b else (0, 0, img.size[0], img.size[1])
+
+def main():
+    base = white_to_alpha(Image.open(BASE))
+    bw, bh = base.size
+    bx0, by0, bx1, by1 = bbox(base)
+    base_zoom = by1 - by0            # 原立绘人物高度
+    print("原立绘: %dx%d  bbox=%s  人物高=%d" % (bw, bh, (bx0, by0, bx1, by1), base_zoom), flush=True)
+
+    os.makedirs(os.path.join(HERE, "freya_diff_raw"), exist_ok=True)
+    for name, expr in EXPRESSIONS.items():
+        raw_path = os.path.join(HERE, "freya_diff_raw", "freya_%s_raw.png" % name)
+        if not os.path.exists(raw_path):
+            ep, n = generate_fz_image(COMMON + expr, raw_path, model=MODEL, size="1024x1024")
+            print("  生成 %-7s via %s (%d bytes)" % (name, ep, n), flush=True)
+        else:
+            print("  复用已有 %s" % raw_path, flush=True)
+
+        img = white_to_alpha(Image.open(raw_path))
+        x0, y0, x1, y1 = bbox(img)
+        img = img.crop((x0, y0, x1, y1))
+        ih = img.size[1]
+        # 人物高度对齐到原立绘
+        scale = base_zoom / float(ih)
+        nw, nh = max(1, int(round(img.size[0] * scale))), max(1, int(round(ih * scale)))
+        img = img.resize((nw, nh), Image.LANCZOS)
+
+        canvas = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+        # 底部对齐原立绘人物底部，水平居中
+        ox = (bw - nw) // 2
+        oy = by1 - nh
+        if oy < 0:
+            oy = 0
+        canvas.paste(img, (ox, oy), img)
+        dst = os.path.join(TEX, "freya_%s.png" % name)
+        canvas.save(dst)
+
+        cb = bbox(canvas)
+        print("  -> %-22s %dx%d  content=%s" % (os.path.basename(dst), bw, bh, cb), flush=True)
+
+if __name__ == "__main__":
+    main()

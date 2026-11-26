@@ -1,0 +1,130 @@
+# -*- coding: utf-8 -*-
+"""把用户重写版的新文案替换进源码 / JSON / manifest。
+
+定位策略（按可靠性排序）：
+  1. 目标文件里该"原文"字面量恰好出现 1 次 → 直接替换
+  2. 出现多次 → 用原始行号挑最近的一处
+  3. 一次都没出现 → 可能是常量已迁移到 FreyaCharacter.cs，记入"未匹配"待人工处理
+"""
+import io, json, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+SRC = os.path.join(DEV, "src")
+BOOKS = os.path.join(DEV, "Books")
+MANIFEST = os.path.join(DEV, "manifest.xml")
+CHANGES = os.path.join(HERE, "texts_changes.json")
+REPORT = os.path.join(HERE, "apply_report.txt")
+
+def read(p):
+    return io.open(p, encoding="utf-8").read()
+
+def write(p, s):
+    io.open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+def line_of(text, pos):
+    return text.count("\n", 0, pos) + 1
+
+# ---------------------------------------------------------------- JSON path
+def parse_path(p):
+    toks = []
+    for part in p.split("."):
+        for m in re.finditer(r"\[(\d+)\]|([^\[\]]+)", part):
+            if m.group(1) is not None:
+                toks.append(int(m.group(1)))
+            else:
+                t = m.group(2).strip()
+                if t:
+                    toks.append(t)
+    return toks
+
+def set_json(path_file, path_str, old, new):
+    data = json.load(io.open(path_file, encoding="utf-8-sig"))
+    toks = parse_path(path_str)
+    cur = data
+    for t in toks[:-1]:
+        cur = cur[t]
+    last = toks[-1]
+    if cur[last] != old:
+        return "json-value-mismatch", cur[last]
+    cur[last] = new
+    io.open(path_file, "w", encoding="utf-8", newline="\n").write(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    return "ok", None
+
+# ---------------------------------------------------------------- 主流程
+def main():
+    rows = json.load(io.open(CHANGES, encoding="utf-8"))
+    changed = [r for r in rows if r["changed"]]
+
+    report = []
+    unmatched = []
+
+    for r in changed:
+        loc = r["loc"]
+        old, new = r["old"], r["new"]
+
+        # ---- JSON 文档
+        if ">" in loc and loc.split(">")[0].endswith(".json"):
+            fname, path_str = loc.split(">", 1)
+            st, extra = set_json(os.path.join(BOOKS, fname), path_str, old, new)
+            report.append((r["no"], loc, st, extra or ""))
+            if st != "ok":
+                unmatched.append(r)
+            continue
+
+        # ---- manifest.xml
+        if loc.startswith("manifest.xml"):
+            txt = read(MANIFEST)
+            if txt.count(old) == 1:
+                write(MANIFEST, txt.replace(old, new))
+                report.append((r["no"], loc, "ok", ""))
+            else:
+                report.append((r["no"], loc, "manifest-count=%d" % txt.count(old), ""))
+                unmatched.append(r)
+            continue
+
+        # ---- .cs
+        m = re.match(r"([\w\.]+\.cs):(\d+)$", loc)
+        if not m:
+            report.append((r["no"], loc, "bad-loc", ""))
+            unmatched.append(r)
+            continue
+        fname, hint = m.group(1), int(m.group(2))
+        path = os.path.join(SRC, fname)
+        if not os.path.exists(path):
+            report.append((r["no"], loc, "file-missing", ""))
+            unmatched.append(r)
+            continue
+
+        txt = read(path)
+        needle = '"' + old + '"'
+        idxs = [i for i in range(len(txt)) if txt.startswith(needle, i)]
+        if len(idxs) == 1:
+            write(path, txt[:idxs[0]] + '"' + new + '"' + txt[idxs[0] + len(needle):])
+            report.append((r["no"], loc, "ok", ""))
+        elif len(idxs) > 1:
+            best = min(idxs, key=lambda i: abs(line_of(txt, i) - hint))
+            write(path, txt[:best] + '"' + new + '"' + txt[best + len(needle):])
+            report.append((r["no"], loc, "ok-among-%d" % len(idxs), "line=%d hint=%d" % (line_of(txt, best), hint)))
+        else:
+            # 常量可能已迁到 FreyaCharacter.cs
+            fc = os.path.join(SRC, "FreyaCharacter.cs")
+            fcnt = read(fc).count('"' + old + '"') if os.path.exists(fc) else 0
+            report.append((r["no"], loc, "not-in-file", "in CharacterDef=%d" % fcnt))
+            unmatched.append(r)
+
+    ok = sum(1 for x in report if x[2].startswith("ok"))
+    print("改写条目 %d，成功 %d，未匹配 %d" % (len(changed), ok, len(unmatched)))
+    print()
+    for no, loc, st, extra in report:
+        if not st.startswith("ok"):
+            print("  [%s] %-44s %-16s %s" % (no, loc[:44], st, extra))
+
+    io.open(REPORT, "w", encoding="utf-8", newline="\n").write(
+        "\n".join("%s\t%s\t%s\t%s" % x for x in report))
+    print("\n报告:", REPORT)
+    print("未匹配清单已写入 apply_report.txt（非 ok 行）")
+
+if __name__ == "__main__":
+    main()

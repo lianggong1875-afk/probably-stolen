@@ -1,0 +1,77 @@
+# -*- coding: utf-8 -*-
+"""Clear the single stray opaque pixel at cell (2,2) origin in the two verdict PNGs
+so sprite-derived grid shape is the declared 4x3 strict L (10 cells)."""
+import os, sys, struct, zlib
+
+ITEMS = r"D:\0TavernWeave\probably-stolen\mods\freya\Textures\Items"
+TARGETS = ["freya_verdict.png", "freya_verdict_replica.png"]
+
+def read_png(p):
+    d = open(p, "rb").read()
+    assert d[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, idat, ihdr = 8, b"", None
+    while pos < len(d):
+        ln = struct.unpack(">I", d[pos:pos+4])[0]
+        t = d[pos+4:pos+8]; pl = d[pos+8:pos+8+ln]; pos += 12 + ln
+        if t == b"IHDR": ihdr = pl
+        elif t == b"IDAT": idat += pl
+        elif t == b"IEND": break
+    w, h, bd, ct = struct.unpack(">IIBB", ihdr[:10])
+    assert bd == 8 and ct == 6, "expect 8-bit RGBA"
+    raw = zlib.decompress(idat); st = w * 4
+    out = bytearray(); prev = bytearray(st); i = 0
+    for y in range(h):
+        ft = raw[i]; i += 1; line = bytearray(raw[i:i+st]); i += st
+        if ft == 1:
+            for x in range(4, st): line[x] = (line[x] + line[x-4]) & 255
+        elif ft == 2:
+            for x in range(st): line[x] = (line[x] + prev[x]) & 255
+        elif ft == 3:
+            for x in range(st):
+                a = line[x-4] if x >= 4 else 0
+                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 255
+        elif ft == 4:
+            for x in range(st):
+                a = line[x-4] if x >= 4 else 0; b = prev[x]; c = prev[x-4] if x >= 4 else 0
+                pp = a + b - c; pa, pb, pc = abs(pp-a), abs(pp-b), abs(pp-c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[x] = (line[x] + pr) & 255
+        out += line; prev = line
+    return w, h, bytes(out)
+
+def write_png(p, w, h, rgba):
+    st = w * 4
+    raw = b"".join(b"\x00" + rgba[y*st:(y+1)*st] for y in range(h))
+    def chunk(t, data):
+        c = t + data
+        return struct.pack(">I", len(data)) + c + struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(raw, 9))
+    png += chunk(b"IEND", b"")
+    with open(p, "wb") as f:
+        f.write(png)
+
+for fn in TARGETS:
+    p = os.path.join(ITEMS, fn)
+    w, h, buf = read_png(p)
+    b = bytearray(buf)
+    cleared = []
+    for gy in range(3):
+        for gx in range(4):
+            if (gx, gy) in ((2, 2), (3, 2)):
+                nz = 0
+                for y in range(gy*16, gy*16+16):
+                    for x in range(gx*16, gx*16+16):
+                        i = (y*w+x)*4
+                        if b[i+3] != 0:
+                            nz += 1
+                            b[i+3] = 0; b[i] = b[i+1] = b[i+2] = 0
+                            cleared.append((x, y))
+                print("  %s cell(%d,%d): cleared %d pixel(s)" % (fn, gx, gy, nz))
+    # preserve the #292234 outline: ensure it still exists after the fix
+    colors = {(b[(y*w+x)*4], b[(y*w+x)*4+1], b[(y*w+x)*4+2]) for y in range(h) for x in range(w) if b[(y*w+x)*4+3] > 0}
+    assert (0x29, 0x22, 0x34) in colors, "outline lost in " + fn
+    write_png(p, w, h, bytes(b))
+    print("  wrote %s (%d bytes)" % (fn, os.path.getsize(p)))
+print("DONE pixel spill fix")

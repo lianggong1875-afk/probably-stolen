@@ -1,0 +1,93 @@
+# -*- coding: utf-8 -*-
+"""导出伞萝萝的 4 张差分立绘（统一画布，保证切换表情时世界尺寸不变、不跳）。
+
+文件命名与用途：
+  shuangluoluo_portrait.png  默认（微笑）
+  shuangluoluo_happy.png     高兴（买/卖完后离开前）
+  shuangluoluo_sad.png       失落（什么都没交易就离开）
+  shuangluoluo_afraid.png    害怕（被霰弹枪指着）
+"""
+import os
+from collections import deque
+from PIL import Image
+
+ATT = r"C:\Users\qianxia1\AppData\Local\Deepseek Harness EAC\dpx\dsh-environments\eac-beta\dsh-home\attachments\v1\objects"
+SRC = {
+    "smile":  os.path.join(ATT, "28", os.listdir(os.path.join(ATT, "28"))[0]),
+    "happy":  os.path.join(ATT, "7f", "7f4c0ebde2e542b0d56dbcd13963f24e84bea8ba2df2cf365300b3779b7b36f4"),
+    "sad":    os.path.join(ATT, "b4", "b4c26c22d42d89c0bcc302972e8c70bf8c0c8b049a4b692fd2771125597cfcd7"),
+    "afraid": os.path.join(ATT, "a7", "a7b0cf28434466df03838184a2fba6a523e1c6a0a8cf2fd1fa6c2d97e23e9deb"),
+}
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+TEX = os.path.join(DEV, "Textures")
+ARCHIVE = os.path.join(DEV, "_debug_archive", "portraits_shuangluoluo")
+TARGET_H = 1.54   # 世界高度，与芙蕾雅立绘一致
+
+def white_to_alpha(img, tol=18):
+    img = img.convert("RGBA")
+    w, h = img.size
+    px = img.load()
+    seen = bytearray(w * h)
+    q = deque()
+
+    def is_bg(x, y):
+        r, g, b, a = px[x, y]
+        return a > 0 and r >= 255 - tol and g >= 255 - tol and b >= 255 - tol
+
+    for x in range(w):
+        for y in (0, h - 1):
+            if is_bg(x, y) and not seen[y * w + x]:
+                seen[y * w + x] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if is_bg(x, y) and not seen[y * w + x]:
+                seen[y * w + x] = 1
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        px[x, y] = (255, 255, 255, 0)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and is_bg(nx, ny):
+                seen[ny * w + nx] = 1
+                q.append((nx, ny))
+    return img
+
+def trim(img, pad=2):
+    bbox = img.getbbox()
+    if not bbox:
+        return img
+    l, t, r, b = bbox
+    return img.crop((max(0, l - pad), max(0, t - pad),
+                     min(img.size[0], r + pad), min(img.size[1], b + pad)))
+
+def main():
+    os.makedirs(ARCHIVE, exist_ok=True)
+    os.makedirs(TEX, exist_ok=True)
+
+    processed = {}
+    for name, path in SRC.items():
+        if not os.path.exists(path):
+            print("MISSING:", name, path)
+            continue
+        processed[name] = trim(white_to_alpha(Image.open(path)))
+        print("%-7s -> %dx%d" % (name, processed[name].size[0], processed[name].size[1]))
+
+    cw = max(im.size[0] for im in processed.values())
+    ch = max(im.size[1] for im in processed.values())
+    print("\n统一画布: %dx%d  ppu=%.2f  world=%.3fx%.3f"
+          % (cw, ch, ch / TARGET_H, cw / (ch / TARGET_H), TARGET_H))
+
+    for name, im in processed.items():
+        canvas = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        ox = (cw - im.size[0]) // 2
+        oy = (ch - im.size[1]) // 2
+        canvas.paste(im, (ox, oy), im)
+        canvas.save(os.path.join(ARCHIVE, "shuangluoluo_%s.png" % name))
+        dst = os.path.join(TEX, "shuangluoluo_%s.png" % ("portrait" if name == "smile" else name))
+        canvas.save(dst)
+        print("  写出 %-42s %dx%d" % (os.path.basename(dst), canvas.size[0], canvas.size[1]))
+
+if __name__ == "__main__":
+    main()

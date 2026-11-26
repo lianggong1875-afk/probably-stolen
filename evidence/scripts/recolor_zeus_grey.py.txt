@@ -1,0 +1,70 @@
+from PIL import Image
+import os
+
+base = r'D:\0TavernWeave\probably-stolen\mods\freya'
+paper_dir = os.path.join(base, 'Textures', 'Paper')
+raw_p2 = os.path.join(base, '_debug_archive', 'pixel_raw', 'raw_zeus_p2_form_px.png')
+raw_p1_backup = os.path.join(base, '_debug_archive', 'pixel_raw', 'raw_zeus_p1_px.png')
+
+# 1. 重制 freya_zeus_page2.png：对比度清晰的沉稳冷灰调拨单（纸面 ~148-162，表格线 ~58-72，顶栏 ~52-64，暗锈红章）
+im2 = Image.open(raw_p2).convert('RGB')
+small2 = im2.resize((170, 215), Image.BOX)
+sp2 = small2.load()
+
+# 先统计原图亮度范围做自适应拉伸到 [42, 166]，保留表格线与纸面清晰反差
+lums = [(sp2[x,y][0]*30 + sp2[x,y][1]*59 + sp2[x,y][2]*11)//100 for y in range(215) for x in range(170)]
+lo, hi = sorted(lums)[len(lums)//40], sorted(lums)[len(lums)*39//40]
+span = max(1, hi - lo)
+print(f'raw_p2 lum range: {lo}..{hi}')
+
+for y in range(215):
+    for x in range(170):
+        r, g, b = sp2[x, y]
+        if r > g + 14 and r > b + 14:
+            sp2[x, y] = (146, 68, 66)
+        else:
+            lum = (r * 30 + g * 59 + b * 11) // 100
+            t = max(0.0, min(1.0, (lum - lo) / span))
+            nl = int(42 + t * 124)  # 42(深钢框线) -> 166(沉稳冷灰纸面)
+            sp2[x, y] = (nl - 3, nl - 1, min(176, nl + 4))
+
+q2 = small2.quantize(colors=16, method=Image.FASTOCTREE, dither=Image.Dither.NONE).convert('RGB')
+p2_4x = q2.resize((680, 860), Image.NEAREST)
+p2_4x.save(os.path.join(paper_dir, 'freya_zeus_page2.png'), optimize=True)
+
+# 2. 重新把 freya_zeus_page1.png 做成同色系的清晰冷灰工程简报（从上一步带宙斯像素图的结果出发，但把纸面提回到 148~164 避免过黑）
+p1_cur = Image.open(os.path.join(paper_dir, 'freya_zeus_page1.png')).convert('RGB').resize((170, 215), Image.NEAREST)
+sp1 = p1_cur.load()
+lums1 = [(sp1[x,y][0]*30 + sp1[x,y][1]*59 + sp1[x,y][2]*11)//100 for y in range(215) for x in range(170)]
+lo1, hi1 = sorted(lums1)[len(lums1)//40], sorted(lums1)[len(lums1)*39//40]
+span1 = max(1, hi1 - lo1)
+print(f'p1_cur lum range: {lo1}..{hi1}')
+for y in range(215):
+    for x in range(170):
+        r, g, b = sp1[x, y]
+        # 青绿虹膜微提亮保持辨识度
+        if g > r + 8 and b > r:
+            sp1[x, y] = (min(120, int(r*1.15)), min(155, int(g*1.18)), min(150, int(b*1.18)))
+        # 暗铜触须微提亮
+        elif r > b + 16 and g > b + 8:
+            sp1[x, y] = (min(168, int(r*1.18)), min(152, int(g*1.18)), min(120, int(b*1.15)))
+        else:
+            lum = (r * 30 + g * 59 + b * 11) // 100
+            t = max(0.0, min(1.0, (lum - lo1) / span1))
+            nl = int(42 + t * 124)
+            sp1[x, y] = (nl - 3, nl - 1, min(176, nl + 4))
+
+q1 = p1_cur.quantize(colors=20, method=Image.FASTOCTREE, dither=Image.Dither.NONE).convert('RGB')
+q1.resize((680, 860), Image.NEAREST).save(os.path.join(paper_dir, 'freya_zeus_page1.png'), optimize=True)
+
+# 3. 顺便把名片正面 (freya_card_front.png) 过亮的银白压稳到沉稳冷银灰 (约 175-188)，不再刺眼
+cf_p = os.path.join(paper_dir, 'freya_card_front.png')
+cf = Image.open(cf_p).convert('RGB').resize((180, 105), Image.NEAREST)
+cfp = cf.load()
+for y in range(105):
+    for x in range(180):
+        r, g, b = cfp[x, y]
+        if (r + g + b) // 3 > 120:
+            cfp[x, y] = (int(r * 0.84), int(g * 0.85), int(b * 0.87))
+cf.resize((720, 420), Image.NEAREST).save(cf_p, optimize=True)
+print('Re-balanced dark cold-grey tone for page1, page2, and card_front!')

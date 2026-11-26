@@ -1,0 +1,58 @@
+# -*- coding: utf-8 -*-
+"""差分一致性验证：4 张成品除五官带外必须逐像素完全相同（游戏内切表情不闪不跳）。"""
+import os
+from PIL import Image
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+OUT = os.path.join(DEV, "Textures", "new_char_portraits")
+BASE_NAME = "char_portrait"
+OTHERS = ["char_sad", "char_happy", "char_afraid"]
+
+# 成品画布 = raw 坐标 - (106, 1)
+OFF = (106, 1)
+BANDS = [
+    (620, 208, 950, 322),
+    (596, 306, 970, 450),
+    (706, 424, 874, 512),
+    (590, 284, 656, 436),
+    (906, 284, 974, 436),
+]
+
+
+def in_bands(x, y):
+    ax, ay = x + OFF[0], y + OFF[1]
+    for b in BANDS:
+        if b[0] <= ax < b[2] and b[1] <= ay < b[3]:
+            return True
+    return False
+
+
+def main():
+    base = Image.open(os.path.join(OUT, BASE_NAME + ".png")).convert("RGBA")
+    bp = base.load()
+    W, H = base.size
+    total_out = 0
+    for name in OTHERS:
+        other = Image.open(os.path.join(OUT, name + ".png")).convert("RGBA")
+        assert other.size == base.size, (name, other.size, base.size)
+        op = other.load()
+        diff_in = diff_out = 0
+        detail = []
+        for y in range(H):
+            for x in range(W):
+                if bp[x, y] != op[x, y]:
+                    if in_bands(x, y):
+                        diff_in += 1
+                    else:
+                        diff_out += 1
+                        if len(detail) < 6:
+                            detail.append((x, y, bp[x, y], op[x, y]))
+        total_out += diff_out
+        print("%-13s vs %-13s 五官带内差异=%d  带外差异=%d %s"
+              % (BASE_NAME, name, diff_in, diff_out, detail if detail else ""))
+    print("\n结论: %s" % ("PASS — 五官带之外 4 张完全一致" if total_out == 0
+                          else "FAIL — 带外存在 %d 个差异像素" % total_out))
+
+
+if __name__ == "__main__":
+    main()

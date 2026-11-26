@@ -1,0 +1,1059 @@
+[
+ {
+  "file": "FreyaCharacter.cs",
+  "line": 24,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅·柯涅尔"
+ },
+ {
+  "file": "FreyaCharacter.cs",
+  "line": 25,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅"
+ },
+ {
+  "file": "FreyaCharacter.cs",
+  "line": 39,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅的雇佣兵渠道"
+ },
+ {
+  "file": "FreyaCharacter.cs",
+  "line": 49,
+  "method": "",
+  "kind": "台词",
+  "text": "\\n加密专线："
+ },
+ {
+  "file": "FreyaCharacter.cs",
+  "line": 49,
+  "method": "",
+  "kind": "台词",
+  "text": "\\n精密改枪 · 外勤委托"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 39,
+  "method": "IsSelf",
+  "kind": "台词",
+  "text": "第一次来你这店，方便聊两句吗？"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 40,
+  "method": "IsSelf",
+  "kind": "台词",
+  "text": "手下有个跑外勤的闯了祸，人是我去保出来的，这把枪扣下抵救援费。"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 41,
+  "method": "IsSelf",
+  "kind": "台词",
+  "text": "导轨和扳机改得太糙了，放我工作室里看着碍眼。"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 42,
+  "method": "IsSelf",
+  "kind": "台词",
+  "text": "放柜台上了，你看当铺收不收。"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 49,
+  "method": "IsSelf",
+  "kind": "台词",
+  "text": "把枪放下。我右眼已经盯死你的死角了，别自找麻烦。"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 197,
+  "method": "CreateStory",
+  "kind": "台词",
+  "text": "给钱挺痛快，合作愉快。"
+ },
+ {
+  "file": "FreyaClients.cs",
+  "line": 199,
+  "method": "CreateStory",
+  "kind": "台词",
+  "text": "今天就先这样，下次见。"
+ },
+ {
+  "file": "FreyaCourier.cs",
+  "line": 19,
+  "method": "",
+  "kind": "台词",
+  "text": "工坊派送员"
+ },
+ {
+  "file": "FreyaCourier.cs",
+  "line": 77,
+  "method": "Create",
+  "kind": "台词",
+  "text": "柯涅尔工坊送来的箱子，封条完好没动过，点一下签个字吧。"
+ },
+ {
+  "file": "FreyaCourier.cs",
+  "line": 92,
+  "method": "Create",
+  "kind": "台词",
+  "text": "账清了，签收单我也传回工坊了。"
+ },
+ {
+  "file": "FreyaCourier.cs",
+  "line": 94,
+  "method": "Create",
+  "kind": "台词",
+  "text": "货交完了，那我先走了。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 55,
+  "method": "Create",
+  "kind": "台词",
+  "text": "治安部的军火许可批下来了？动作挺快啊。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 56,
+  "method": "Create",
+  "kind": "台词",
+  "text": "那咱们就能正式合作了。重新认识一下，芙蕾雅·柯涅尔。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 57,
+  "method": "Create",
+  "kind": "台词",
+  "text": "我在站里帮雇佣兵小队对接委托，手里常年有定制枪的单子，正缺个手艺靠谱的合作对象。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 58,
+  "method": "Create",
+  "kind": "台词",
+  "text": "名片收好。店里缺原厂底枪或者改装件，直接打上面的加密号码就行。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 63,
+  "method": "Create",
+  "kind": "台词",
+  "text": "听说下城区新开了家懂改枪的当铺，特意过来瞧瞧。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 64,
+  "method": "Create",
+  "kind": "台词",
+  "text": "认识一下，芙蕾雅·柯涅尔，平时在站里帮人调枪，也接外勤小队的委托。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 65,
+  "method": "Create",
+  "kind": "台词",
+  "text": "我手里常年有外勤定制枪的单子，正缺个手艺稳、账目也干净的合作当铺。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 66,
+  "method": "Create",
+  "kind": "台词",
+  "text": "这是我的名片，以后缺原厂底枪或者改装件，直接打上面的加密号码。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 69,
+  "method": "Create",
+  "kind": "选项",
+  "text": "[收下名片和芯片]"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 76,
+  "method": "Create",
+  "kind": "台词",
+  "text": "另外，我手里也有点人脉。愿意花点钱的话，找我接活的佣兵，我都可以推荐过来看看。"
+ },
+ {
+  "file": "FreyaGateIntro.cs",
+  "line": 111,
+  "method": "OnCardTaken",
+  "kind": "台词",
+  "text": "芙蕾雅的名片"
+ },
+ {
+  "file": "FreyaGunOrder.cs",
+  "line": 34,
+  "method": "",
+  "kind": "台词",
+  "text": "这周的定制枪单子来了，买家要干什么用、有什么要求我都问清楚了。"
+ },
+ {
+  "file": "FreyaGunOrder.cs",
+  "line": 90,
+  "method": "Create",
+  "kind": "台词",
+  "text": "都试过了，手艺挺稳，没挑出毛病。尾款这就转给你。"
+ },
+ {
+  "file": "FreyaGunOrder.cs",
+  "line": 92,
+  "method": "Create",
+  "kind": "台词",
+  "text": "行，这单我先压着，下周看你空不空。"
+ },
+ {
+  "file": "FreyaLocalization.cs",
+  "line": 33,
+  "method": "",
+  "kind": "台词",
+  "text": "支付 "
+ },
+ {
+  "file": "FreyaLocalization.cs",
+  "line": 34,
+  "method": "",
+  "kind": "台词",
+  "text": "会把找她接活的佣兵推荐过来，第二天会有 1~2 名雇佣兵来你店里买装备。"
+ },
+ {
+  "file": "FreyaLocalization.cs",
+  "line": 108,
+  "method": "Prefix",
+  "kind": "台词",
+  "text": "芙蕾雅"
+ },
+ {
+  "file": "FreyaModules.cs",
+  "line": 40,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅特调 · 精密性能模组"
+ },
+ {
+  "file": "FreyaModules.cs",
+  "line": 42,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅特调 · 高效节能模组"
+ },
+ {
+  "file": "FreyaModules.cs",
+  "line": 44,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅特调 · 稳压超频模组"
+ },
+ {
+  "file": "FreyaModules.cs",
+  "line": 46,
+  "method": "",
+  "kind": "台词",
+  "text": "芙蕾雅特调 · 均衡模组"
+ },
+ {
+  "file": "FreyaModules.cs",
+  "line": 66,
+  "method": "Create",
+  "kind": "台词",
+  "text": "芙蕾雅工坊手工调校的定制模组，逐件试过性能，绝不虚标。"
+ },
+ {
+  "file": "FreyaNightly.cs",
+  "line": 154,
+  "method": "OnNightlyServicesEarly",
+  "kind": "台词",
+  "text": "芙蕾雅顺手帮衬了一下，推荐了一名找她接活的雇佣兵来你店里看看。"
+ },
+ {
+  "file": "FreyaNightly.cs",
+  "line": 155,
+  "method": "OnNightlyServicesEarly",
+  "kind": "台词",
+  "text": "芙蕾雅顺手帮衬了一下，推荐了两名找她接活的雇佣兵来你店里看看。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 121,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "治安部把你军火许可冻了吧？风头过去前货先存我仓里，解冻了再打给我。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 128,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "上批货还在赶工呢，工坊这两天排满了，过两天再打吧。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 136,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "说吧，店里缺什么货？"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 137,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "芙蕾雅。线路加密了，直接说。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 140,
+  "method": "CreateDialog",
+  "kind": "选项",
+  "text": "[订购枪械改装配件包]"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 142,
+  "method": "CreateDialog",
+  "kind": "选项",
+  "text": "[订购原厂底枪]"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 144,
+  "method": "CreateDialog",
+  "kind": "选项",
+  "text": "[挂断电话]"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 149,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "记下了，配件打好包贴上封条，明天让跑腿的给你送过去。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 155,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "收到，我挑两把来路干净的原厂底枪，明天派人送过去。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 162,
+  "method": "CreateDialog",
+  "kind": "选项",
+  "text": "[再要一枚“裁决”打印芯片]"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 166,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "行，我再给你拷一枚“裁决”的打印芯片备用，明天一起让人送过去。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 172,
+  "method": "CreateDialog",
+  "kind": "台词",
+  "text": "行，有事再打这个号。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 199,
+  "method": "PlaceOrder",
+  "kind": "台词",
+  "text": "上一单已经在路上了，签收完再下新的吧。"
+ },
+ {
+  "file": "FreyaPhone.cs",
+  "line": 213,
+  "method": "PlaceOrder",
+  "kind": "台词",
+  "text": "信号有点差，过会儿再打吧。"
+ },
+ {
+  "file": "FreyaPremium.cs",
+  "line": 57,
+  "method": "Create",
+  "kind": "台词",
+  "text": "工坊这周清出一批多余的好货，顺路带过来给你挑挑。"
+ },
+ {
+  "file": "FreyaPremium.cs",
+  "line": 58,
+  "method": "Create",
+  "kind": "台词",
+  "text": "有上层流出来的药和日用品，还有几颗我自己调出来的模组。"
+ },
+ {
+  "file": "FreyaPremium.cs",
+  "line": 59,
+  "method": "Create",
+  "kind": "台词",
+  "text": "全都试过没毛病，不玩虚标参数那套，看上哪件直接拿。"
+ },
+ {
+  "file": "FreyaPremium.cs",
+  "line": 74,
+  "method": "Create",
+  "kind": "台词",
+  "text": "钱到账了，东西拿好。"
+ },
+ {
+  "file": "FreyaPremium.cs",
+  "line": 76,
+  "method": "Create",
+  "kind": "台词",
+  "text": "剩下的我带回工坊了，下周见。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 343,
+  "method": "CreateScrap",
+  "kind": "台词",
+  "text": "借你这儿站一会儿，右眼散热刚重启，还有点发晕。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 344,
+  "method": "CreateScrap",
+  "kind": "台词",
+  "text": "上次那把枪你处理得挺干净，没在街区留什么记录。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 345,
+  "method": "CreateScrap",
+  "kind": "台词",
+  "text": "我以前在上层研发中心带测试，最看不得好枪被外行糟蹋。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 346,
+  "method": "CreateScrap",
+  "kind": "台词",
+  "text": "这几个是工坊换下来的好零件，放我那儿也是吃灰，送你了。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 347,
+  "method": "CreateScrap",
+  "kind": "台词",
+  "text": "等你把正规军火许可办下来，咱们再聊长期合作的事。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 349,
+  "method": "CreateScrap",
+  "kind": "选项",
+  "text": "[收下零件]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 354,
+  "method": "CreateScrap",
+  "kind": "台词",
+  "text": "不用客气，先把店里的生意跑顺了再说。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 369,
+  "method": "CreateFirstJob",
+  "kind": "台词",
+  "text": "上次交过来的定制枪，买家试射过了，手感很顺，打得也准。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 370,
+  "method": "CreateFirstJob",
+  "kind": "台词",
+  "text": "按我的习惯，第一次合作我不抽成，多出来的利润全归你。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 371,
+  "method": "CreateFirstJob",
+  "kind": "台词",
+  "text": "这组改良弹簧是我平时调枪用的，留给你。后面的单子按这个水准做就行。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 376,
+  "method": "CreateFirstJob",
+  "kind": "台词",
+  "text": "前阵子的单子没空接？没事，我这边不催人。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 377,
+  "method": "CreateFirstJob",
+  "kind": "台词",
+  "text": "这组改良弹簧先放你这儿，等你腾出手了再接活也不迟。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 380,
+  "method": "CreateFirstJob",
+  "kind": "选项",
+  "text": "[收下改良弹簧]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 396,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "今天不谈生意。有箱不方便见光的东西，想先在你这儿藏几天。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 397,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "当年离开上层研发中心时，我把一块实验用的义眼核心留在了右眼里。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 398,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "东西好用，就是一高负荷就发烫。老上司刚借着报废的名义，帮我从冷库偷调了套散热零件。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 399,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "这批零件还挂着公司的资产编号，直接寄去我工坊，查账的马上就找上门。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 400,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "我想把假单子和铅封箱先寄存在你这儿避两天风头，等我把运单记录抹掉就来取，定金现在给。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 402,
+  "method": "CreateFavor",
+  "kind": "选项",
+  "text": "[帮她藏几天（收下 150₵ 定金）]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 412,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "「ZEUS-01」散热零件调拨单。\\n封条别拆，记录清干净我就来取。—— F.C."
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 413,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "「ZEUS-01」内部调拨单"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 413,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "后勤调度组"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 419,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "谢了。定金和单子收好，封条别碰，等运单记录清完我就来结尾款。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 421,
+  "method": "CreateFavor",
+  "kind": "选项",
+  "text": "[拒绝，不想惹上层公司的麻烦]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 426,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "理解，开当铺确实没必要去趟大公司的浑水。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 427,
+  "method": "CreateFavor",
+  "kind": "台词",
+  "text": "我改走外环中转仓多绕一圈就是了，不影响咱们平时合作。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 439,
+  "method": "CreateRecord",
+  "kind": "台词",
+  "text": "网上的货运记录昨晚全抹干净了，这几天没惹来安检找你麻烦吧？"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 440,
+  "method": "CreateRecord",
+  "kind": "台词",
+  "text": "散热零件装上了，右眼总算不再动不动就发烫了。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 441,
+  "method": "CreateRecord",
+  "kind": "台词",
+  "text": "这是说好的尾款。箱子里还多了张工程部的备用门禁卡，我用不上，留给你吧。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 443,
+  "method": "CreateRecord",
+  "kind": "选项",
+  "text": "[收下 250₵ 尾款和工程部门禁卡]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 449,
+  "method": "CreateRecord",
+  "kind": "台词",
+  "text": "钱结清了。你这边嘴严、手脚也干净，跟你打交道省心。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 461,
+  "method": "CreateRecordNo",
+  "kind": "台词",
+  "text": "顺口跟你说一声，那套散热零件我已经从外环港口提回来了。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 462,
+  "method": "CreateRecordNo",
+  "kind": "台词",
+  "text": "多费了点周折，好在没出岔子，右眼过热的毛病总算彻底解决了。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 463,
+  "method": "CreateRecordNo",
+  "kind": "台词",
+  "text": "这根竞赛级枪管是顺路给你带的，以后有活咱们照常合作。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 484,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "老上司刚给我发了消息，公司系统里最后一点跟我有关的记录也删干净了。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 485,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "这颗均衡模组是我改右眼散热时顺手做出来的，比外面卖的工业货稳多了。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 486,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "这把“裁决”照我自用枪的手感调过；芯片里是量产图纸，虽说挑材料，但跑外勤的买家很认它。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 487,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "以后缺什么货随时打专线找我，老搭档。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 489,
+  "method": "CreateEpilogue",
+  "kind": "选项",
+  "text": "[收下“裁决”、打印芯片和模组]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 502,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "公司那边的旧账总算彻底翻篇了，以后不用再提防查账的暗中盯着。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 503,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "这颗均衡模组是我调设备顺手做的，再送你一枚“裁决”打印芯片。虽然挑材料，但防务买家很认。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 504,
+  "method": "CreateEpilogue",
+  "kind": "台词",
+  "text": "以后店里缺货或者想接定制单，咱们照常合作就行。"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 506,
+  "method": "CreateEpilogue",
+  "kind": "选项",
+  "text": "[收下打印芯片和模组]"
+ },
+ {
+  "file": "FreyaStory.cs",
+  "line": 532,
+  "method": "GiftVerdictRevolver",
+  "kind": "台词",
+  "text": "“裁决”定制重型左轮"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 31,
+  "method": "",
+  "kind": "台词",
+  "text": "成色和手感都没毛病，这件我要了。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 33,
+  "method": "",
+  "kind": "台词",
+  "text": "这种拼装杂牌我可不敢用，只收正规枪、护甲和子弹。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 55,
+  "method": "",
+  "kind": "台词",
+  "text": "路过瞥见你柜子里那把带白蔷薇的左轮了——柯涅尔工坊流出来的原型枪？"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 56,
+  "method": "",
+  "kind": "台词",
+  "text": "能在下城区弄到她的私用测试枪，看来你路子比我想的硬。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 57,
+  "method": "",
+  "kind": "台词",
+  "text": "小队下周要进危险区，店里状态好的枪、护甲和子弹，我按上层的价收。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 61,
+  "method": "",
+  "kind": "台词",
+  "text": "柜子里那把“裁决”调得真漂亮，上层好几家防务公司的军械官都在找这批货。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 62,
+  "method": "",
+  "kind": "台词",
+  "text": "当铺里能摆出这种级别的货，你库里的实战装备肯定也差不了。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 63,
+  "method": "",
+  "kind": "台词",
+  "text": "把品相好的枪和子弹拿出来瞧瞧，合适的话我直接给现钱。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 67,
+  "method": "",
+  "kind": "台词",
+  "text": "冲着你柜里那把柯涅尔原型左轮进来的。有它镇店，我也懒得再打听你进货路子了。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 68,
+  "method": "",
+  "kind": "台词",
+  "text": "护航队明早就出发，我得赶紧补一批靠谱的枪、护甲和子弹。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 69,
+  "method": "",
+  "kind": "台词",
+  "text": "下城区那些拼凑的劣质货就别拿出来了，我只看军规正经货。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 160,
+  "method": "CreateVerdictOriginal",
+  "kind": "角色名",
+  "text": "“裁决”定制重型左轮"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 161,
+  "method": "CreateVerdictOriginal",
+  "kind": "台词",
+  "text": "柯涅尔精密工坊手工配重的 10 毫米象牙白战术左轮。枪身刻着白蔷薇暗纹，配有全套军规导轨与枪口螺纹接口。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 162,
+  "method": "CreateVerdictOriginal",
+  "kind": "台词",
+  "text": "“研发中心只看测试数据，到了外环防区，活下来的只看谁打得准。”"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 185,
+  "method": "CreateVerdictReplica",
+  "kind": "角色名",
+  "text": "“裁决”制式左轮"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 186,
+  "method": "CreateVerdictReplica",
+  "kind": "台词",
+  "text": "按柯涅尔工坊授权图纸 3D 打印组装的量产版左轮。省去了手工雕花和私人配重，但保留了完整的导轨扩展性。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 187,
+  "method": "CreateVerdictReplica",
+  "kind": "台词",
+  "text": "无序列号外勤批次，结构紧凑、好保养，在私人防务圈子里很抢手。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 295,
+  "method": "CreateVerdictReplicaChip",
+  "kind": "台词",
+  "text": "3D 打印机芯片（“裁决”制式左轮）"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 296,
+  "method": "CreateVerdictReplicaChip",
+  "kind": "台词",
+  "text": "存有“裁决”制式左轮全套图纸的加密芯片。备齐枪械零件、金属锭和电子元件就能直接用 3D 打印机量产。"
+ },
+ {
+  "file": "FreyaWeapons.cs",
+  "line": 369,
+  "method": "CreateArmsConnoisseur",
+  "kind": "角色名",
+  "text": "防务采购专员"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "title",
+  "kind": "PaperUI 文档",
+  "text": "芙蕾雅的名片"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "item.description",
+  "kind": "PaperUI 文档",
+  "text": "印着白蔷薇暗纹的冷银色名片，正面印着芙蕾雅·柯涅尔的私人加密专线 7712。"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[0].elements.[0].text",
+  "kind": "PaperUI 文档",
+  "text": "CORNELL PRECISION WORKSHOP // 柯涅尔精密工坊"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[0].elements.[1].text",
+  "kind": "PaperUI 文档",
+  "text": "芙蕾雅·柯涅尔"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[0].elements.[3].text",
+  "kind": "PaperUI 文档",
+  "text": "精密改枪 · 外勤委托对接"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[0].elements.[4].text",
+  "kind": "PaperUI 文档",
+  "text": "加密专线：7712"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[0].elements.[5].text",
+  "kind": "PaperUI 文档",
+  "text": "原厂底枪调配 / 精密模组定制\n外勤改枪派单 / 防务买家引荐"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[1].elements.[1].text",
+  "kind": "PaperUI 文档",
+  "text": "合作须知"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[1].elements.[2].text",
+  "kind": "PaperUI 文档",
+  "text": "1. 所有外包定制单均已核实买家背景与用途，按要求验收，溢价全额结算。"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[1].elements.[3].text",
+  "kind": "PaperUI 文档",
+  "text": "2. 加密专线仅限持证军火商与合作枪匠直拨，确认下单后次日由工坊专人送达。"
+ },
+ {
+  "file": "business_card.json",
+  "line": 0,
+  "method": "pages.[1].elements.[4].text",
+  "kind": "PaperUI 文档",
+  "text": "3. 不问货源，不泄客户信息。账目干净，欢迎长期合作。"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "title",
+  "kind": "PaperUI 文档",
+  "text": "「ZEUS-01」参数卡与仓储调拨单"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "item.name",
+  "kind": "PaperUI 文档",
+  "text": "光学零件调拨单"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "item.description",
+  "kind": "PaperUI 文档",
+  "text": "一份灰底的公司仓储调拨单，里头夹着实验型义眼核心「ZEUS-01」的参数卡。备注栏用后勤黑话做了掩饰。"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[0].elements.[0].text",
+  "kind": "PaperUI 文档",
+  "text": "TECH SPEC // 原型组件参数卡 [ZEUS-01]"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[0].elements.[1].text",
+  "kind": "PaperUI 文档",
+  "text": "组件代号：ZEUS-01 战术义眼核心（离线样机）"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[0].elements.[2].text",
+  "kind": "PaperUI 文档",
+  "text": "设计指标：毫秒级弹道辅助与弱光追踪，支持神经直连。"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[0].elements.[3].text",
+  "kind": "PaperUI 文档",
+  "text": "异常警告：持续满载易触发「热刺（Thermal Spike）」——散热跟不上，轻则视野起雪花，重则直接烧毁底层电路。"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[0].elements.[4].text",
+  "kind": "PaperUI 文档",
+  "text": "维护方案：装上 B-04 批次散热分流件即可压住发热；换下的余料能改制成稳定通用模组。"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[1].text",
+  "kind": "PaperUI 文档",
+  "text": "仓储闲置备件内部调拨单"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[2].text",
+  "kind": "PaperUI 文档",
+  "text": "单号：XFER-0492-B\n调出：7号冷库\n品名：光学报废件\n签批：后勤调度组"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[3].text",
+  "kind": "PaperUI 文档",
+  "text": "接收：下城区第三方寄存点\n规格：铅封防磁箱 ×1\n附件：工程部备用门禁卡 ×1\n状态：待核销"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[4].text",
+  "kind": "PaperUI 文档",
+  "text": "DISPATCH MEMO // 离线交接附注："
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[5].text",
+  "kind": "PaperUI 文档",
+  "text": "“总部查账的最近盯得很紧，这箱『冷流套件』千万别进你工坊的内网。先找个跟公司没关系的独立小店藏几天，等批号抹干净再取。当年放你带着『零号核心』走已经是底线了，别让查账的抓到把柄。”"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[6].text",
+  "kind": "PaperUI 文档",
+  "text": "离线签收：“封条完好，暂存寄存。记录清完即取。—— F.C.”"
+ },
+ {
+  "file": "zeus_briefing.json",
+  "line": 0,
+  "method": "pages.[1].elements.[7].text",
+  "kind": "PaperUI 文档",
+  "text": "SURPLUS // 免检报废件"
+ },
+ {
+  "file": "manifest.xml",
+  "line": 4,
+  "method": "xml",
+  "kind": "模组信息",
+  "text": "芙蕾雅·柯涅尔 / Freya Cornell"
+ },
+ {
+  "file": "manifest.xml",
+  "line": 7,
+  "method": "xml",
+  "kind": "模组信息",
+  "text": "前上层研发中心测试主管、现柯涅尔精密工坊主理人芙蕾雅·柯涅尔。包含七幕深空科幻角色剧情（「ZEUS-01」义眼核心与公司查账暗线）、原生像素风定制武器“裁决”系列（支持全套配件外观与属性改装，摆上展示柜可吸引防务买家）、通关解锁“裁决”制式左轮 3D 打印芯片、冷银名片与仓储调拨单、每周三高级货场、每周五定制派单、加密专线订货（7712）及睡前雇佣兵买家引荐。纯本地运行，不读写外部文件、不联网、不改动存档结构。"
+ }
+]

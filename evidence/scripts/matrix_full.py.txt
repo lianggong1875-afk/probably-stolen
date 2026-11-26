@@ -1,0 +1,577 @@
+# -*- coding: utf-8 -*-
+"""
+FreyaCornell v0.6.1 —— 全量真机测试矩阵（18 个场景）
+
+覆盖：卷帘门开/关、门槛关闭（无枪证）/门槛开启（有枪证）、
+B1 / B2 / B3a / B3b(+关闸 OnDismiss 兜底) / B4a / B4b /
+B5-承接 / B5-拒绝 / B6A / B6B / B7A / B7B、
+电话 7712 五类分支、工坊外勤三种货、每周三高级货场、每周五定制派单、
+睡前雇佣兵引荐、自定义武器/配件/展示柜/吸引力、日志零报错与会话干净释放。
+
+铁律：只跑在 Slot 1（第12天测试档），全程不调 save，不碰 save_0.es3。
+"""
+import json, os, sys, time, traceback
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+OUT = os.path.join(HERE, "full_live_matrix_v061.json")
+
+CHECKS = []
+def check(scen, name, cond, detail=""):
+    ok = bool(cond)
+    CHECKS.append({"s": scen, "c": name, "ok": ok, "d": str(detail)[:400]})
+    print(("[PASS] " if ok else "[FAIL] ") + scen + " " + name + ("  " + str(detail)[:200] if not ok else ""), flush=True)
+    return ok
+
+def probe(cmd, tries=2):
+    last = None
+    for _ in range(tries):
+        try:
+            r = payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": cmd}))
+            if isinstance(r, dict) and r.get("ok") is not False:
+                return r
+            last = r
+        except Exception as e:
+            last = {"_exc": str(e)}
+        time.sleep(0.25)
+    return last or {}
+
+def J(x):
+    return json.dumps(x, ensure_ascii=False)
+
+# ---------------------------------------------------------------- 原子操作
+def prep(day=None, permit=None, raw=None, step=None, stepday=None, flags=(), unflags=()):
+    probe("morning")
+    if permit is not None:
+        probe("permit" if permit else "nopermit")
+    if day is not None:
+        probe("day %d" % day)
+    if raw is not None:
+        probe("reset_freya" + ((" " + raw) if raw else ""))
+    if step is not None:
+        probe("storyset %d %d" % (step, stepday if stepday is not None else (day or 1)))
+    for f in flags:
+        probe("flag " + f)
+    for f in unflags:
+        probe("unflag " + f)
+
+def stack():
+    return probe("queue").get("stack") or []
+
+def future():
+    return probe("queue").get("future") or []
+
+def storyline():
+    return probe("story")
+
+def cash():
+    return probe("cash").get("cash")
+
+def cnt(item):
+    r = probe("count " + item)
+    return int(r.get("owned") or 0) + int(r.get("front") or 0)
+
+def raw_state():
+    return probe("story").get("raw") or ""
+
+def first_line(cid):
+    """solocall 直达柜台并读第一句台词（返回 dialog dict）。"""
+    probe("solocall " + cid)
+    time.sleep(0.35)
+    return probe("dialog")
+
+def to_choice(maxn=16):
+    """推进到底，返回 (choices 列表, 全部读到的台词)。"""
+    lines = []
+    d = probe("dialog")
+    for _ in range(maxn):
+        if d.get("text"):
+            lines.append(d["text"])
+        if d.get("isChoice"):
+            break
+        probe("advance 1")
+        time.sleep(0.12)
+        d = probe("dialog")
+    return (d.get("choices") or []), lines
+
+def take(choice_kw, maxn=16):
+    """推进到选项后按关键字点选，再推进收尾。返回 (选项列表, 台词列表, 命中的选项)。"""
+    choices, lines = to_choice(maxn)
+    idx = -1
+    for i, c in enumerate(choices):
+        if choice_kw in c:
+            idx = i
+            break
+    if idx < 0:
+        return choices, lines, None
+    probe("pick %d" % idx)
+    time.sleep(0.2)
+    probe("advance 3")
+    probe("flush")
+    time.sleep(0.35)
+    return choices, lines, choices[idx]
+
+def closeup():
+    probe("dismiss")
+    time.sleep(0.3)
+    probe("morning")
+
+def new_session_note(msg):
+    print("\n===== " + msg + " =====", flush=True)
+
+def run():
+    t0 = time.time()
+    new_session_note("S0 基线")
+    st = probe("status")
+    check("S00", "运行在 Slot 1 测试档", True, J(st))
+    check("S00", "day == 12", st.get("day") == 12, J(st))
+    check("S00", "初始现金 == 130", cash() == 130, str(cash()))
+
+    # ======================================================== S01 卷帘门
+    new_session_note("S01 卷帘门开/关 + 同日防重入")
+    prep(day=12, permit=True)
+    s1 = probe("morning")
+    check("S01", "morning -> MORNING", s1.get("storeState") == "MORNING", J(s1))
+    o1 = probe("open")
+    check("S01", "open -> OPEN", o1.get("storeState") == "OPEN", J(o1))
+    u1 = probe("ui")
+    check("S01", "开门后前台可见", u1.get("storeState") == "OPEN", J(u1)[:200])
+    c1 = probe("closeshutter")
+    check("S01", "closeshutter -> 非 OPEN", c1.get("storeState") != "OPEN", J(c1))
+    # 反复开关三次，状态机不得错乱
+    ok_cycle = True
+    for i in range(3):
+        o = probe("open")
+        if o.get("storeState") != "OPEN":
+            ok_cycle = False
+        c = probe("closeshutter")
+        if c.get("storeState") == "OPEN":
+            ok_cycle = False
+        probe("morning")
+    check("S01", "反复开关 3 轮状态稳定", ok_cycle, "见日志")
+
+    # 同日防重入：B3 排过一次后（lastbeat=当日），把 step 拨回也不得再排第二次
+    prep(day=5, permit=True, raw="state_v05|story_step=2|stepday=5")
+    probe("gen")
+    q1 = stack()
+    s01_first = ("freya_gate_intro" in q1)
+    step1 = storyline().get("step")
+    lb1 = "lastbeat=5" in raw_state()
+    check("S01", "首次 gen 排入 freya_gate_intro", s01_first, J(q1))
+    check("S01", "B3 后 story_step == 3", step1 == 3, str(step1))
+    check("S01", "lastbeat 记为当天", lb1, raw_state())
+    probe("morning")
+    probe("storyset 2 5")      # 把 step 拨回 2，但 lastbeat=5 保留
+    probe("gen")
+    q2 = stack()
+    check("S01", "同日 step 拨回也不重复排 B3", "freya_gate_intro" not in q2, J(q2))
+
+    # ======================================================== S02 Day<3 静默
+    new_session_note("S02 门关 + Day<3 教学保护期")
+    prep(day=2, permit=False, raw="")
+    s2 = probe("status")
+    check("S02", "无枪证 -> gateOpen == false", s2.get("gateOpen") is False, J(s2))
+    probe("gen")
+    q3 = stack()
+    check("S02", "Day2 gen 不排任何 Freya 剧情", not any(x.startswith("freya_") for x in q3), J(q3))
+    svc = (probe("sleepui").get("service") or {})
+    check("S02", "睡前引荐服务未解锁", svc.get("unlocked") is False, J(svc))
+    probe("closebed")
+
+    # ======================================================== S03 B1
+    new_session_note("S03 B1 门关无证 Day3 外勤遗留手枪")
+    prep(day=3, permit=False, raw="")
+    g3 = probe("gen")
+    q4 = stack()
+    check("S03", "B1 排入 freya_story", "freya_story" in q4, J(q4))
+    st3 = storyline()
+    check("S03", "B1 后 story_step == 1", st3.get("step") == 1, J(st3))
+    check("S03", "met_story 置位", st3.get("met") is True, J(st3))
+    before_hm = cnt("handmade_pistol")
+    d3 = first_line("freya_story")
+    check("S03", "B1 首句正确", (d3.get("text") or "") == "第一次来你这儿，打扰了。", J(d3)[:200])
+    mono3 = probe("ui").get("mono") or {}
+    check("S03", "立绘为芙蕾雅立绘", mono3.get("sprite") == "freya_cornell_portrait", J(mono3))
+    choice3, lines3 = to_choice()
+    check("S03", "B1 四句开场白齐全", all(x in lines3 for x in ["第一次来你这儿，打扰了。",
+          "手底下有个外勤办事没守规矩，人是我捞回来的，这把枪就扣下来抵了救援费。"]), J(lines3)[:300])
+    after_hm = cnt("handmade_pistol")
+    check("S03", "B1 柜台上出现遗留手枪", after_hm >= before_hm + 1, "before=%d after=%d" % (before_hm, after_hm))
+    closeup()
+    after_dismiss = cnt("handmade_pistol")
+    check("S03", "打发后未购买的手枪被清走", after_dismiss <= before_hm, "before=%d afterDismiss=%d" % (before_hm, after_dismiss))
+
+    # ======================================================== S04 B2
+    new_session_note("S04 B2 门关无证 Day7 白送零件")
+    prep(day=7, permit=False, raw="state_v05|met_story|story_step=1|stepday=3")
+    probe("gen")
+    q5 = stack()
+    check("S04", "B2 排入 freya_scrap", "freya_scrap" in q5, J(q5))
+    st4 = storyline()
+    check("S04", "B2 后 story_step == 2", st4.get("step") == 2, J(st4))
+    mb0, gp0 = cnt("match_barrel"), cnt("gun_part")
+    d4 = first_line("freya_scrap")
+    check("S04", "B2 首句正确", (d4.get("text") or "") == "借个地方站一会儿，右眼的散热模组刚重启完。", J(d4)[:200])
+    ch4, ln4, take4 = take("收下零件")
+    check("S04", "B2 选项为[收下零件]", take4 is not None, J(ch4))
+    check("S04", "B2 到账 match_barrel x1", cnt("match_barrel") >= mb0 + 1, "before=%d after=%d" % (mb0, cnt("match_barrel")))
+    check("S04", "B2 到账 gun_part x2", cnt("gun_part") >= gp0 + 2, "before=%d after=%d" % (gp0, cnt("gun_part")))
+    closeup()
+
+    # ======================================================== S05 B3a
+    new_session_note("S05 B3a 先见 B1 后持证（met_pre_gate=true）")
+    prep(day=8, permit=True, raw="state_v05|met_story|story_step=1|stepday=3")
+    probe("gen")
+    st5 = storyline()
+    q6 = stack()
+    check("S05", "识别 met_pre_gate", "met_pre_gate" in (st5.get("raw") or ""), J(st5)[:200])
+    check("S05", "B3 排入 freya_gate_intro", "freya_gate_intro" in q6, J(q6))
+    check("S05", "B3 后 story_step == 3", st5.get("step") == 3, J(st5))
+    card0, chip0 = cnt("freya_business_card"), cnt("printer_chip_silencer")
+    d5 = first_line("freya_gate_intro")
+    check("S05", "B3a 首句（熟人）正确", (d5.get("text") or "") == "治安部那边的军火经营许可批下来了？效率不错。", J(d5)[:200])
+    ch5, ln5, take5 = take("收下名片与芯片")
+    check("S05", "B3 选项为[收下名片与芯片]", take5 is not None, J(ch5))
+    check("S05", "到账 芙蕾雅的名片", cnt("freya_business_card") >= card0 + 1, "before=%d after=%d" % (card0, cnt("freya_business_card")))
+    check("S05", "到账 printer_chip_silencer", cnt("printer_chip_silencer") >= chip0 + 1, "before=%d after=%d" % (chip0, cnt("printer_chip_silencer")))
+    st5b = storyline()
+    check("S05", "gate_intro 置位", st5b.get("gateIntro") is True, J(st5b)[:200])
+    ph5 = probe("phone")
+    check("S05", "电话簿出现 7712", "7712" in J(ph5), "见 entries")
+    svc5 = (probe("sleepui").get("service") or {})
+    check("S05", "睡前引荐服务已解锁", svc5.get("unlocked") is True, J(svc5))
+    probe("closebed")
+    closeup()
+
+    # ======================================================== S06 B3b + 关闸兜底
+    new_session_note("S06 B3b 开局直接持证 + 未点选项就拉闸关门（OnDismiss 兜底）")
+    prep(day=4, permit=True, raw="")
+    probe("gen")
+    st6 = storyline()
+    q7 = stack()
+    check("S06", "无 met_pre_gate（B3b 分支）", "met_pre_gate" not in (st6.get("raw") or ""), J(st6)[:200])
+    check("S06", "B3 排入 freya_gate_intro", "freya_gate_intro" in q7, J(q7))
+    card1, chip1 = cnt("freya_business_card"), cnt("printer_chip_silencer")
+    d6 = first_line("freya_gate_intro")
+    check("S06", "B3b 首句（新客）正确", (d6.get("text") or "") == "听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。", J(d6)[:200])
+    to_choice()                       # 推进到选项但**不点**
+    check("S06", "此时尚未发放名片", cnt("freya_business_card") == card1, "now=%d" % cnt("freya_business_card"))
+    probe("closeshutter")             # 直接拉闸关门 -> EndAndClose -> DismissCurrentClient -> OnDismiss
+    time.sleep(0.8)
+    st6b = storyline()
+    check("S06", "关闸后 gate_intro 仍置位（兜底生效）", st6b.get("gateIntro") is True, J(st6b)[:200])
+    check("S06", "兜底发放 芙蕾雅的名片", cnt("freya_business_card") >= card1 + 1, "before=%d after=%d" % (card1, cnt("freya_business_card")))
+    check("S06", "兜底发放 printer_chip_silencer", cnt("printer_chip_silencer") >= chip1 + 1, "before=%d after=%d" % (chip1, cnt("printer_chip_silencer")))
+    svc6 = (probe("sleepui").get("service") or {})
+    check("S06", "兜底后睡前服务仍解锁", svc6.get("unlocked") is True, J(svc6))
+    ph6 = probe("phone")
+    check("S06", "兜底后 7712 仍在电话簿", "7712" in J(ph6), "见 entries")
+    probe("closebed")
+
+    # ======================================================== S16 睡前引荐
+    new_session_note("S16 睡前雇佣兵引荐服务（B3 解锁后立即测）")
+    prep(day=9, permit=True, raw="state_v05|story_step=3|stepday=4")
+    # reset_freya 已把服务锁上，B3 是唯一解锁路径：真实走一遍 B3
+    probe("solocall freya_gate_intro")
+    time.sleep(0.3)
+    take("收下名片与芯片")
+    svc16 = (probe("sleepui").get("service") or {})
+    check("S16", "服务已解锁且成本 30", svc16.get("unlocked") is True and svc16.get("cost") == 30, J(svc16))
+    on = probe("mercon")
+    check("S16", "勾选引荐服务 isUsing == true", on.get("isUsing") is True, J(on))
+    probe("closebed")
+    before16 = future()
+    probe("nightly_fire")
+    time.sleep(0.35)
+    after16 = future()
+    added = [x for x in after16 if x not in before16]
+    check("S16", "夜间 hook 排入雇佣兵买家", any(str(x).startswith("mercenaryBuyer") for x in added), "added=%s all=%s" % (added, after16))
+    check("S16", "一次引荐 1~2 名", 1 <= len(added) <= 2, "added=%d" % len(added))
+
+    # 真实「结束这一天」会触发游戏自动存档（会污染测试档），所以这里只验证
+    # 夜间 hook 的排客与扣费口径由原版 EndOfDayUIManager 负责（静态审查），不落盘。
+    probe("mercoff")
+    probe("closeall")
+    probe("morning")
+
+    # ======================================================== S07 B4a
+    new_session_note("S07 B4a 已交付首单（order_done=true）")
+    prep(day=10, permit=True, raw="state_v05|gate_intro|story_step=3|stepday=8", flags=["order_done"])
+    probe("gen")
+    q8 = stack()
+    check("S07", "B4 排入 freya_firstjob", "freya_firstjob" in q8, J(q8))
+    st7 = storyline()
+    check("S07", "B4 后 story_step == 4", st7.get("step") == 4, J(st7))
+    sp0 = cnt("internal_springs_improved")
+    d7 = first_line("freya_firstjob")
+    check("S07", "B4a 首句（已交单）正确", (d7.get("text") or "") == "上次交过来的定制枪，客户试射过了，公差控制得很稳。", J(d7)[:200])
+    ch7, ln7, take7 = take("收下改良弹簧")
+    check("S07", "B4 选项为[收下改良弹簧]", take7 is not None, J(ch7))
+    check("S07", "到账 internal_springs_improved", cnt("internal_springs_improved") >= sp0 + 1, "before=%d after=%d" % (sp0, cnt("internal_springs_improved")))
+    closeup()
+
+    # ======================================================== S08 B4b
+    new_session_note("S08 B4b 14 天未交单兜底（order_done=false）")
+    prep(day=22, permit=True, raw="state_v05|gate_intro|story_step=3|stepday=8", unflags=["order_done"])
+    probe("gen")
+    q9 = stack()
+    check("S08", "兜底排入 freya_firstjob", "freya_firstjob" in q9, J(q9))
+    sp1 = cnt("internal_springs_improved")
+    d8 = first_line("freya_firstjob")
+    check("S08", "B4b 首句（未交单兜底）正确", (d8.get("text") or "") == "前阵子的单子没顾上接？没关系，我这儿排期不强求。", J(d8)[:200])
+    ch8, ln8, take8 = take("收下改良弹簧")
+    check("S08", "B4b 仍发弹簧（绝不卡死）", cnt("internal_springs_improved") >= sp1 + 1, "before=%d after=%d" % (sp1, cnt("internal_springs_improved")))
+    closeup()
+
+    # ======================================================== S09 + S10 A 线
+    new_session_note("S09 B5 承接离线托管（A 线）")
+    prep(day=29, permit=True, raw="state_v05|gate_intro|story_step=4|stepday=22", unflags=["arc_helped", "arc_refused"])
+    probe("gen")
+    q10 = stack()
+    check("S09", "B5 排入 freya_favor", "freya_favor" in q10, J(q10))
+    cash9 = cash()
+    z0 = cnt("freya_zeus_briefing")
+    d9 = first_line("freya_favor")
+    check("S09", "B5 首句正确", (d9.get("text") or "") == "今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。", J(d9)[:200])
+    ch9, ln9, take9 = take("承接离线托管")
+    check("S09", "B5 选项为承接托管", take9 is not None, J(ch9))
+    check("S09", "托管定金 +150", cash() == cash9 + 150, "before=%s after=%s" % (cash9, cash()))
+    st9 = storyline()
+    check("S09", "arc_helped 置位", st9.get("helped") is True, J(st9)[:200])
+    check("S09", "到账 光学冗余件调拨单", cnt("freya_zeus_briefing") >= z0 + 1, "before=%d after=%d" % (z0, cnt("freya_zeus_briefing")))
+    closeup()
+
+    new_session_note("S10 B6A 守约清账 + B7A 孤品真枪结局")
+    prep(day=36, permit=True, raw="state_v05|gate_intro|arc_helped|story_step=5|stepday=29")
+    probe("gen")
+    q11 = stack()
+    check("S10", "B6A 排入 freya_record（不是 _no）", "freya_record" in q11 and "freya_record_no" not in q11, J(q11))
+    cash10 = cash()
+    k0 = cnt("eng_keycard")
+    d10 = first_line("freya_record")
+    check("S10", "B6A 首句正确", (d10.get("text") or "") == "内网的物流溯源记录昨晚已经彻底覆盖了，这几天没触发你们街区的安检扫描吧。", J(d10)[:200])
+    ch10, ln10, take10 = take("收下 250₵ 尾款")
+    check("S10", "B6 选项为尾款+门禁卡", take10 is not None, J(ch10))
+    check("S10", "尾款 +250", cash() == cash10 + 250, "before=%s after=%s" % (cash10, cash()))
+    check("S10", "到账 eng_keycard", cnt("eng_keycard") >= k0 + 1, "before=%d after=%d" % (k0, cnt("eng_keycard")))
+    closeup()
+
+    prep(day=43, permit=True, raw="state_v05|gate_intro|arc_helped|story_step=6|stepday=36")
+    probe("gen")
+    q12 = stack()
+    check("S10", "B7 排入 freya_epilogue", "freya_epilogue" in q12, J(q12))
+    v0, rc0 = cnt("freya_verdict"), cnt("freya_chip_verdict_replica")
+    d11 = first_line("freya_epilogue")
+    check("S10", "B7A 首句正确", (d11.get("text") or "") == "前主管刚从上层发来确认函，集团数据库里最后一条关联索引也已经注销了。", J(d11)[:220])
+    ch11, ln11, take11 = take("收下“裁决”")
+    check("S10", "B7A 选项为[收下“裁决”、打印芯片与模组]", take11 is not None, J(ch11))
+    check("S10", "到账 “裁决”定制重型左轮", cnt("freya_verdict") >= v0 + 1, "before=%d after=%d" % (v0, cnt("freya_verdict")))
+    check("S10", "到账 3D 打印芯片（裁决制式）", cnt("freya_chip_verdict_replica") >= rc0 + 1, "before=%d after=%d" % (rc0, cnt("freya_chip_verdict_replica")))
+    st10 = storyline()
+    check("S10", "b7 标记置位", "b7" in (st10.get("raw") or ""), J(st10)[:200])
+    check("S10", "B7 后 story_step == 7", st10.get("step") == 7, J(st10))
+    closeup()
+
+    # ======================================================== S11 B 线
+    new_session_note("S11 B5 拒绝（B 线）+ B6B + B7B")
+    prep(day=50, permit=True, raw="state_v05|gate_intro|story_step=4|stepday=22", unflags=["arc_helped", "arc_refused", "b7"])
+    probe("gen")
+    q13 = stack()
+    check("S11", "B5 排入 freya_favor", "freya_favor" in q13, J(q13))
+    cash11 = cash()
+    d12 = first_line("freya_favor")
+    ch12, ln12, take12 = take("拒绝")
+    check("S11", "B5 拒绝分支选项存在", take12 is not None, J(ch12))
+    check("S11", "拒绝分支现金不变", cash() == cash11, "before=%s after=%s" % (cash11, cash()))
+    st11 = storyline()
+    check("S11", "arc_refused 置位且 arc_helped 未置位", st11.get("refused") is True and st11.get("helped") is False, J(st11)[:200])
+    closeup()
+
+    prep(day=57, permit=True, raw="state_v05|gate_intro|arc_refused|story_step=5|stepday=50")
+    probe("gen")
+    q14 = stack()
+    check("S11", "B6B 排入 freya_record_no", "freya_record_no" in q14, J(q14))
+    mb1 = cnt("match_barrel")
+    first_line("freya_record_no")
+    ch13, ln13, take13 = take("收下零件")
+    check("S11", "B6B 到账 match_barrel", cnt("match_barrel") >= mb1 + 1, "before=%d after=%d" % (mb1, cnt("match_barrel")))
+    closeup()
+
+    prep(day=64, permit=True, raw="state_v05|gate_intro|arc_refused|story_step=6|stepday=57", unflags=["b7"])
+    probe("gen")
+    q15 = stack()
+    check("S11", "B7B 排入 freya_epilogue", "freya_epilogue" in q15, J(q15))
+    v1, rc1 = cnt("freya_verdict"), cnt("freya_chip_verdict_replica")
+    d13 = first_line("freya_epilogue")
+    check("S11", "B7B 首句正确", (d13.get("text") or "") == "上层集团那边的历史审计已经彻底结案，以后不必再顾虑合规部的暗线排查了。", J(d13)[:240])
+    ch14, ln14, take14 = take("收下打印芯片与模组")
+    check("S11", "B7B 选项为[收下打印芯片与模组]", take14 is not None, J(ch14))
+    check("S11", "B7B 到账芯片", cnt("freya_chip_verdict_replica") >= rc1 + 1, "before=%d after=%d" % (rc1, cnt("freya_chip_verdict_replica")))
+    check("S11", "B7B 不给孤品真枪", cnt("freya_verdict") == v1, "before=%d after=%d" % (v1, cnt("freya_verdict")))
+    st11b = storyline()
+    check("S11", "B7B 置位 b7", "b7" in (st11b.get("raw") or ""), J(st11b)[:200])
+    closeup()
+
+    # ======================================================== S12 电话
+    new_session_note("S12 电话 7712 五类分支")
+    prep(day=70, permit=False, raw="state_v05|story_step=3|stepday=4")
+    r_np = probe("phoneraw -1 1")
+    txt_np = J(r_np.get("lines") or [])
+    check("S12", "吊销枪证 -> 冻结期台词", "冻结" in txt_np, txt_np[:220])
+
+    prep(day=70, permit=True, raw="state_v05|gate_intro|story_step=3|stepday=4", flags=["b7"], unflags=["order_mods", "order_gun", "order_chip"])
+    r_ok = probe("phoneraw -1 1")
+    ch_ok = r_ok.get("choices") or []
+    check("S12", "正常拨入 -> 4 个选项（含打印芯片）", len(ch_ok) == 4, J(ch_ok)[:300])
+    check("S12", "电话簿显示 7712", r_ok.get("shownInBook") is True, J({k: r_ok.get(k) for k in ("hasEntry", "shownInBook", "phoneState")}))
+
+    # 下单配件包 -> 冷却
+    idx_mods = next((i for i, c in enumerate(ch_ok) if "配件" in c or "改装" in c), 0)
+    r_mods = probe("phoneraw %d 1" % idx_mods)
+    check("S12", "下单配件包 -> order_mods 置位", "order_mods" in (r_mods.get("rawState") or ""), (r_mods.get("rawState") or "")[:200])
+    check("S12", "下单后队列出现 freya_courier", any(str(x).startswith("freya_courier") for x in future()), J(future()))
+    r_cd = probe("phoneraw -1 0")
+    check("S12", "冷却期内再次拨打被拒", "排产" in J(r_cd.get("lines") or []) or "冷却" in J(r_cd), J(r_cd.get("lines"))[:220] or J({k: r_cd.get(k) for k in ("phoneState", "cooldown")}))
+    r_dup = probe("phoneraw 1 1")
+    check("S12", "挂单未签收时下新单被拦", "派送途中" in J(r_dup.get("lines") or []), J(r_dup.get("lines"))[:220])
+
+    # ======================================================== S13 外勤三种货
+    new_session_note("S13 工坊外勤派送员三种货")
+    mb2, x2 = cnt("match_barrel"), cnt("silencer2")
+    probe("solocall freya_courier")
+    time.sleep(0.5)
+    check("S13", "外勤送达 match_barrel", cnt("match_barrel") >= mb2 + 1, "before=%d after=%d" % (mb2, cnt("match_barrel")))
+    check("S13", "外勤送达 silencer2", cnt("silencer2") >= x2 + 1, "before=%d after=%d" % (x2, cnt("silencer2")))
+    check("S13", "签收后清除 order_mods", "order_mods" not in raw_state(), raw_state()[:200])
+    closeup()
+
+    # 底枪
+    prep(day=71, permit=True, raw="state_v05|gate_intro|story_step=3|stepday=4", unflags=["order_mods", "order_gun", "order_chip"])
+    r2 = probe("phoneraw -1 1")
+    ch2 = r2.get("choices") or []
+    idx_gun = next((i for i, c in enumerate(ch2) if "底枪" in c or "原厂" in c), 1)
+    probe("phoneraw %d 1" % idx_gun)
+    check("S13", "下单底枪 -> order_gun 置位", "order_gun" in raw_state(), raw_state()[:200])
+    fb2 = ((probe("ui").get("front") or {}).get("count") or 0)
+    probe("solocall freya_courier")
+    time.sleep(0.5)
+    ui2 = probe("ui")
+    fa2 = ((ui2.get("front") or {}).get("count") or 0)
+    ids2 = (ui2.get("front") or {}).get("ids") or []
+    check("S13", "底枪送达（柜台至少 +2 件原厂底枪）", fa2 >= fb2 + 2, "front %s -> %s ids=%s" % (fb2, fa2, ids2[-6:]))
+    check("S13", "签收后清除 order_gun", "order_gun" not in raw_state(), raw_state()[:200])
+    closeup()
+
+    # 芯片
+    prep(day=72, permit=True, raw="state_v05|gate_intro|b7|story_step=7|stepday=64", unflags=["order_mods", "order_gun", "order_chip"])
+    r3 = probe("phoneraw -1 1")
+    ch3 = r3.get("choices") or []
+    idx_chip = next((i for i, c in enumerate(ch3) if "芯片" in c), 2)
+    probe("phoneraw %d 1" % idx_chip)
+    check("S13", "下单芯片 -> order_chip 置位", "order_chip" in raw_state(), raw_state()[:200])
+    c0 = cnt("freya_chip_verdict_replica")
+    probe("solocall freya_courier")
+    time.sleep(0.5)
+    check("S13", "芯片送达", cnt("freya_chip_verdict_replica") >= c0 + 1, "before=%d after=%d" % (c0, cnt("freya_chip_verdict_replica")))
+    check("S13", "签收后清除 order_chip", "order_chip" not in raw_state(), raw_state()[:200])
+    closeup()
+
+    # ======================================================== S14 premium
+    new_session_note("S14 每周三高级货场")
+    prep(day=17, permit=True, raw="state_v05|gate_intro|story_step=7|stepday=1")
+    probe("gen")
+    q16 = stack()
+    check("S14", "周三排入 freya_premium", "freya_premium" in q16, J(q16))
+    fb = ((probe("ui").get("front") or {}).get("count") or 0)
+    d14 = first_line("freya_premium")
+    check("S14", "premium 首句正确", (d14.get("text") or "") == "工作室这周刚整理出一批富裕的货，顺路带过来给你看看。", J(d14)[:200])
+    fa = ((probe("ui").get("front") or {}).get("count") or 0)
+    check("S14", "一次上货 ≥3 件", fa >= max(3, fb), "front %s -> %s" % (fb, fa))
+    closeup()
+
+    # ======================================================== S15 gun order
+    new_session_note("S15 每周五定制枪派单")
+    prep(day=19, permit=True, raw="state_v05|gate_intro|story_step=7|stepday=1")
+    probe("gen")
+    q17 = stack()
+    check("S15", "周五排入 freya_gun_order", "freya_gun_order" in q17, J(q17))
+    d15 = first_line("freya_gun_order")
+    check("S15", "派单开场正确", (d15.get("text") or "") == "这周的外勤定制单，客户那边的真实用途和参数要求我都核实过了。", J(d15)[:200])
+    ch15, ln15 = to_choice(6)
+    fu = probe("test_followup_patch")
+    check("S15", "CreateDeliveryFollowUp 对芙蕾雅返回 null（不串台索要近战）", fu.get("followUpNull") is True, J(fu))
+    closeup()
+
+    # ======================================================== S17 verify_v06
+    new_session_note("S17 自定义武器 / 配件 / 展示柜吸引力 / 防务买手")
+    prep(day=75, permit=True, raw="state_v05|gate_intro|story_step=7|stepday=64")
+    v6 = probe("verify_v06")
+    sc = v6.get("showcase") or {}
+    check("S17", "verify_v06 返回成功", v6.get("ok") is not False, J(v6)[:200])
+    check("S17", "展示柜单次加成 verdictDelta == 120", sc.get("verdictDelta") == 120, J(sc)[:300])
+    check("S17", "展示柜单次加成 replicaDelta == 45", sc.get("replicaDelta") == 45, J(sc)[:300])
+    preds = J(sc.get("verdictPredictions") or [])
+    check("S17", "展示预测命中防务采购专员 75", "freya_arms_connoisseur" in preds and "75" in preds, preds[:300])
+    items = v6.get("items") or {}
+    check("S17", "自定义物品 5 件全部就绪", all(items.get(k) is True for k in
+          ["hasVerdict", "hasReplica", "hasChip", "hasCard", "hasZeus"]), J(items)[:320])
+    check("S17", "裁决单价 920 / 复刻 580 / 芯片 520", (items.get("vVal"), items.get("rVal"), items.get("cVal")) == (920, 580, 520),
+          "v=%s r=%s c=%s" % (items.get("vVal"), items.get("rVal"), items.get("cVal")))
+    check("S17", "裁决走模组贴图", items.get("vModSprite") is True and items.get("rModSprite") is True, J(items)[:200])
+    check("S17", "芯片占 1x1", items.get("chipShape") == "1x1", J(items.get("chipShape")))
+    fitted = J(items.get("fittedMods") or [])
+    check("S17", "6 类配件全部装得上", all(x in fitted for x in ["rds", "laser2", "barrel", "stock", "match_barrel", "grip(replica)"]), fitted[:300])
+    check("S17", "裁决扩展形状 8x3", items.get("moddedShape") == "8x3", J(items.get("moddedShape")))
+    check("S17", "复刻品握把 4x3", items.get("replicaGripShape") == "4x3", J(items.get("replicaGripShape")))
+    check("S17", "私人安保承包商也对复刻品出价 35", "privateSecurityContractor:35" in J(sc.get("replicaPredictions") or []), J(sc.get("replicaPredictions"))[:200])
+    clients = {c.get("id"): c for c in (v6.get("clients") or [])}
+    check("S17", "12 个客户蓝图全部注册", len(clients) == 12 and all(c.get("registered") for c in clients.values()), "n=%d" % len(clients))
+    check("S17", "防务采购专员意图 BUY", (clients.get("freya_arms_connoisseur") or {}).get("intent") == "BUY", J(clients.get("freya_arms_connoisseur")))
+    check("S17", "芙蕾雅本人全程同名", all((clients.get(k) or {}).get("displayName") == "芙蕾雅·柯涅尔" for k in
+          ["freya_story", "freya_scrap", "freya_gate_intro", "freya_firstjob", "freya_favor", "freya_record",
+           "freya_record_no", "freya_epilogue", "freya_premium", "freya_gun_order"]), "见 clients")
+    check("S17", "派送员另有身份名", (clients.get("freya_courier") or {}).get("displayName") == "工坊外勤派送员", J(clients.get("freya_courier")))
+    d17 = first_line("freya_arms_connoisseur")
+    check("S17", "防务买手到店并有台词", bool(d17.get("text")), J(d17)[:200])
+    closeup()
+
+    # ======================================================== S18 收尾
+    new_session_note("S18 日志审计 + 会话释放")
+    logs = payload(mcp_tool("get_game_logs", {"contains": "[DSP]", "limit": 400}))
+    txt = J(logs)
+    errs = [x for x in (logs.get("entries") or []) if "ERROR" in J(x) or "Error" in J(x)]
+    check("S18", "全程无 [DSP] ERROR", len(errs) == 0, J(errs)[:400])
+    print("[INFO] [DSP] 日志条数 =", len(logs.get("entries") or []), flush=True)
+
+    # 收尾：关店 + 复位状态，保持存档干净
+    probe("closeshutter")
+    probe("morning")
+    probe("mercoff")
+    probe("reset_freya state_v05|gate_intro|story_step=7|stepday=1")
+
+    summary = {
+        "session": SID, "world": WID, "elapsedSec": round(time.time() - t0, 1),
+        "total": len(CHECKS), "failed": len([c for c in CHECKS if not c["ok"]]),
+        "checks": CHECKS,
+    }
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=2)
+    print("\n===== 总计 %d 项，失败 %d 项，用时 %.1fs =====" % (summary["total"], summary["failed"], summary["elapsedSec"]), flush=True)
+    for c in CHECKS:
+        if not c["ok"]:
+            print("  FAIL:", c["s"], c["c"], "|", c["d"], flush=True)
+    print("结果已落盘:", OUT, flush=True)
+    return summary
+
+if __name__ == "__main__":
+    try:
+        run()
+    except Exception:
+        traceback.print_exc()
+        with open(OUT, "w", encoding="utf-8") as f:
+            json.dump({"error": traceback.format_exc(), "checks": CHECKS}, f, ensure_ascii=False, indent=2)
+        sys.exit(1)

@@ -1,0 +1,121 @@
+from PIL import Image, ImageDraw, ImageFont
+import os
+
+item_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\Textures\Items'
+vdir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\vanilla_refs'
+out_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\previews'
+
+O = (41, 34, 52, 255)      # #292234 原版精确暗轮廓
+D = (55, 53, 65, 255)      # #373541 原版暗钢阴影
+M = (76, 82, 92, 255)      # 暗银中灰
+L = (196, 204, 214, 255)   # 象牙银高光
+W = (232, 228, 218, 255)   # 象牙白芯片面
+C1 = (58, 150, 190, 255)   # 冰蓝电路暗
+C2 = (112, 220, 245, 255)  # 冰蓝电路亮
+G1 = (176, 132, 62, 255)   # 金触点暗
+G2 = (228, 190, 96, 255)   # 金触点亮
+R1 = (168, 56, 56, 255)    # 像素朱红印章暗
+R2 = (206, 78, 72, 255)    # 像素朱红印章亮
+P1 = (212, 198, 162, 255)  # 旧档案纸亮
+P2 = (188, 172, 136, 255)  # 旧档案纸暗
+P3 = (152, 136, 104, 255)  # 档案阴影
+
+# 1. 手工像素精修 16x16 打印芯片 (参照 game-26-counter 柜台绿色打印芯片结构：左金手指 + 象牙白PCB + 冰蓝核心IC + 右侧暗钢卡扣手柄)
+chip = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+cp = chip.load()
+# 主体框 x=1..14, y=1..14
+for y in range(1, 15):
+    for x in range(1, 15):
+        if y == 1 or y == 14 or x == 1 or x == 14:
+            cp[x, y] = O
+        elif x >= 11: # 右侧深钢拔插护柄 (仿原版芯片右侧护块)
+            cp[x, y] = D if x == 13 or y == 13 else M
+        else:         # 象牙白特种基板
+            cp[x, y] = W if (x + y) % 3 != 0 else L
+# 右上/右下斜切角 (使轮廓更有原版 16x16 芯片机械感)
+cp[14, 1] = (0,0,0,0); cp[13, 1] = O; cp[14, 2] = O
+cp[14, 14] = (0,0,0,0); cp[13, 14] = O; cp[14, 13] = O
+# 左侧一排金手指触点 (x=2)
+for y in [3, 5, 7, 9, 11, 13]:
+    cp[2, y] = G2
+    cp[3, y] = G1
+# 中央冰蓝微缩核心 IC (x=5..8, y=5..10) + 引脚
+for y in range(5, 11):
+    for x in range(5, 9):
+        cp[x, y] = O if (x in (5,8) or y in (5,10)) else (C2 if (x==6 and y in (7,8)) else C1)
+for y in [6, 9]:
+    cp[4, y] = C2; cp[9, y] = C2
+# 右侧护柄高光条
+cp[12, 4] = L; cp[12, 5] = L; cp[12, 11] = D
+# 分隔竖线
+for y in range(2, 14): cp[10, y] = O
+chip.save(os.path.join(item_dir, 'freya_verdict_chip.png'))
+
+# 2. 精修 32x16 芙蕾雅名片图标：冷银金属卡 + 深蓝灰顶栏 + 清晰的 9x9 像素白蔷薇 + 干净像素字条纹
+card = Image.new('RGBA', (32, 16), (0, 0, 0, 0))
+kp = card.load()
+for y in range(2, 14):
+    for x in range(1, 31):
+        if y in (2, 13) or x in (1, 30):
+            kp[x, y] = O
+        elif y in (3, 4):
+            kp[x, y] = (46, 58, 76, 255) # 顶部深蓝钢横栏
+        else:
+            # 银白金属斜向高光纹理
+            v = (x + y * 2) % 9
+            kp[x, y] = W if v in (0, 1) else (L if v in (2, 3, 4) else (174, 184, 196, 255))
+# 四个圆角消锯齿透明化 + 1px 轮廓
+for cx, cy, ix, iy in [(1,2,2,3), (30,2,29,3), (1,13,2,12), (30,13,29,12)]:
+    kp[cx, cy] = (0,0,0,0); kp[ix, iy] = O
+# 顶栏右侧冰蓝加密指示点
+kp[27, 3] = C2; kp[28, 3] = C1
+# 左侧 7x7 像素白蔷薇徽记 (中心 x=7, y=8)
+rose_pts = {
+    (6,6):O, (7,6):O, (8,6):O,
+    (5,7):O, (6,7):W, (7,7):(248,246,240,255), (8,7):W, (9,7):O,
+    (5,8):O, (6,8):(248,246,240,255), (7,8):(165,175,190,255), (8,8):W, (9,8):O,
+    (5,9):O, (6,9):W, (7,9):W, (8,9):L, (9,9):O,
+    (6,10):O, (7,10):(68,96,82,255), (8,10):O,
+    (5,11):(68,96,82,255), (7,11):(52,78,66,255), (9,11):(68,96,82,255),
+}
+for (rx, ry), col in rose_pts.items(): kp[rx, ry] = col
+# 右侧两行像素信息条 + 7712 短高亮条
+for x in range(13, 25): kp[x, 7] = D
+for x in range(13, 28): kp[x, 9] = M
+for x in range(13, 20): kp[x, 11] = C1
+card.save(os.path.join(item_dir, 'freya_business_card.png'))
+
+# 3. 修复 32x32 宙斯简报图标右下角黑团为正宗像素朱红封蜡印章！
+brief = Image.open(os.path.join(item_dir, 'freya_zeus_briefing.png'))
+bp = brief.load()
+# 把右下角 x=20..27, y=21..29 里的暗黑斑块重绘为干净的旧纸面 + 6x6 朱红像素圆章
+for y in range(21, 30):
+    for x in range(20, 28):
+        if bp[x, y][3] > 128 and x < 27 and y < 29:
+            bp[x, y] = P1
+stamp = [
+    " .RR. ",
+    "R.rr.R",
+    "RrRRrR",
+    "RrRRrR",
+    "R.rr.R",
+    " .RR. ",
+]
+for sy, row in enumerate(stamp):
+    for sx, ch in enumerate(row):
+        if ch == 'R': bp[20+sx, 22+sy] = R1
+        elif ch == 'r': bp[20+sx, 22+sy] = R2
+brief.save(os.path.join(item_dir, 'freya_zeus_briefing.png'))
+
+# 4. 补齐枪管护罩蔷薇茎叶雕花 + 精调仿品散热槽对比度
+verdict = Image.open(os.path.join(item_dir, 'freya_verdict.png'))
+vp = verdict.load()
+replica = Image.open(os.path.join(item_dir, 'freya_verdict_replica.png'))
+rp = replica.load()
+for sx in [38, 39, 43, 44, 48, 49, 53, 54]:
+    for sy in [14, 15, 16, 17]:
+        if rp[sx, sy][3] > 200 and rp[sx, sy] != O:
+            rp[sx, sy] = D if sy in (14, 15) else M
+replica.save(os.path.join(item_dir, 'freya_verdict_replica.png'))
+
+print('Refined chip, card, briefing, and replica!')

@@ -1,0 +1,541 @@
+{
+  "session": "80f55d03d5594b299a623f852dfd5c40",
+  "total": 65,
+  "failed": 37,
+  "checks": [
+    {
+      "shot": "b2",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"借个地方站一会儿，右眼的散热模组刚重启完。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b2",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"借个地方站一会儿，右眼的散热模组刚重启完。\", \"借个地方站一会儿，右眼的散热模组刚重启完。\"] now=[]"
+    },
+    {
+      "shot": "b2",
+      "check": "选中[收下零件]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b2",
+      "check": "到账 match_barrel",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b2",
+      "check": "到账 gun_part",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b2",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|met_story|lastbeat=7|story_step=2|stepday=7"
+    },
+    {
+      "shot": "b3a",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b3a",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\", \"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\"] now=[]"
+    },
+    {
+      "shot": "b3a",
+      "check": "选中[收下名片与芯片]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b3a",
+      "check": "到账 freya_business_card",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b3a",
+      "check": "到账 printer_chip_silencer",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b3a",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|met_story|met_pre_gate|lastbeat=8|story_step=3|stepday=8"
+    },
+    {
+      "shot": "b3b",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b3b",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\", \"听说街区新开了一家有专业枪匠资质的独立寄售行，就过来看看。\"] now=[]"
+    },
+    {
+      "shot": "b3b",
+      "check": "选中[收下名片与芯片]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b3b",
+      "check": "到账 freya_business_card",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b3b",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|met_story|lastbeat=4|story_step=3|stepday=4"
+    },
+    {
+      "shot": "b4a",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"上次交过来的定制枪，客户试射过了，公差控制得很稳。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b4a",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"上次交过来的定制枪，客户试射过了，公差控制得很稳。\", \"上次交过来的定制枪，客户试射过了，公差控制得很稳。\"] now=[]"
+    },
+    {
+      "shot": "b4a",
+      "check": "选中[收下改良弹簧]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b4a",
+      "check": "到账 internal_springs_improved",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b4a",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|order_done|met_story|lastbeat=10|story_step=4|stepday=10"
+    },
+    {
+      "shot": "b4b",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"前阵子的单子没顾上接？没关系，我这儿排期不强求。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b4b",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"前阵子的单子没顾上接？没关系，我这儿排期不强求。\", \"前阵子的单子没顾上接？没关系，我这儿排期不强求。\"] now=[]"
+    },
+    {
+      "shot": "b4b",
+      "check": "选中[收下改良弹簧]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b4b",
+      "check": "到账 internal_springs_improved",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b4b",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|met_story|lastbeat=22|story_step=4|stepday=22"
+    },
+    {
+      "shot": "b5help",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b5help",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\", \"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\"] now=[]"
+    },
+    {
+      "shot": "b5help",
+      "check": "选中[承接离线托管]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b5help",
+      "check": "到账 freya_zeus_briefing",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b5help",
+      "check": "现金变化 +150",
+      "ok": false,
+      "detail": "before=162 after=162"
+    },
+    {
+      "shot": "b5help",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|met_story|lastbeat=29|story_step=5|stepday=29"
+    },
+    {
+      "shot": "b5refuse",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b5refuse",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\", \"今天不谈常规订单，有批脱敏物资需要借你的独立终端做几天离线托管。\"] now=[]"
+    },
+    {
+      "shot": "b5refuse",
+      "check": "选中[拒绝]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b5refuse",
+      "check": "现金变化 +0",
+      "ok": true,
+      "detail": "before=162 after=162"
+    },
+    {
+      "shot": "b5refuse",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|met_story|lastbeat=50|story_step=5|stepday=50"
+    },
+    {
+      "shot": "b6a",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"内网的物流溯源记录昨晚已经彻底覆盖了，这几天没触发你们街区的安检扫描吧。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b6a",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"内网的物流溯源记录昨晚已经彻底覆盖了，这几天没触发你们街区的安检扫描吧。\", \"内网的物流溯源记录昨晚已经彻底覆盖了，这几天没触发你们街区的安检扫描吧。\"] now=[]"
+    },
+    {
+      "shot": "b6a",
+      "check": "选中[尾款]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b6a",
+      "check": "到账 eng_keycard",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b6a",
+      "check": "现金变化 +250",
+      "ok": false,
+      "detail": "before=162 after=162"
+    },
+    {
+      "shot": "b6a",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|arc_helped|met_story|lastbeat=36|story_step=6|stepday=36"
+    },
+    {
+      "shot": "b6b",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"跟你说一声，分流套件我已经从外环货运港提回来了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b6b",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"跟你说一声，分流套件我已经从外环货运港提回来了。\", \"跟你说一声，分流套件我已经从外环货运港提回来了。\"] now=[]"
+    },
+    {
+      "shot": "b6b",
+      "check": "选中[收下零件]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b6b",
+      "check": "到账 match_barrel",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b6b",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|arc_refused|met_story|lastbeat=57|story_step=6|stepday=57"
+    },
+    {
+      "shot": "b7a",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"前主管刚从上层发来确认函，集团数据库里最后一条关联索引也已经注销了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b7a",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"前主管刚从上层发来确认函，集团数据库里最后一条关联索引也已经注销了。\", \"前主管刚从上层发来确认函，集团数据库里最后一条关联索引也已经注销了。\"] now=[]"
+    },
+    {
+      "shot": "b7a",
+      "check": "选中[收下“裁决”]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b7a",
+      "check": "到账 freya_verdict",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b7a",
+      "check": "到账 freya_chip_verdict_replica",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b7a",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|arc_helped|met_story|lastbeat=43|story_step=7|stepday=43"
+    },
+    {
+      "shot": "b7b",
+      "check": "客户到柜台且开口",
+      "ok": true,
+      "detail": "{\"ok\": true, \"active\": true, \"title\": \"芙蕾雅·柯涅尔\", \"text\": \"上层集团那边的历史审计已经彻底结案，以后不必再顾虑合规部的暗线排查了。\", \"isChoice\": false, \"choices\": []}"
+    },
+    {
+      "shot": "b7b",
+      "check": "选项出现",
+      "ok": false,
+      "detail": "clicked_through=14 lines=[\"上层集团那边的历史审计已经彻底结案，以后不必再顾虑合规部的暗线排查了。\", \"上层集团那边的历史审计已经彻底结案，以后不必再顾虑合规部的暗线排查了。\"] now=[]"
+    },
+    {
+      "shot": "b7b",
+      "check": "选中[收下打印芯片与模组]",
+      "ok": false,
+      "detail": "[]"
+    },
+    {
+      "shot": "b7b",
+      "check": "到账 freya_chip_verdict_replica",
+      "ok": false,
+      "detail": "before=0 after=0"
+    },
+    {
+      "shot": "b7b",
+      "check": "本拍标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|arc_refused|met_story|lastbeat=64|story_step=7|stepday=64"
+    },
+    {
+      "shot": "premium",
+      "check": "四类货上柜",
+      "ok": true,
+      "detail": "front 0 -> 6"
+    },
+    {
+      "shot": "gunorder",
+      "check": "不串台索要近战（FollowUp=null）",
+      "ok": true,
+      "detail": "{\"ok\": true, \"followUpNull\": true}"
+    },
+    {
+      "shot": "courier",
+      "check": "送达 match_barrel",
+      "ok": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "shot": "courier",
+      "check": "送达 silencer2",
+      "ok": true,
+      "detail": "0 -> 1"
+    },
+    {
+      "shot": "courier",
+      "check": "签收后清标记",
+      "ok": true,
+      "detail": "state_v05|gate_intro|met_story|lastbeat=71|story_step=4|stepday=71"
+    }
+  ],
+  "beats": [
+    {
+      "tag": "b2",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b2-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b2-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|met_story|lastbeat=7|story_step=2|stepday=7",
+      "items": {
+        "match_barrel": 0,
+        "gun_part": 0
+      }
+    },
+    {
+      "tag": "b3a",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b3a-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b3a-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|met_story|met_pre_gate|lastbeat=8|story_step=3|stepday=8|gate_intro",
+      "items": {
+        "freya_business_card": 2,
+        "printer_chip_silencer": 2
+      }
+    },
+    {
+      "tag": "b3b",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b3b-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b3b-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|met_story|lastbeat=4|story_step=3|stepday=4|gate_intro",
+      "items": {
+        "freya_business_card": 2
+      }
+    },
+    {
+      "tag": "b4a",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b4a-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b4a-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|order_done|met_story|lastbeat=10|story_step=4|stepday=10",
+      "items": {
+        "internal_springs_improved": 0
+      }
+    },
+    {
+      "tag": "b4b",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b4b-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b4b-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|met_story|lastbeat=22|story_step=4|stepday=22",
+      "items": {
+        "internal_springs_improved": 0
+      }
+    },
+    {
+      "tag": "b5help",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b5help-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b5help-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|met_story|lastbeat=29|story_step=5|stepday=29",
+      "items": {
+        "freya_zeus_briefing": 0
+      }
+    },
+    {
+      "tag": "b5refuse",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b5refuse-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b5refuse-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|met_story|lastbeat=50|story_step=5|stepday=50",
+      "items": {}
+    },
+    {
+      "tag": "b6a",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b6a-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b6a-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|arc_helped|met_story|lastbeat=36|story_step=6|stepday=36",
+      "items": {
+        "eng_keycard": 0
+      }
+    },
+    {
+      "tag": "b6b",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b6b-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b6b-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|arc_refused|met_story|lastbeat=57|story_step=6|stepday=57",
+      "items": {
+        "match_barrel": 0
+      }
+    },
+    {
+      "tag": "b7a",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b7a-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b7a-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|arc_helped|met_story|lastbeat=43|story_step=7|stepday=43",
+      "items": {
+        "freya_verdict": 0,
+        "freya_chip_verdict_replica": 0
+      }
+    },
+    {
+      "tag": "b7b",
+      "shot_choice": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b7b-choice.png",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-b7b-after.png",
+      "cash_before": 162,
+      "cash_after": 162,
+      "raw": "state_v05|gate_intro|arc_refused|met_story|lastbeat=64|story_step=7|stepday=64",
+      "items": {
+        "freya_chip_verdict_replica": 0
+      }
+    },
+    {
+      "tag": "premium",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-premium.png",
+      "front": [
+        0,
+        6
+      ]
+    },
+    {
+      "tag": "gunorder",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-gunorder.png",
+      "followup": {
+        "ok": true,
+        "followUpNull": true
+      }
+    },
+    {
+      "tag": "courier",
+      "shot_after": "D:\\0TavernWeave\\probably-stolen\\shots\\human-tour-courier.png"
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+{
+  "id": "zeus_briefing",
+  "title": "「ZEUS-01」参数附卡与仓储调拨单",
+  "background": "freya_zeus_page1",
+  "designWidth": 340,
+  "designHeight": 430,
+  "width": 680,
+  "height": 860,
+  "draggable": true,
+  "zoomable": true,
+  "sounds": true,
+  "item": {
+    "id": "freya_zeus_briefing",
+    "name": "光学冗余件调拨单",
+    "description": "一份灰底企业标准仓储调拨单，内页夹着实验型视觉核心「ZEUS-01」的底层参数卡。备注栏用防务与后勤行话做了脱敏处理。",
+    "sprite": "freya_zeus_briefing",
+    "value": 0,
+    "important": true
+  },
+  "chrome": [
+    {
+      "type": "button",
+      "action": "close",
+      "id": "close",
+      "x": 316,
+      "y": 10,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "button",
+      "action": "zoom",
+      "id": "zoom",
+      "x": 294,
+      "y": 10,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "button",
+      "action": "flip_left",
+      "id": "flip_left",
+      "x": 14,
+      "y": 406,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "button",
+      "action": "flip_right",
+      "id": "flip_right",
+      "x": 310,
+      "y": 406,
+      "w": 16,
+      "h": 16
+    },
+    {
+      "type": "text",
+      "action": "page_indicator",
+      "id": "page_indicator",
+      "style": "page_number",
+      "align": "center",
+      "valign": "middle",
+      "wrap": false,
+      "x": 150,
+      "y": 406,
+      "w": 40,
+      "h": 16,
+      "color": "#232730"
+    }
+  ],
+  "pages": [
+    {
+      "elements": [
+        {
+          "type": "text",
+          "id": "header",
+          "x": 24,
+          "y": 252,
+          "w": 292,
+          "h": 26,
+          "text": "TECH SPEC // 原型组件参数卡 [ZEUS-01]",
+          "style": "section",
+          "align": "center",
+          "valign": "top",
+          "color": "#1c2028",
+          "fontSize": 8.2,
+          "wrap": true
+        },
+        {
+          "type": "text",
+          "id": "model_label",
+          "x": 28,
+          "y": 280,
+          "w": 284,
+          "h": 20,
+          "text": "组件代号：ZEUS-01 战术光学传感核心（离线样机）",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#232730",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "capability",
+          "x": 28,
+          "y": 300,
+          "w": 284,
+          "h": 20,
+          "text": "设计工况：毫秒级弹道解算与多频弱光追踪，绑定神经直连端口。",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#232730",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "defect",
+          "x": 28,
+          "y": 322,
+          "w": 284,
+          "h": 36,
+          "text": "工况告警：连续满载易触发「热刺（Thermal Spike）」——回流阻尼滞后，轻则视讯噪点，重则触发底层熔断。",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#7a2626",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "solution",
+          "x": 28,
+          "y": 362,
+          "w": 284,
+          "h": 36,
+          "text": "维护方案：接入 B-04 批次冷储分流套件即可锁死热阈值；拆换余料可重封装为高稳通用模组。",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#232730",
+          "wrap": true,
+          "fontSize": 7
+        }
+      ]
+    },
+    {
+      "elements": [
+        {
+          "type": "image",
+          "sprite": "freya_zeus_page2",
+          "x": 0,
+          "y": 0,
+          "w": 340,
+          "h": 430,
+          "fit": "stretch"
+        },
+        {
+          "type": "text",
+          "id": "page2_title",
+          "x": 22,
+          "y": 18,
+          "w": 220,
+          "h": 24,
+          "text": "仓储冗余备件内部调拨单",
+          "style": "title",
+          "align": "left",
+          "valign": "middle",
+          "color": "#d8dee6",
+          "fontSize": 10.2
+        },
+        {
+          "type": "text",
+          "id": "form_meta_left",
+          "x": 24,
+          "y": 68,
+          "w": 145,
+          "h": 72,
+          "text": "单号：XFER-0492-B\n调出：7号冷储封存库\n品名：光学阻尼报废件\n签批：后勤合规调度组",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#1e222a",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "form_meta_right",
+          "x": 176,
+          "y": 68,
+          "w": 140,
+          "h": 72,
+          "text": "接收：下层区第三方托管点\n规格：铅封防磁箱 ×1\n附件：工程部门禁副卡 ×1\n账期：待脱敏核销",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#1e222a",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "memo_header",
+          "x": 24,
+          "y": 162,
+          "w": 290,
+          "h": 18,
+          "text": "DISPATCH MEMO // 非联网交接附注：",
+          "style": "section",
+          "align": "left",
+          "valign": "top",
+          "color": "#1c2028",
+          "fontSize": 7.5
+        },
+        {
+          "type": "text",
+          "id": "supervisor_note_content",
+          "x": 28,
+          "y": 180,
+          "w": 284,
+          "h": 84,
+          "text": "“总部内审组近期在做资产溯源扫描，这箱『冷流套件』绝不能进你注册工坊的终端网。先挂在无集团背景的独立零售终端做离线缓存，等批号洗白后再提货。当年默许你带着『零号核心』离职已是红线，别给合规部留抓手。”",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#232832",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "freya_note_content",
+          "x": 28,
+          "y": 274,
+          "w": 284,
+          "h": 30,
+          "text": "离线签收：“防磁封条完好，暂做盲仓托管。路由清空即提。—— F.C.”",
+          "style": "body",
+          "align": "left",
+          "valign": "top",
+          "color": "#232832",
+          "wrap": true,
+          "fontSize": 7
+        },
+        {
+          "type": "text",
+          "id": "stamp_text",
+          "x": 16,
+          "y": 374,
+          "w": 146,
+          "h": 20,
+          "text": "SURPLUS // 免检核销件",
+          "style": "section",
+          "align": "center",
+          "valign": "top",
+          "color": "#8c3836",
+          "fontSize": 7.5
+        }
+      ]
+    }
+  ]
+}

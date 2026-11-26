@@ -1,0 +1,74 @@
+# -*- coding: utf-8 -*-
+"""验证：伞萝萝的出场与枪证无关（无枪证时照样能来），而芙蕾雅的业务仍受枪证限制。"""
+import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+
+def probe(c):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": c}))
+
+def J(x): return json.dumps(x, ensure_ascii=False)
+
+def entries(sub, n=200):
+    r = payload(mcp_tool("get_game_logs", {"contains": sub, "limit": n}))
+    return [e.get("message") or "" for e in (r.get("entries") or [])]
+
+def stack():
+    return probe("queue").get("stack") or []
+
+FAILS = []
+def chk(tag, name, cond, detail=""):
+    ok = bool(cond)
+    print(("[PASS] " if ok else "[FAIL] ") + tag + " · " + name + ("" if ok else "   ⟵ " + str(detail)[:180]), flush=True)
+    if not ok:
+        FAILS.append((tag, name, str(detail)[:180]))
+
+print("========== 无枪证状态下反复开店，看她会不会来 ==========", flush=True)
+probe("closeall"); probe("dismiss"); probe("morning"); probe("clearfront")
+probe("nopermit")
+st = probe("status")
+chk("门槛", "已确认无枪证", st.get("gateOpen") is False, J(st))
+
+before = len(entries("shuangluoluo visiting"))
+appeared = 0
+for i in range(16):
+    probe("morning")
+    probe("stackclear")
+    probe("day %d" % (20 + i))
+    probe("open")
+    probe("gen")
+    time.sleep(0.15)
+    s = stack()
+    if any(str(x).startswith("shuangluoluo_") for x in s):
+        appeared += 1
+        print("   第 %d 轮出现：%s" % (i + 1, J(s)), flush=True)
+    probe("closeshutter")
+    probe("morning")
+
+after = len(entries("shuangluoluo visiting"))
+print("   命中轮数：%d / 16   日志新增：%d" % (appeared, after - before), flush=True)
+chk("出场", "无枪证时她仍会出现（16 轮内至少一次）", appeared >= 1 or (after - before) >= 1,
+    "appeared=%d logDelta=%d" % (appeared, after - before))
+
+print("\n========== 同一时间：芙蕾雅的业务仍应被枪证挡住 ==========", flush=True)
+probe("morning"); probe("stackclear"); probe("day 30"); probe("nopermit")
+probe("open"); probe("gen")
+s2 = stack()
+freya_biz = [x for x in s2 if str(x) in ("freya_premium", "freya_gun_order")]
+chk("门槛", "无枪证时芙蕾雅的每周货场/派单不排", not freya_biz, J(s2))
+probe("closeshutter"); probe("morning")
+
+print("\n========== 有枪证时两边都正常 ==========", flush=True)
+probe("morning"); probe("stackclear"); probe("permit"); probe("day 17")
+probe("open"); probe("gen")
+s3 = stack()
+chk("回归", "有枪证时每周货场照常排入", "freya_premium" in s3, J(s3))
+
+probe("morning"); probe("closeall")
+print("\n========== 汇总：%d 项失败 ==========" % len(FAILS), flush=True)
+for f in FAILS:
+    print("  FAIL:", f, flush=True)

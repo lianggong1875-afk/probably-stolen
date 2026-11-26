@@ -1,0 +1,15 @@
+from PIL import Image, ImageDraw
+import os
+
+vdir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\vanilla_refs'
+item_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\Textures\Items'
+out_dir = r'D:\0TavernWeave\probably-stolen\mods\freya\_debug_archive\previews'
+os.makedirs(out_dir, exist_ok=True)
+
+# 先打印每个配件视图精灵内部的可见像素 bounds，一举算出零误差坐标！
+for nm in ['rds_view2', 'rds_makeshift_view', 'silencer_view', 'silencer2_view', 'bottle_view',
+           'barrel_view', 'compensator_view', 'laser_view', 'laser2_view', 'laser_toy_view',
+           'grip_view', 'short_stock_view', 'stock_view', '10mm_mag_view', '10mm_mag_ext_view']:
+    im = Image.open(os.path.join(vdir, f'mod_{nm}.png'))
+    bbox = im.getbbox()
+    print(f'{nm:22s} size={str(im.size):10s} visible_bbox={bbox}')

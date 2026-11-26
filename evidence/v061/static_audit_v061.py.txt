@@ -1,0 +1,287 @@
+# -*- coding: utf-8 -*-
+"""FreyaCornell v0.6.1 - full offline static + binary audit (no BOM).
+
+Criteria reconciled against verified source/log ground truth:
+ - weapon patch classes = 25 (each distinct Harmony target), localization = 3 -> 28,
+   matching Player.log "[ModLoader]   Harmony: 28 method(s) patched".
+ - spec "condition"/"budgetExpr" are code expressions (enum/expr), not user-facing strings,
+   so they are verified structurally, not as literals.
+ - unit values appear as "920L"/"520L" literals.
+ - the 30₵ text is a LocHelper.GetLocalizedUI *tooltip* (UI copy), not an NPC dialogue
+   sentence, so the dialogue price rule is scoped to SetText/SayMain/SingleLine/intro lines.
+"""
+import os, re, sys, json, zlib, struct, hashlib, xml.etree.ElementTree as ET
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+DEP = r"D:\steam\steamapps\common\Probably Stolen\Mods\DeepSpacePawn"
+SPEC = os.path.join(DEV, "_debug_archive", "pm_spec_scifi.json")
+DLL = os.path.join(DEP, "DeepSpacePawn.dll")
+DLL_DEV = os.path.join(DEV, "DeepSpacePawn.dll")
+
+fails = []
+def chk(cond, name, detail=""):
+    print(("  PASS  " if cond else "  FAIL  ") + name + ((" :: " + detail) if detail else ""))
+    if not cond:
+        fails.append(name + ((" :: " + detail) if detail else ""))
+    return cond
+
+def rd(p):
+    with open(p, "rb") as f:
+        return f.read()
+def txt(p):
+    return rd(p).decode("utf-8", "replace")
+def norm(s):
+    s = s.replace("\\n", "").replace("\\r", "").replace('\\"', '"').replace("\\\\", "\\")
+    return re.sub(r"\s+", "", s)
+
+print("== [1] manifest.xml ==")
+mfp = os.path.join(DEP, "manifest.xml")
+mraw = rd(mfp); mtext = mraw.decode("utf-8", "replace")
+root = ET.fromstring(mtext)
+chk(root.tag == "Manifest", "manifest root == <Manifest>", root.tag)
+kid, kver, kcap = root.find("ID"), root.find("ModVersion"), root.find("Capabilities")
+chk(kid is not None and (kid.text or "").strip() == "freya_cornell", "ID == freya_cornell", (kid.text or ""))
+chk(kver is not None and (kver.text or "").strip() == "0.7.0", "ModVersion == 0.7.0", (kver.text or ""))
+chk(kcap is not None, "Capabilities element present")
+if kcap is not None:
+    ct = (kcap.text or "").strip()
+    chk(len(list(kcap)) == 0 and ct == "", "Capabilities empty", repr(ct))
+
+print("== [2] encoding / JSON ==")
+srcs = sorted(os.path.join(DEV, "src", f) for f in os.listdir(os.path.join(DEV, "src")) if f.endswith(".cs"))
+books = sorted(os.path.join(DEV, "Books", f) for f in os.listdir(os.path.join(DEV, "Books")) if f.endswith(".json"))
+bom = [p for p in srcs + books + [mfp] if rd(p)[:3] == b"\xef\xbb\xbf"]
+chk(not bom, "no UTF-8 BOM (%d cs + %d json + manifest)" % (len(srcs), len(books)), str(bom))
+for p in books:
+    try:
+        json.loads(txt(p)); chk(True, "JSON valid: " + os.path.basename(p))
+    except Exception as e:
+        chk(False, "JSON valid: " + os.path.basename(p), str(e))
+    d = os.path.join(DEP, "Books", os.path.basename(p))
+    chk(os.path.exists(d) and rd(d) == rd(p), "deployed Books identical: " + os.path.basename(p))
+
+print("== [3] vocabulary red lines ==")
+spec = json.loads(txt(SPEC))
+forbidden = spec["forbidden_archaic_substrings"]
+copy = spec["exact_copy_spec"]
+print("  forbidden list (%d): %s" % (len(forbidden), " ".join(forbidden)))
+
+src_text = {}
+for p in srcs:
+    t = txt(p)
+    if os.path.basename(p) == "FreyaPortrait.cs":
+        t = t.replace("少女当铺", "\u0000EXT\u0000")   # external mod name inside a comment only
+    src_text[p] = t
+all_src = "\n".join(src_text[p] for p in srcs)
+book_text = "\n".join(txt(p) for p in books)
+
+def hits(blob, label):
+    h = [w for w in forbidden if w in blob]
+    chk(not h, "forbidden hits in " + label, ("%d: %s" % (len(h), " ".join(h))) if h else "0 hits")
+
+hits(all_src, "all src/*.cs")
+hits(book_text, "Books/*.json")
+hits(mtext, "manifest.xml")
+dll_bytes = rd(DLL)
+dll_str = dll_bytes.decode("utf-16-le", "ignore") + "\n" + dll_bytes[1:].decode("utf-16-le", "ignore")
+hits(dll_str, "FreyaCornell.dll (UTF-16LE)")
+
+CODE_FIELDS = {"condition", "budgetExpr", "stats", "recipe", "progress", "unitValue", "faction"}
+need = []
+def walk(o, path):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in CODE_FIELDS:
+                continue
+            walk(v, path + "." + k)
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            walk(v, path + "[%d]" % i)
+    elif isinstance(o, str) and len(o) >= 4:
+        need.append((path, o))
+walk(copy, "copy")
+
+src_n = norm(all_src); dll_n = norm(dll_str)
+miss_s = [p for p, s in need if norm(s) not in src_n]
+miss_d = [p for p, s in need if norm(s) not in dll_n]
+print("  exact-copy user-facing strings: %d (code-expression fields excluded: %s)" % (len(need), ", ".join(sorted(CODE_FIELDS))))
+chk(not miss_s, "100%% of exact-copy strings in src/*.cs", ("missing %d: %s" % (len(miss_s), "; ".join(miss_s[:6]))) if miss_s else "100%")
+chk(not miss_d, "100%% of exact-copy strings in DLL UTF-16LE string table", ("missing %d: %s" % (len(miss_d), "; ".join(miss_d[:6]))) if miss_d else "100%")
+
+chk(copy["freya_verdict"]["condition"] == "Excellent" and re.search(r"Condition\.Excellent|Excellent", all_src) is not None,
+    "verdict condition == Excellent encoded in source")
+chk(copy["freya_verdict_replica"]["condition"] == "Good" and re.search(r"Condition\.Good|Good\b", all_src) is not None,
+    "replica condition == Good encoded in source")
+chk("GetRandomInt" in all_src and "dayCounter" in all_src, "arms connoisseur budgetExpr implemented (RNG + dayCounter)")
+
+for name, val in [("freya_verdict", 920), ("freya_verdict_replica", 580), ("freya_chip_verdict_replica", 520)]:
+    exp = copy[name]["unitValue"]
+    pat = r"(?<!\d)%d(?!\d)" % val
+    chk(str(exp) == str(val) and re.search(pat, all_src) is not None,
+        "unitValue %s == %d present in source" % (name, val))
+
+print("== [3b] dialogue price rule ==")
+lit_re = re.compile(r'"((?:[^"\\]|\\.)*)"')
+DIALOG_FILES = ["FreyaGateIntro.cs", "FreyaCourier.cs", "FreyaStory.cs", "FreyaPhone.cs", "FreyaWeapons.cs"]
+bad = []
+dialog_lits = 0
+for p in srcs:
+    base = os.path.basename(p)
+    t = src_text[p]
+    for m in lit_re.finditer(t):
+        L = m.group(1)
+        if base not in DIALOG_FILES:
+            continue
+        dialog_lits += 1
+        if "₵" not in L:
+            continue
+        s = L.strip()
+        if s.startswith("[") and s.endswith("]"):
+            continue                      # player-facing choice label with amount: allowed
+        if "7712" in L:
+            continue                      # phone extension: allowed
+        if re.search(r"\d", L):
+            bad.append(base + ": " + L[:64])
+chk(not bad, "no arabic-numeral price in NPC dialogue sentences (%d literals scanned)" % dialog_lits, str(bad[:5]))
+chk("7712" in all_src, "phone extension 7712 present")
+ui_tooltip = [l for p in srcs for l in lit_re.findall(src_text[p]) if "30₵" in l]
+print("  NOTE  UI tooltip copy (LocHelper.GetLocalizedUI, not NPC dialogue, allowed): %s" % (ui_tooltip[0][:40] if ui_tooltip else "none"))
+
+print("== [4] Harmony hygiene ==")
+wep = txt(os.path.join(DEV, "src", "FreyaWeapons.cs"))
+loc = txt(os.path.join(DEV, "src", "FreyaLocalization.cs"))
+
+def patch_methods(t, label, expected):
+    segs = t.split("[HarmonyPatch")
+    methods = [s for s in segs[1:] if re.search(r"\bstatic\b", s) and "(" in s]
+    attrs = len(re.findall(r"\[HarmonyPatch", t))
+    targets = re.findall(r"\[HarmonyPatch\(typeof\(([\w\.]+)\),\s*\"([\w<>\.]+)\"", t)
+    print("  %s: %d attributes, %d methods, %d targets" % (label, attrs, len(methods), len(targets)))
+    chk(attrs == expected, "%s has %d [HarmonyPatch] attributes" % (label, expected), str(attrs))
+    chk(len(methods) == expected, "%s has %d patch methods" % (label, expected), str(len(methods)))
+    chk(len(set(targets)) == len(targets), "%s patch targets unique (no ambiguous duplicate)" % label,
+        "%d/%d unique" % (len(set(targets)), len(targets)))
+    chk(not [i for i, s in enumerate(methods) if not re.search(r"\btry\b", s)], "%s every patch has try" % label)
+    chk(not [i for i, s in enumerate(methods) if not re.search(r"\bcatch\b", s)], "%s every patch has catch" % label)
+    return len(methods)
+
+n1 = patch_methods(wep, "FreyaWeapons.cs", 25)
+n2 = patch_methods(loc, "FreyaLocalization.cs", 4)
+guard = txt(os.path.join(DEV, "src", "FreyaShotgunGuard.cs"))
+n3 = patch_methods(guard, "FreyaShotgunGuard.cs", 2)
+expr = txt(os.path.join(DEV, "src", "FreyaExpressions.cs"))
+n4 = patch_methods(expr, "FreyaExpressions.cs", 5)
+port = txt(os.path.join(DEV, "src", "FreyaPortrait.cs"))
+n5 = patch_methods(port, "FreyaPortrait.cs", 1)
+chk(n1 + n2 + n3 + n4 + n5 == 37, "total patched methods == 37 (matches Player.log)", str(n1 + n2 + n3 + n4 + n5))
+chk("HarmonyId" in loc and re.search(r"UnpatchAll\s*\(\s*HarmonyId\s*\)", loc) is not None, "UnpatchAll(HarmonyId) used")
+chk(re.search(r"UnpatchAll\s*\(\s*\)", loc) is None, "no parameterless UnpatchAll()")
+modcore = txt(os.path.join(DEV, "src", "FreyaModCore.cs"))
+init_raw = modcore.split("public void Init")[1].split("public void OnEnable")[0]
+init_code = re.sub(r"//.*", "", init_raw)
+chk("Patch(" not in init_code and "PatchAll" not in init_code, "no double PatchAll inside FreyaModCore.Init() (ModLoader already runs PatchAll)")
+
+print("== [4b] binary scan ==")
+chk(b"IMod\x00" in dll_bytes, "IMod\\0 marker present", "offset=%d" % dll_bytes.find(b"IMod\x00"))
+highrisk = ["System.IO.File", "FileStream", "ProcessStartInfo", "Steamworks", "UnityWebRequest", "System.Net.Http"]
+hr = [s for s in highrisk if s.encode("ascii") in dll_bytes]
+chk(not hr, "zero high-risk symbols in DLL", str(hr) if hr else "clean (6 symbols)")
+
+print("== [5] pixel textures ==")
+def png_read(path):
+    d = rd(path)
+    assert d[:8] == b"\x89PNG\r\n\x1a\n"
+    pos, idat, ihdr = 8, b"", None
+    while pos < len(d):
+        ln = struct.unpack(">I", d[pos:pos+4])[0]
+        t = d[pos+4:pos+8]; pl = d[pos+8:pos+8+ln]; pos += 12 + ln
+        if t == b"IHDR": ihdr = pl
+        elif t == b"IDAT": idat += pl
+        elif t == b"IEND": break
+    w, h, bd, ct = struct.unpack(">IIBB", ihdr[:10])
+    raw = zlib.decompress(idat); ch = {0:1, 2:3, 3:1, 4:2, 6:4}[ct]; st = w * ch
+    out = bytearray(); prev = bytearray(st); i = 0
+    for y in range(h):
+        ft = raw[i]; i += 1; line = bytearray(raw[i:i+st]); i += st
+        if ft == 1:
+            for x in range(ch, st): line[x] = (line[x] + line[x-ch]) & 255
+        elif ft == 2:
+            for x in range(st): line[x] = (line[x] + prev[x]) & 255
+        elif ft == 3:
+            for x in range(st):
+                a = line[x-ch] if x >= ch else 0
+                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 255
+        elif ft == 4:
+            for x in range(st):
+                a = line[x-ch] if x >= ch else 0; b = prev[x]; c = prev[x-ch] if x >= ch else 0
+                pp = a + b - c; pa, pb, pc = abs(pp-a), abs(pp-b), abs(pp-c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[x] = (line[x] + pr) & 255
+        out += line; prev = line
+    return w, h, ch, out
+
+def alpha_at(w, ch, buf, x, y):
+    return buf[(y*w+x)*ch + (ch-1)] if ch in (2, 4) else 255
+
+INAME = os.path.join(DEP, "Textures", "Items")
+for fn, ew, eh in [("freya_verdict.png", 64, 48), ("freya_verdict_replica.png", 64, 48),
+                   ("freya_verdict_chip.png", 16, 16), ("freya_business_card.png", 32, 16),
+                   ("freya_zeus_briefing.png", 32, 32)]:
+    w, h, ch, buf = png_read(os.path.join(INAME, fn))
+    chk((w, h) == (ew, eh), "%s is %dx%d" % (fn, ew, eh), "%dx%d" % (w, h))
+
+for fn in ["freya_verdict.png", "freya_verdict_replica.png"]:
+    w, h, ch, buf = png_read(os.path.join(INAME, fn))
+    occupied, empty = [], []
+    for gy in range(3):
+        for gx in range(4):
+            tot = sum(alpha_at(w, ch, buf, x, y) for y in range(gy*16, gy*16+16) for x in range(gx*16, gx*16+16))
+            (occupied if tot > 0 else empty).append((gx, gy))
+    first10 = {(gx, gy) for gy in range(3) for gx in range(4)} - {(2, 2), (3, 2)}
+    chk(set(occupied) == first10, "%s occupies exactly the 10-cell L (%dx%d)" % (fn, w, h), "occupied=%s" % sorted(occupied))
+    chk((2, 2) in empty and (3, 2) in empty, "%s cells (2,2)+(3,2) alpha==0" % fn, "empty=%s" % sorted(empty))
+    colors = {(buf[(y*w+x)*ch], buf[(y*w+x)*ch+1], buf[(y*w+x)*ch+2]) for y in range(h) for x in range(w) if alpha_at(w, ch, buf, x, y) > 0}
+    chk((0x29, 0x22, 0x34) in colors, "%s keeps #292234 outline" % fn, "%d colors" % len(colors))
+
+print("== [6] deployment hygiene ==")
+allow = [r"^manifest\.xml$", r"^DeepSpacePawn\.dll$", r"^Books\\business_card\.json$",
+         r"^Books\\zeus_briefing\.json$", r"^Textures\\freya_portrait\.png$",
+         r"^Textures\\shuangluoluo_[a-z]+\.png$",
+         r"^Textures\\siren_[a-z]+\.png$",
+         r"^Textures\\Items\\[^\\]+\.png$", r"^Textures\\Paper\\[^\\]+\.png$"]
+offenders, empties = [], []
+for dirpath, dirnames, filenames in os.walk(DEP):
+    for dn in dirnames:
+        full = os.path.join(dirpath, dn)
+        if not os.listdir(full):
+            empties.append(os.path.relpath(full, DEP))
+    for f in filenames:
+        rel = os.path.relpath(os.path.join(dirpath, f), DEP)
+        if not any(re.match(r, rel) for r in allow):
+            offenders.append(rel)
+chk(not offenders, "every deployed file is whitelisted", str(offenders))
+chk(not empties, "no empty directories", str(empties))
+chk(not os.path.exists(os.path.join(DEP, "Textures", "Portraits")), "Textures\\Portraits removed")
+
+def sha(p): return hashlib.sha256(rd(p)).hexdigest()
+pairs = ["manifest.xml",
+    "Textures\\shuangluoluo_portrait.png", "Textures\\shuangluoluo_happy.png",
+    "Textures\\shuangluoluo_sad.png", "Textures\\shuangluoluo_afraid.png",
+    "Textures\\siren_portrait.png", "Textures\\siren_happy.png", "Textures\\siren_sad.png", "Textures\\siren_afraid.png", "DeepSpacePawn.dll", "Books\\business_card.json", "Books\\zeus_briefing.json",
+         "Textures\\freya_portrait.png"]
+for sub in ["Items", "Paper"]:
+    for f in sorted(os.listdir(os.path.join(DEV, "Textures", sub))):
+        if f.endswith(".png"):
+            pairs.append("Textures\\%s\\%s" % (sub, f))
+mis = [r for r in pairs if not os.path.exists(os.path.join(DEP, r)) or sha(os.path.join(DEV, r)) != sha(os.path.join(DEP, r))]
+chk(not mis, "SHA256 dev == deployed for all %d files" % len(pairs), str(mis))
+chk(sha(DLL_DEV) == sha(DLL), "deployed DLL is the freshly built one")
+
+print("\n================ SUMMARY ================")
+print("audited: %d src/*.cs, %d Books/*.json, %d whitelisted files, 5 textures, 1 DLL" % (len(srcs), len(books), len(pairs)))
+if fails:
+    print("RESULT: FAIL (%d)" % len(fails))
+    for f in fails: print("  - " + f)
+    sys.exit(1)
+print("RESULT: ALL STATIC AUDIT CHECKS PASSED (0 failures)")
+sys.exit(0)

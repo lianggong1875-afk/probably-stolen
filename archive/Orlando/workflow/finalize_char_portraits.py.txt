@@ -1,0 +1,222 @@
+# -*- coding: utf-8 -*-
+"""阶段三：抠图（外部 4 连通 flood-fill + 抗锯齿白边阈值裁切）+ 统一画布 + 2x2 自检大图。
+
+严格只从画布四边外围 flood-fill：
+  * 银白头发、白领口、白豆眉这些被深色描边包围的浅色区域绝不会被误抠穿洞；
+  * 对深色外轮廓外侧的「半白抗锯齿」像素做阈值裁切，避免银发/黑蝴蝶结外圈残留死白锯齿。
+"""
+import os
+import sys
+from collections import deque
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.path.join(HERE, "_work")
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+TEX_OUT = os.path.join(DEV, "Textures", "new_char_portraits")
+SHOTS = r"D:\0TavernWeave\probably-stolen\shots"
+SHEET = os.path.join(SHOTS, "char_pixel_portraits_sheet.png")
+FACE_SHEET = os.path.join(SHOTS, "char_pixel_portraits_faces.png")
+STYLE_REF = os.path.join(DEV, "Textures", "freya_portrait.png")
+
+BG_TOL = 246        # 背景 flood-fill：三通道都 >= 此值且彩度低才算背景
+RING_FLOOR = 232    # 轮廓外侧抗锯齿像素：最暗通道 >= 此值则判为死白，裁掉
+RING_SAT = 12       # 且彩度 (max-min) <= 此值
+PAD_X = 20          # 左右留白（保证左右对称）
+PAD_TOP = 5         # 顶部留白（呆毛上方原本只有 6px 可用）
+
+SRC = [("char_portrait", os.path.join(WORK, "raw_base.png")),
+       ("char_sad", os.path.join(WORK, "exp_sad.png")),
+       ("char_happy", os.path.join(WORK, "exp_happy.png")),
+       ("char_afraid", os.path.join(WORK, "exp_afraid.png"))]
+
+
+def cut_alpha(img):
+    """返回 (RGBA, 统计) —— 白底 -> 透明底。"""
+    im = img.convert("RGB")
+    w, h = im.size
+    rgb = im.load()
+    alpha = bytearray([255]) * (w * h)
+    seen = bytearray(w * h)
+    q = deque()
+
+    def is_bg(x, y):
+        r, g, b = rgb[x, y]
+        if r < BG_TOL or g < BG_TOL or b < BG_TOL:
+            return False
+        return max(r, g, b) - min(r, g, b) <= 8
+
+    for x in range(w):
+        for y in (0, h - 1):
+            if not seen[y * w + x] and is_bg(x, y):
+                seen[y * w + x] = 1
+                q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if not seen[y * w + x] and is_bg(x, y):
+                seen[y * w + x] = 1
+                q.append((x, y))
+
+    while q:
+        x, y = q.popleft()
+        alpha[y * w + x] = 0
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and is_bg(nx, ny):
+                seen[ny * w + nx] = 1
+                q.append((nx, ny))
+
+    # 轮廓外侧的半白抗锯齿环：与透明区相邻、且足够亮的像素直接裁成透明
+    ring = 0
+    for _ in range(2):
+        kill = []
+        for y in range(h):
+            for x in range(w):
+                i = y * w + x
+                if alpha[i] == 0:
+                    continue
+                adj = False
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < w and 0 <= ny < h and alpha[ny * w + nx] == 0:
+                        adj = True
+                        break
+                if not adj:
+                    continue
+                r, g, b = rgb[x, y]
+                if min(r, g, b) >= RING_FLOOR and max(r, g, b) - min(r, g, b) <= RING_SAT:
+                    kill.append(i)
+        if not kill:
+            break
+        for i in kill:
+            alpha[i] = 0
+        ring += len(kill)
+
+    out = Image.new("RGBA", (w, h))
+    op = out.load()
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if alpha[row + x]:
+                r, g, b = rgb[x, y]
+                op[x, y] = (r, g, b, 255)
+    return out, ring
+
+
+def content_bbox(im):
+    bbox = im.getbbox()
+    return bbox
+
+
+def make_face_sheet(items, crop_box, zoom, out_path):
+    """2x2 面部特写大图（近邻放大），专用于验收异色瞳左右、像素质感、神态。"""
+    from PIL import ImageDraw, ImageFont
+    cw = (crop_box[2] - crop_box[0]) * zoom
+    ch = (crop_box[3] - crop_box[1]) * zoom
+    gap, margin, label_h = 24, 24, 44
+    W = margin * 2 + cw * 2 + gap
+    H = margin * 2 + (ch + label_h) * 2 + gap
+    sheet = Image.new("RGB", (W, H), (35, 40, 46))
+    d = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 28)
+    except Exception:
+        font = ImageFont.load_default()
+    for idx, (title, path) in enumerate(items):
+        col, row = idx % 2, idx // 2
+        x = margin + col * (cw + gap)
+        y = margin + row * (ch + label_h + gap) + label_h
+        cell = Image.open(path).convert("RGBA").crop(crop_box)
+        cell = cell.resize((cw, ch), Image.Resampling.NEAREST)
+        bg = Image.new("RGBA", (cw, ch), (35, 40, 46, 255))
+        bg.alpha_composite(cell)
+        sheet.paste(bg.convert("RGB"), (x, y))
+        d.text((x + 2, y - label_h + 6), title, fill=(150, 205, 220), font=font)
+        d.rectangle([x - 1, y - 1, x + cw, y + ch], outline=(58, 66, 76))
+    sheet.save(out_path)
+    return sheet.size
+
+
+def make_sheet(items, canvas_size, out_path):
+    """2x2 网格，深空当铺柜台暗色 #23282E 衬底，用于检查透明边缘。"""
+    from PIL import ImageDraw, ImageFont
+    cw, ch = canvas_size
+    gap, margin, label_h = 28, 28, 46
+    W = margin * 2 + cw * 2 + gap
+    H = margin * 2 + label_h + (ch + label_h) * 2 + gap * 2 - label_h
+    H = margin * 2 + (ch + label_h) * 2 + gap
+    sheet = Image.new("RGB", (W, H), (35, 40, 46))
+    d = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype("C:/Windows/Fonts/consola.ttf", 30)
+    except Exception:
+        font = ImageFont.load_default()
+    for idx, (title, path) in enumerate(items):
+        col, row = idx % 2, idx // 2
+        x = margin + col * (cw + gap)
+        y = margin + row * (ch + label_h + gap) + label_h
+        cell = Image.open(path).convert("RGBA")
+        sheet.paste(cell, (x, y), cell)
+        d.text((x + 2, y - label_h + 6), title, fill=(150, 205, 220), font=font)
+        # 单元格细边框，便于核对画布尺寸是否一致
+        d.rectangle([x - 1, y - 1, x + cw, y + ch], outline=(58, 66, 76))
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    sheet.save(out_path)
+    return sheet.size
+
+
+def main():
+    os.makedirs(TEX_OUT, exist_ok=True)
+    os.makedirs(SHOTS, exist_ok=True)
+
+    cut = {}
+    for name, path in SRC:
+        im = Image.open(path)
+        a, ring = cut_alpha(im)
+        cut[name] = a
+        print("%-15s 抠图完成 ring_cleaned=%d  alpha bbox=%s" % (name, ring, a.getbbox()))
+
+    # 四张共享同一裁剪框（取并集，保证角色像素坐标完全一致）
+    boxes = [b for b in (a.getbbox() for a in cut.values()) if b]
+    l = min(b[0] for b in boxes)
+    t = min(b[1] for b in boxes)
+    r = max(b[2] for b in boxes)
+    b = max(b[3] for b in boxes)
+
+    src_w = max(a.size[0] for a in cut.values())
+    src_h = max(a.size[1] for a in cut.values())
+    cl = max(0, l - PAD_X)
+    cr = min(src_w, r + PAD_X)
+    ct = max(0, t - PAD_TOP)
+    cb = b
+    print("\n并集 bbox=%s -> 统一裁剪框 (%d,%d,%d,%d) 画布 %dx%d"
+          % ((l, t, r, b), cl, ct, cr, cb, cr - cl, cb - ct))
+
+    for name, _ in SRC:
+        canvas = Image.new("RGBA", (cr - cl, cb - ct), (0, 0, 0, 0))
+        canvas.paste(cut[name].crop((cl, ct, cr, cb)), (0, 0))
+        dst = os.path.join(TEX_OUT, name + ".png")
+        canvas.save(dst)
+        print("  写出 %-40s %dx%d" % (os.path.basename(dst), canvas.size[0], canvas.size[1]))
+
+    items = [("NORMAL  char_portrait", os.path.join(TEX_OUT, "char_portrait.png")),
+             ("HAPPY   char_happy", os.path.join(TEX_OUT, "char_happy.png")),
+             ("SAD     char_sad", os.path.join(TEX_OUT, "char_sad.png")),
+             ("AFRAID  char_afraid", os.path.join(TEX_OUT, "char_afraid.png"))]
+    size = make_sheet(items, (cr - cl, cb - ct), SHEET)
+    print("\n自检大图 %s  %dx%d" % (SHEET, size[0], size[1]))
+
+    face_box = (600 - cl, 200 - ct, 980 - cl, 520 - ct)
+    fsize = make_face_sheet(items, face_box, 2, FACE_SHEET)
+    print("面部特写图 %s  %dx%d" % (FACE_SHEET, fsize[0], fsize[1]))
+
+    # 参考比例对照
+    for ref in (STYLE_REF, os.path.join(DEV, "Textures", "shuangluoluo_portrait.png")):
+        if os.path.exists(ref):
+            im = Image.open(ref)
+            print("参考 %-34s %dx%d  bbox=%s"
+                  % (os.path.basename(ref), im.size[0], im.size[1], im.convert("RGBA").getbbox()))
+
+
+if __name__ == "__main__":
+    main()

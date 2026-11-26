@@ -1,0 +1,132 @@
+# -*- coding: utf-8 -*-
+"""从模组源码/JSON/manifest 里抽取全部玩家可见文本，输出 Markdown 供人工改写。
+
+抽取范围：
+  · src/*.cs 里所有含中文的字符串字面量（含 $"" 插值串与 LocHelper 默认值）
+  · Books/*.json 里所有字符串值
+  · manifest.xml 的中文文本
+  · Localization/*.json（若存在）
+每条记录：文件、行号、所在方法、文本、上下文提示（是台词/选项/物品名/提示）。
+"""
+import io, json, os, re, sys
+
+DEV = r"D:\0TavernWeave\probably-stolen\mods\freya"
+OUT = os.path.join(DEV, "_debug_archive", "TEXTS-FULL.md")
+CJK = re.compile(r"[\u4e00-\u9fff]")
+STR = re.compile(r'"((?:[^"\\]|\\.)*)"')
+
+def read(p):
+    return io.open(p, encoding="utf-8").read()
+
+def lines_of(p):
+    return read(p).splitlines()
+
+# ---------------------------------------------------------------- cs 文件
+def strip_comments(line):
+    """去掉行尾 // 注释与整行注释；模组代码里的字符串不含 //，可以直接截断。"""
+    s = line
+    idx = s.find("//")
+    if idx >= 0:
+        s = s[:idx]
+    return s
+
+def scan_cs(path):
+    rel = os.path.basename(path)
+    src = lines_of(path)
+    out = []
+    method = ""
+    in_block = False
+    for i, line in enumerate(src, start=1):
+        t = line.strip()
+        if in_block:
+            if "*/" in t:
+                in_block = False
+            continue
+        if t.startswith("/*"):
+            if "*/" not in t:
+                in_block = True
+            continue
+        if t.startswith("//"):
+            continue
+        m = re.search(r"(?:private|internal|public|protected)\s+static\s+[\w<>\[\],\s\.]+?\s(\w+)\s*\(", line)
+        if m:
+            method = m.group(1)
+        code = strip_comments(line)
+        for lit in STR.findall(code):
+            if not CJK.search(lit):
+                continue
+            kind = "台词"
+            if re.match(r"^\[.*\]$", lit.strip()):
+                kind = "选项"
+            elif "FreyaLog" in code or "Debug.Log" in code:
+                kind = "内部日志（玩家看不到）"
+            elif "GetLocalizedUI" in code or "GetLocalizedOrDefault" in code:
+                kind = "UI 文案"
+            elif re.search(r"identifier\s*=", code):
+                kind = "标识符（勿改）"
+            elif "displayName" in code or "displayName =" in code:
+                kind = "角色名"
+            out.append({"file": rel, "line": i, "method": method, "kind": kind, "text": lit})
+    return out
+
+# ---------------------------------------------------------------- json / xml
+def scan_json(path, prefix=""):
+    rel = os.path.basename(path)
+    data = json.load(io.open(path, encoding="utf-8-sig"))
+    out = []
+    def walk(node, trail):
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(v, trail + [str(k)])
+        elif isinstance(node, list):
+            for idx, v in enumerate(node):
+                walk(v, trail + ["[%d]" % idx])
+        elif isinstance(node, str) and CJK.search(node):
+            out.append({"file": rel, "line": 0, "method": ".".join(trail), "kind": prefix or "文档正文", "text": node})
+    walk(data, [])
+    return out
+
+def scan_xml(path):
+    rel = os.path.basename(path)
+    out = []
+    for i, line in enumerate(lines_of(path), start=1):
+        for m in re.finditer(r">([^<>]*[\u4e00-\u9fff][^<>]*)<", line):
+            out.append({"file": rel, "line": i, "method": "xml", "kind": "模组信息", "text": m.group(1).strip()})
+    return out
+
+def main():
+    rows = []
+    src_dir = os.path.join(DEV, "src")
+    for name in sorted(os.listdir(src_dir)):
+        if name.endswith(".cs"):
+            rows.extend(scan_cs(os.path.join(src_dir, name)))
+    for sub, kind in (("Books", "PaperUI 文档"), ("Localization", "本地化")):
+        d = os.path.join(DEV, sub)
+        if os.path.isdir(d):
+            for name in sorted(os.listdir(d)):
+                if name.endswith(".json"):
+                    rows.extend(scan_json(os.path.join(d, name), kind))
+    man = os.path.join(DEV, "manifest.xml")
+    if os.path.exists(man):
+        rows.extend(scan_xml(man))
+
+    # 去掉重复文本（同文同文件只留一条，附首次出现行）
+    seen = set()
+    uniq = []
+    for r in rows:
+        key = (r["file"], r["text"])
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(r)
+
+    with io.open(os.path.join(DEV, "_debug_archive", "texts_raw.json"), "w", encoding="utf-8") as f:
+        json.dump(uniq, f, ensure_ascii=False, indent=1)
+
+    print("提取条数：", len(rows), " 去重后：", len(uniq))
+    from collections import Counter
+    print(Counter(r["file"] for r in uniq))
+    print(Counter(r["kind"] for r in uniq))
+
+if __name__ == "__main__":
+    main()

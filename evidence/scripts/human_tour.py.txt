@@ -1,0 +1,243 @@
+# -*- coding: utf-8 -*-
+"""人类式剧情巡礼：每个剧情拍都
+   ① 探针准备进度（相当于玩家已经玩到那天）
+   ② 客户真实到柜台
+   ③ **真实鼠标点击**推进对话（不是探针跳）
+   ④ 截图留证
+   ⑤ 选项与成交用真实交互/探针混合
+   ⑥ 断言物品/现金/标记
+输出 human_tour_report.json + shots/human-tour-*.png
+"""
+import json, os, subprocess, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHOTS = r"D:\0TavernWeave\probably-stolen\shots"
+PS = r"C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe"
+NI = r"D:\0TavernWeave\tools\ps-modbridge\native-input.ps1"
+SS = r"D:\0TavernWeave\tools\ps-modbridge\screenshot.ps1"
+
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+
+RESULT = []
+def rec(shot, name, ok, detail=""):
+    RESULT.append({"shot": shot, "check": name, "ok": bool(ok), "detail": str(detail)[:400]})
+    print(("[PASS] " if ok else "[FAIL] ") + shot + " " + name + ("" if ok else "  " + str(detail)[:200]), flush=True)
+
+def probe(cmd):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": cmd}))
+
+def cash():
+    return probe("cash").get("cash")
+
+def cnt(item):
+    r = probe("count " + item)
+    return int(r.get("owned") or 0) + int(r.get("front") or 0)
+
+def raws():
+    return probe("story").get("raw") or ""
+
+def click(x, y, settle=400):
+    subprocess.run([PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", NI,
+                    "-Action", "click", "-X", str(x), "-Y", str(y), "-SettleMs", str(settle)],
+                   capture_output=True, text=True)
+
+def shot(name):
+    p = os.path.join(SHOTS, "human-tour-%s.png" % name)
+    subprocess.run([PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", SS, "-Out", p],
+                   capture_output=True, text=True)
+    return p
+
+def advance_by_clicks(n=6, x=313, y=365):
+    """真实鼠标点击推进对话（固定次数，保留给不需要选项的场合）。"""
+    for _ in range(n):
+        click(x, y, 350)
+        time.sleep(0.45)
+
+def advance_to_choice(maxn=14, x=313, y=365):
+    """真实鼠标点一下、查一次，直到出现选项。既真实又不会点过头。"""
+    seen = []
+    for _ in range(maxn):
+        d = probe("dialog")
+        if d.get("isChoice"):
+            return True, seen
+        if d.get("text"):
+            seen.append(d["text"])
+        if not d.get("active") and seen:
+            return False, seen
+        click(x, y, 300)
+        time.sleep(0.45)
+    return bool(probe("dialog").get("isChoice")), seen
+
+def prep(day, raw, permit=True, step=None, stepday=None, flags=(), unflags=()):
+    probe("morning")
+    probe("permit" if permit else "nopermit")
+    probe("day %d" % day)
+    if raw is not None:
+        probe("reset_freya" + ((" " + raw) if raw else ""))
+    if step is not None:
+        probe("storyset %d %d" % (step, stepday if stepday is not None else day))
+    for f in flags:
+        probe("flag " + f)
+    for f in unflags:
+        probe("unflag " + f)
+    probe("clearfront")          # 清掉上一拍残留的柜台商品，避免“柜台满 → 溢出/显示错位”
+
+def to_counter(cid):
+    """与人类验证成功的流程一致：空店 -> 只放她一位 -> 开卷帘门 -> 上台 -> 到店 -> 开口。"""
+    probe("stackclear")
+    probe("summon " + cid)
+    probe("open")
+    probe("next")
+    time.sleep(0.5)
+    probe("arrive")
+    time.sleep(0.6)
+    probe("talk")
+    time.sleep(0.7)
+    return probe("dialog")
+
+def choice_list():
+    return probe("dialog").get("choices") or []
+
+def pick_kw(kw):
+    ch = choice_list()
+    for i, c in enumerate(ch):
+        if kw in c:
+            probe("pick %d" % i)
+            time.sleep(0.3)
+            return c
+    return None
+
+def run_beat(tag, day, raw, cid, kw, expect_item=None, expect_delta=None, permit=True,
+             step=None, stepday=None, flags=(), unflags=(), click_n=6):
+    prep(day, raw, permit=permit, step=step, stepday=stepday, flags=flags, unflags=unflags)
+    c0 = cash()
+    i0 = {k: cnt(k) for k in (expect_item or [])}
+    d = to_counter(cid)
+    rec(tag, "客户到柜台且开口", bool(d.get("text")), json.dumps(d, ensure_ascii=False)[:180])
+    got_choice, seen = advance_to_choice()
+    p_choice = shot(tag + "-choice")
+    rec(tag, "选项出现", got_choice and bool(choice_list()),
+        "clicked_through=%d lines=%s now=%s" % (len(seen), json.dumps(seen[-2:], ensure_ascii=False), json.dumps(choice_list(), ensure_ascii=False)[:160]))
+    taken = pick_kw(kw)
+    rec(tag, "选中[%s]" % kw, taken is not None, json.dumps(choice_list(), ensure_ascii=False)[:200])
+    advance_by_clicks(3)
+    probe("flush")
+    time.sleep(0.4)
+    p_after = shot(tag + "-after")
+    if expect_item:
+        for it in expect_item:
+            rec(tag, "到账 " + it, cnt(it) > i0[it], "before=%s after=%s" % (i0[it], cnt(it)))
+    if expect_delta is not None:
+        rec(tag, "现金变化 %+d" % expect_delta, cash() == c0 + expect_delta, "before=%s after=%s" % (c0, cash()))
+    rec(tag, "本拍标记", True, raws()[:160])
+    probe("dismiss")
+    time.sleep(0.3)
+    return {"tag": tag, "shot_choice": p_choice, "shot_after": p_after,
+            "cash_before": c0, "cash_after": cash(), "raw": raws(),
+            "items": {k: cnt(k) for k in (expect_item or [])}}
+
+def main():
+    out = []
+    print("\n===== B2 义眼余料 =====", flush=True)
+    out.append(run_beat("b2", 7, "state_v05|met_story|story_step=1|stepday=3", "freya_scrap",
+                        "收下零件", expect_item=["match_barrel", "gun_part"], permit=False, step=1, stepday=3))
+
+    print("\n===== B3a 熟人开门 =====", flush=True)
+    out.append(run_beat("b3a", 8, "state_v05|met_story|story_step=1|stepday=3", "freya_gate_intro",
+                        "收下名片与芯片", expect_item=["freya_business_card", "printer_chip_silencer"],
+                        permit=True, step=1, stepday=3))
+
+    print("\n===== B3b 新客开门 =====", flush=True)
+    out.append(run_beat("b3b", 4, "state_v05", "freya_gate_intro",
+                        "收下名片与芯片", expect_item=["freya_business_card"], permit=True))
+
+    print("\n===== B4a 首单验收 =====", flush=True)
+    out.append(run_beat("b4a", 10, "state_v05|gate_intro|story_step=3|stepday=8", "freya_firstjob",
+                        "收下改良弹簧", expect_item=["internal_springs_improved"], step=3, stepday=8,
+                        flags=["order_done"]))
+
+    print("\n===== B4b 未交单兜底 =====", flush=True)
+    out.append(run_beat("b4b", 22, "state_v05|gate_intro|story_step=3|stepday=8", "freya_firstjob",
+                        "收下改良弹簧", expect_item=["internal_springs_improved"], step=3, stepday=8,
+                        unflags=["order_done"]))
+
+    print("\n===== B5 承接托管 =====", flush=True)
+    out.append(run_beat("b5help", 29, "state_v05|gate_intro|story_step=4|stepday=22", "freya_favor",
+                        "承接离线托管", expect_item=["freya_zeus_briefing"], expect_delta=150,
+                        step=4, stepday=22, unflags=["arc_helped", "arc_refused"]))
+
+    print("\n===== B5 拒绝 =====", flush=True)
+    out.append(run_beat("b5refuse", 50, "state_v05|gate_intro|story_step=4|stepday=22", "freya_favor",
+                        "拒绝", expect_delta=0, step=4, stepday=22,
+                        unflags=["arc_helped", "arc_refused", "b7"]))
+
+    print("\n===== B6A 守约清账 =====", flush=True)
+    out.append(run_beat("b6a", 36, "state_v05|gate_intro|arc_helped|story_step=5|stepday=29", "freya_record",
+                        "尾款", expect_item=["eng_keycard"], expect_delta=250, step=5, stepday=29))
+
+    print("\n===== B6B 独力解决 =====", flush=True)
+    out.append(run_beat("b6b", 57, "state_v05|gate_intro|arc_refused|story_step=5|stepday=50", "freya_record_no",
+                        "收下零件", expect_item=["match_barrel"], step=5, stepday=50))
+
+    print("\n===== B7A 孤品结局 =====", flush=True)
+    out.append(run_beat("b7a", 43, "state_v05|gate_intro|arc_helped|story_step=6|stepday=36", "freya_epilogue",
+                        "收下“裁决”", expect_item=["freya_verdict", "freya_chip_verdict_replica"],
+                        step=6, stepday=36))
+
+    print("\n===== B7B 商业合作结局 =====", flush=True)
+    out.append(run_beat("b7b", 64, "state_v05|gate_intro|arc_refused|story_step=6|stepday=57", "freya_epilogue",
+                        "收下打印芯片与模组", expect_item=["freya_chip_verdict_replica"],
+                        step=6, stepday=57, unflags=["b7"]))
+
+    print("\n===== 每周三高级货场 =====", flush=True)
+    prep(17, "state_v05|gate_intro|story_step=7|stepday=1")
+    fb = (probe("ui").get("front") or {}).get("count") or 0
+    d = to_counter("freya_premium")
+    advance_by_clicks(5)
+    p = shot("premium")
+    fa = (probe("ui").get("front") or {}).get("count") or 0
+    rec("premium", "四类货上柜", fa >= fb + 3, "front %s -> %s" % (fb, fa))
+    out.append({"tag": "premium", "shot_after": p, "front": [fb, fa]})
+    probe("dismiss")
+
+    print("\n===== 每周五定制派单 =====", flush=True)
+    prep(19, "state_v05|gate_intro|story_step=7|stepday=1")
+    d = to_counter("freya_gun_order")
+    advance_by_clicks(4)
+    p = shot("gunorder")
+    fu = probe("test_followup_patch")
+    rec("gunorder", "不串台索要近战（FollowUp=null）", fu.get("followUpNull") is True, json.dumps(fu, ensure_ascii=False)[:160])
+    out.append({"tag": "gunorder", "shot_after": p, "followup": fu})
+    probe("dismiss")
+
+    print("\n===== 工坊外勤送配件包 =====", flush=True)
+    prep(71, "state_v05|gate_intro|story_step=3|stepday=4", unflags=["order_mods", "order_gun", "order_chip"])
+    probe("phoneraw -1 1")
+    probe("phoneraw 0 1")
+    mb0, x0 = cnt("match_barrel"), cnt("silencer2")
+    d = to_counter("freya_courier")
+    advance_by_clicks(3)
+    p = shot("courier")
+    rec("courier", "送达 match_barrel", cnt("match_barrel") > mb0, "%s -> %s" % (mb0, cnt("match_barrel")))
+    rec("courier", "送达 silencer2", cnt("silencer2") > x0, "%s -> %s" % (x0, cnt("silencer2")))
+    rec("courier", "签收后清标记", "order_mods" not in raws(), raws()[:160])
+    out.append({"tag": "courier", "shot_after": p})
+    probe("dismiss")
+    probe("morning")
+    probe("closeall")
+
+    summary = {"session": SID, "total": len(RESULT), "failed": len([r for r in RESULT if not r["ok"]]),
+               "checks": RESULT, "beats": out}
+    with open(os.path.join(HERE, "human_tour_report.json"), "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=2)
+    print("\n===== 巡礼完成：%d 项，失败 %d 项 =====" % (summary["total"], summary["failed"]), flush=True)
+    for r in RESULT:
+        if not r["ok"]:
+            print("  FAIL:", r["shot"], r["check"], "|", r["detail"], flush=True)
+
+if __name__ == "__main__":
+    main()

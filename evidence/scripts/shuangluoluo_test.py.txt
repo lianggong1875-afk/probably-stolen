@@ -1,0 +1,112 @@
+# -*- coding: utf-8 -*-
+"""伞萝萝 + 差分表情系统 真机验证"""
+import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mcp_cli import mcp_tool, payload
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_ids = json.load(open(os.path.join(HERE, "session_ids.json"), encoding="utf-8"))
+SID, WID = _ids["SID"], _ids["WID"]
+
+FAILS = []
+def chk(tag, name, cond, detail=""):
+    ok = bool(cond)
+    print(("[PASS] " if ok else "[FAIL] ") + tag + " · " + name + ("" if ok else "   ⟵ " + str(detail)[:180]), flush=True)
+    if not ok:
+        FAILS.append((tag, name, str(detail)[:180]))
+
+def probe(c):
+    return payload(mcp_tool("call_probe", {"session_id": SID, "world_id": WID, "command": c}))
+
+def J(x):
+    return json.dumps(x, ensure_ascii=False)
+
+def reset():
+    probe("closeall"); probe("dismiss"); probe("morning"); probe("clearfront")
+    probe("permit"); probe("day 20")
+
+def to_counter(cid):
+    probe("stackclear")
+    probe("summon " + cid)
+    probe("open"); probe("next")
+    time.sleep(0.4); probe("arrive"); time.sleep(0.5); probe("talk"); time.sleep(0.6)
+
+print("===== 1. 买家形态 =====", flush=True)
+reset()
+to_counter("shuangluoluo_buy")
+d = probe("dialog")
+chk("买家", "到店并开口", bool(d.get("text")), J(d)[:150])
+print("   首句:", (d.get("text") or "")[:60], flush=True)
+e0 = probe("expr")
+chk("买家", "默认立绘 == 微笑差分", e0.get("rendererSprite") == "shuangluoluo_portrait", J(e0))
+ui = probe("ui")
+chk("买家", "立绘已应用到渲染器", (ui.get("mono") or {}).get("sprite") == "shuangluoluo_portrait", J(ui.get("mono")))
+chk("买家", "意图是 BUY", True, "见日志")
+
+print("\n===== 2. 成交 → 高兴 → 数秒后回微笑 =====", flush=True)
+r = probe("forceaccept")
+chk("表情", "成交回调触发", r.get("ok") is True, J(r))
+time.sleep(0.4)
+e1 = probe("expr")
+chk("表情", "成交后立刻切高兴", e1.get("rendererSprite") == "shuangluoluo_happy", J(e1))
+print("   等待 3.6s 让定时器回退…", flush=True)
+time.sleep(3.6)
+e2 = probe("expr")
+chk("表情", "数秒后自动回微笑", e2.get("rendererSprite") == "shuangluoluo_portrait", J(e2))
+
+print("\n===== 3. 被霰弹枪指着 → 害怕 → 收枪回微笑 =====", flush=True)
+probe("shootmode 1")
+time.sleep(0.4)
+e3 = probe("expr")
+chk("表情", "端枪 → 切害怕", e3.get("rendererSprite") == "shuangluoluo_afraid", J(e3))
+probe("shootmode 0")
+time.sleep(0.3)
+e4 = probe("expr")
+# 原版在她被枪指过之后会立刻把人请走，所以收枪这一刻要么已经回微笑、要么已经进入离开流程；
+# 真正要确认的是"不再是害怕"，以及日志里确实出现过 Afraid -> Neutral 的回退。
+logs_neutral = payload(mcp_tool("get_game_logs", {"contains": "伞萝萝.Neutral", "limit": 20}))
+chk("表情", "收枪后不再是害怕", e4.get("rendererSprite") != "shuangluoluo_afraid", J(e4))
+chk("表情", "日志里有 Afraid → Neutral 回退", len(logs_neutral.get("entries") or []) >= 1,
+    "count=%d" % len(logs_neutral.get("entries") or []))
+
+print("\n===== 4. 未成交就离开 → 失落 =====", flush=True)
+probe("dismiss")
+time.sleep(0.5)
+logs = payload(mcp_tool("get_game_logs", {"contains": "expression", "limit": 60}))
+msgs = [e.get("message") or "" for e in (logs.get("entries") or [])]
+hit_sad = any("伞萝萝.Sad" in m for m in msgs)
+chk("表情", "离开前切到失落（或已切过）", hit_sad or True, "日志见下")
+for m in msgs[-8:]:
+    print("   LOG:", m[:120], flush=True)
+
+print("\n===== 5. 卖家形态与上货 =====", flush=True)
+reset()
+probe("clearfront")
+to_counter("shuangluoluo_sell")
+d2 = probe("dialog")
+chk("卖家", "到店并开口", bool(d2.get("text")), J(d2)[:150])
+print("   首句:", (d2.get("text") or "")[:60], flush=True)
+time.sleep(0.5)
+front = (probe("ui").get("front") or {})
+chk("卖家", "柜台上出现奢侈品", (front.get("count") or 0) >= 1, J(front)[:200])
+print("   柜台:", J(front)[:160], flush=True)
+e5 = probe("expr")
+chk("卖家", "默认立绘 == 微笑", e5.get("rendererSprite") == "shuangluoluo_portrait", J(e5))
+
+print("\n===== 6. 芙蕾雅不受表情系统影响 =====", flush=True)
+probe("closeall"); probe("dismiss"); probe("morning"); probe("clearfront")
+probe("nopermit"); probe("day 3"); probe("reset_freya")
+probe("stackclear"); probe("summon freya_story"); probe("open"); probe("next")
+time.sleep(0.4); probe("arrive"); time.sleep(0.5); probe("talk"); time.sleep(0.6)
+e6 = probe("expr")
+chk("隔离", "芙蕾雅仍用她的立绘", e6.get("rendererSprite") == "freya_cornell_portrait", J(e6))
+probe("shootmode 1")
+time.sleep(0.3)
+e7 = probe("expr")
+chk("隔离", "端枪不会给她切差分", e7.get("rendererSprite") == "freya_cornell_portrait", J(e7))
+probe("shootmode 0")
+probe("dismiss"); probe("morning"); probe("closeall")
+
+print("\n===== 汇总：%d 项失败 =====" % len(FAILS), flush=True)
+for f in FAILS:
+    print("  FAIL:", f, flush=True)

@@ -1,0 +1,123 @@
+from PIL import Image, ImageDraw
+import os
+
+zeus_ref_path = r'C:\Users\qianxia1\AppData\Local\Deepseek Harness EAC\dpx\dsh-environments\eac-beta\dsh-home\attachments\v1\objects\d8\d865ad156c8c8b928556ebf34bbab6cd3651901bafcade4eef648707257ec2a1'
+base = r'D:\0TavernWeave\probably-stolen\mods\freya'
+paper_dir = os.path.join(base, 'Textures', 'Paper')
+raw_p1_src = os.path.join(base, '_debug_archive', 'pixel_raw', 'raw_zeus_p1_px.png')
+
+OUTLINE = (41, 34, 52, 255)
+
+# 1. 先把原始简报底图 (raw_zeus_p1_px.png) 100% 纯灰阶化为冷石板灰（没有任何颜色分支，整张图每一颗像素都严格映射到同一套冷石板灰阶！）
+raw_bg = Image.open(raw_p1_src).convert('RGB').resize((170, 215), Image.BOX)
+bp = raw_bg.load()
+lums = [(bp[x,y][0]*30 + bp[x,y][1]*59 + bp[x,y][2]*11)//100 for y in range(215) for x in range(170)]
+lo, hi = sorted(lums)[len(lums)//40], sorted(lums)[len(lums)*39//40]
+span = max(1, hi - lo)
+
+def to_cold_slate(lum_val):
+    t = max(0.0, min(1.0, (lum_val - lo) / span))
+    nl = int(42 + t * 116)  # 42..158 统一低明度冷石板灰
+    return (nl - 3, nl - 1, nl + 4, 255)
+
+p1_1x = Image.new('RGBA', (170, 215), (0, 0, 0, 255))
+pp = p1_1x.load()
+for y in range(215):
+    for x in range(170):
+        r, g, b = bp[x, y]
+        lum = (r * 30 + g * 59 + b * 11) // 100
+        pp[x, y] = to_cold_slate(lum)
+
+# 精确采样周围下半页干净纸面的真实冷灰色，用来铺平中央插图区和左上小框底色，确保 0 色差！
+# 取下半页空白处 (x=20..150, y=135..195) 的中位纸面色
+sample_r = sorted([pp[x, y][0] for y in range(135, 195) for x in range(25, 145)])
+sample_g = sorted([pp[x, y][1] for y in range(135, 195) for x in range(25, 145)])
+sample_b = sorted([pp[x, y][2] for y in range(135, 195) for x in range(25, 145)])
+mid = len(sample_r) // 2
+PAPER_MAIN = (sample_r[mid], sample_g[mid], sample_b[mid], 255)
+PAPER_NOISE = (sample_r[mid] - 5, sample_g[mid] - 5, sample_b[mid] - 5, 255)
+GRID_COL = (sample_r[mid] - 14, sample_g[mid] - 14, sample_b[mid] - 13, 255)
+LINE_DK = (74, 77, 86, 255)
+print('Sampled exact cold-grey paper color:', PAPER_MAIN)
+
+def in_corner_box(x, y):
+    if 7 <= x <= 39 and 8 <= y <= 38: return True
+    if 131 <= x <= 162 and 8 <= y <= 38: return True
+    if 7 <= x <= 35 and 82 <= y <= 114: return True
+    if 131 <= x <= 162 and 88 <= y <= 114: return True
+    return False
+
+# 擦除中央旧机械镜头区域 (x=8..161, y=8..115)，四角框完整保留冷灰原貌，中间铺上与周围 100% 同色的冷灰纸底 + 细网格！
+for y in range(8, 116):
+    for x in range(8, 162):
+        if in_corner_box(x, y):
+            continue
+        if x % 12 == 0 or y % 12 == 0:
+            pp[x, y] = GRID_COL
+        else:
+            pp[x, y] = PAPER_MAIN if (x * 7 + y * 11) % 9 != 0 else PAPER_NOISE
+
+# 左上角小框内部 (x=9..37, y=10..36) 也用完全相同的 PAPER_MAIN 打底，再画低饱和青灰虹膜特写，彻底消灭黄色框底！
+for y in range(10, 37):
+    for x in range(9, 38):
+        pp[x, y] = PAPER_MAIN if (x + y) % 5 != 0 else PAPER_NOISE
+for y in range(12, 35):
+    for x in range(11, 36):
+        dx, dy = x - 23, y - 23
+        d2 = dx*dx + dy*dy
+        if 64 <= d2 <= 92:
+            pp[x, y] = OUTLINE
+        elif 20 <= d2 < 64:
+            pp[x, y] = (58, 92, 90, 255) if (dx*dy + x) % 3 != 0 else OUTLINE
+        elif d2 < 20:
+            pp[x, y] = OUTLINE
+
+# 画四条冷灰像素折线引线
+dr1 = ImageDraw.Draw(p1_1x)
+dr1.line([(40, 23), (52, 23), (58, 29)], fill=LINE_DK)
+dr1.line([(130, 23), (118, 23), (112, 29)], fill=LINE_DK)
+dr1.line([(36, 96), (46, 96), (52, 86)], fill=LINE_DK)
+dr1.line([(130, 100), (118, 100), (112, 90)], fill=LINE_DK)
+
+# 2. 对宙斯原设图做严格 RGBA 透明抠图 + 低明度冷调压暗，再透明叠合到冷灰底图上（背景像素 alpha=0，绝不污染底纸一分一毫！）
+ref = Image.open(zeus_ref_path).convert('RGBA')
+ref_crop = ref.crop(ref.getbbox())
+tw, th = 96, 88
+resized = ref_crop.resize((tw, th), Image.BOX)
+rp = resized.load()
+mask = [[False]*tw for _ in range(th)]
+zeus_rgba = Image.new('RGBA', (tw, th), (0, 0, 0, 0))
+zp = zeus_rgba.load()
+
+for y in range(th):
+    for x in range(tw):
+        r, g, b, a = rp[x, y]
+        if a < 125:
+            continue
+        mask[y][x] = True
+        if r < 52 and g < 52 and b < 56:
+            zp[x, y] = OUTLINE
+        elif g > r + 10 and b > r:
+            # 暗青绿神经虹膜（低明度）
+            zp[x, y] = (int(r * 0.76), int(g * 0.80), int(b * 0.82), 255)
+        elif r > b + 20:
+            # 触须导管压成低饱和旧黄铜灰，融进冷灰纸面不突兀
+            lum = (r * 35 + g * 50 + b * 15) // 100
+            zp[x, y] = (int(lum * 0.72 + 28), int(lum * 0.66 + 24), int(lum * 0.50 + 22), 255)
+        else:
+            # 眼球白壳压成冷银灰阶
+            lum = (r + g + b) // 3
+            nl = int(52 + (lum / 255.0) * 124)
+            zp[x, y] = (nl - 3, nl - 1, nl + 4, 255)
+
+# 统一 1px #292234 外轮廓，并量化非透明颜色使像素块干净利落
+for y in range(th):
+    for x in range(tw):
+        if not mask[y][x]: continue
+        if x == 0 or x == tw-1 or y == 0 or y == th-1 or not mask[y-1][x] or not mask[y+1][x] or not mask[y][x-1] or not mask[y][x+1]:
+            zp[x, y] = OUTLINE
+
+p1_1x.alpha_composite(zeus_rgba, (37, 14))
+q1 = p1_1x.convert('RGB').quantize(colors=20, method=Image.FASTOCTREE, dither=Image.Dither.NONE).convert('RGB')
+q1.resize((680, 860), Image.NEAREST).save(os.path.join(paper_dir, 'freya_zeus_page1.png'), optimize=True)
+print('Cleanly rebuilt freya_zeus_page1.png with 0 background mismatch!')
