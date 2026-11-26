@@ -31,3 +31,9 @@
 3. **修复 Portrait Studio 差分归属**：新增 `src/DspPortraitDeclaration.cs`（零调用、`ldstr + stfld StoreClient::spriteName` 声明芙蕾雅、伞萝萝 4 态与塞壬 4 态共 9 个立绘 key，已用 `ilspycmd` 核验 IL 未被优化，零能力且不交出写图权）；
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
+
+## 工坊封装准备（2026-11-26）
+
+1. **封面图**：制作 `preview.png`（`1280×720`，`429.8 KB`），以游戏像素工业当铺柜台为底，居中展示芙蕾雅·柯涅尔、伞萝萝、塞壬三位常驻角色原版立绘与「裁决」左轮、冷银名片、ZEUS-01 档案、3D 打印芯片，带渐变大标题与核心卖点胶囊条。
+2. **工坊文案**：新增 UTF-8 无 BOM 的 [工坊描述](docs/workshop-desc.txt) 与 [更新说明](docs/workshop-note.txt)。
+3. **零能力发布包**：执行 `.\工具库\build\New-ReleasePackage.ps1 -Mod Freya`，生成纯净上传目录 `build\release-pkg\DeepSpacePawn`（共 `23` 个文件：`DeepSpacePawn.dll` SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`、自闭合 `<Capabilities />` 的 `manifest.xml`、`preview.png`、`Textures\` 18 文件、`Books\` 2 文件），并通过真实 `ModScanner` 校验（`Refused: False`、`Capabilities` 空），待确认后即可上传 Steam 创意工坊。
