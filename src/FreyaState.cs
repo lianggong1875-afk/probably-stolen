@@ -30,18 +30,11 @@ namespace DeepSpacePawn
         /// </summary>
         internal static string Read()
         {
-            try
+            PlayerStore store = DspHost.Store;
+            if (store != null && store.itemDisplayNameCache != null &&
+                store.itemDisplayNameCache.TryGetValue(Key, out string value))
             {
-                PlayerStore store = PlayerStore.Instance;
-                if (store != null && store.itemDisplayNameCache != null &&
-                    store.itemDisplayNameCache.TryGetValue(Key, out string value))
-                {
-                    return value ?? "";
-                }
-            }
-            catch (Exception e)
-            {
-                DspLog.Error("state read failed", e);
+                return value ?? "";
             }
             return "";
         }
@@ -133,7 +126,7 @@ namespace DeepSpacePawn
 
         private static void Write(string next)
         {
-            PlayerStore store = PlayerStore.Instance;
+            PlayerStore store = DspHost.Store;
             if (store == null || store.itemDisplayNameCache == null)
             {
                 DspLog.Warn("state write skipped: PlayerStore not ready");

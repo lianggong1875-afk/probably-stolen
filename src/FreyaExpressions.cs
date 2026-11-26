@@ -137,14 +137,11 @@ namespace DeepSpacePawn
         /// <summary>当前柜台上这位客户属于哪个表情集（不占场就返回 null）。</summary>
         internal static DspExpressionSet FindCurrent()
         {
-            try
-            {
-                StoreClientInstance inst = PlayerStore.Instance.currentClientInstance;
-                if (inst == null) return null;
-                StoreClient bp = inst.GetClientBlueprint();
-                return bp == null ? null : Find(bp.identifier);
-            }
-            catch { return null; }
+            PlayerStore store = DspHost.Store;
+            StoreClientInstance inst = store == null ? null : store.currentClientInstance;
+            if (inst == null) return null;
+            StoreClient bp = inst.GetClientBlueprint();
+            return bp == null ? null : Find(bp.identifier);
         }
 
         /// <summary>给一个客户蓝图挂上"成交标记 + 离开前切表情"。</summary>
@@ -166,8 +163,8 @@ namespace DeepSpacePawn
                     try
                     {
                         dealt[0] = true;
-                        try { _dealtClient = PlayerStore.Instance.currentClientInstance?.GetClientBlueprint(); }
-                        catch { _dealtClient = null; }
+                        PlayerStore ps = DspHost.Store;
+                        _dealtClient = ps == null || ps.currentClientInstance == null ? null : ps.currentClientInstance.GetClientBlueprint();
                         Apply(set, DspExpression.Happy);
                         ScheduleRevert(set);
                     }
@@ -232,7 +229,8 @@ namespace DeepSpacePawn
                 }
 
                 // 同步到蓝图，避免下次刷新（例如重新进场）又读回默认图
-                StoreClientInstance inst = PlayerStore.Instance.currentClientInstance;
+                PlayerStore ps = DspHost.Store;
+                StoreClientInstance inst = ps == null ? null : ps.currentClientInstance;
                 if (inst != null)
                 {
                     StoreClient bp = inst.GetClientBlueprint();
@@ -256,13 +254,10 @@ namespace DeepSpacePawn
         {
             get
             {
-                try
-                {
-                    StoreClientInstance inst = PlayerStore.Instance.currentClientInstance;
-                    StoreClient bp = inst == null ? null : inst.GetClientBlueprint();
-                    return bp != null && ReferenceEquals(bp, _dealtClient);
-                }
-                catch { return false; }
+                PlayerStore ps = DspHost.Store;
+                StoreClientInstance inst = ps == null ? null : ps.currentClientInstance;
+                StoreClient bp = inst == null ? null : inst.GetClientBlueprint();
+                return bp != null && ReferenceEquals(bp, _dealtClient);
             }
         }
 
@@ -276,7 +271,7 @@ namespace DeepSpacePawn
             {
                 StoreUIManager ui = StoreUIManager.Instance;
                 if (ui == null || !ui.isShot) return;          // 走了 ShootSurvivor 分支就不算打死
-                PlayerStore ps = PlayerStore.Instance;
+                PlayerStore ps = DspHost.Store;
                 StoreClientInstance cur = ps == null ? null : ps.currentClientInstance;
                 _shotDeadClient = cur == null ? null : cur.GetClientBlueprint();
                 if (_shotDeadClient != null)
@@ -335,17 +330,13 @@ namespace DeepSpacePawn
                 }
                 // 原版 allDoneDialogue 播的就是这句（AttachClient 里已把它改写成成交台词），
                 // 已经说过了就不再重复，直接放行让她走。
-                try
+                var cur = DialogUIManager.Instance == null ? null : DialogUIManager.Instance.currentDialog;
+                if (cur != null && cur.plainText == dealLine)
                 {
-                    var cur = DialogUIManager.Instance == null ? null : DialogUIManager.Instance.currentDialog;
-                    if (cur != null && cur.plainText == dealLine)
-                    {
-                        _emptyLeavePending = true;
-                        DspLog.Info("expression deal-leave already shown, skip");
-                        return true;
-                    }
+                    _emptyLeavePending = true;
+                    DspLog.Info("expression deal-leave already shown, skip");
+                    return true;
                 }
-                catch { }
                 _emptyLeavePending = true;
                 var d = new Dialogue().SetText(set.Name, dealLine);
                 bool started = DialogUIManager.Instance.StartDialogue(d, forcedStart: true);
@@ -368,36 +359,27 @@ namespace DeepSpacePawn
         /// </summary>
         internal static bool IsClientShotDead()
         {
-            try
-            {
-                // 1) 瞬时状态：刚开枪 / 正在被治安带走
-                StoreUIManager ui = StoreUIManager.Instance;
-                if (ui != null && ui.isShot) return true;
-                PlayerStore ps = PlayerStore.Instance;
-                if (ps != null && ps.isClientBeingArrested) return true;
+            // 1) 瞬时状态：刚开枪 / 正在被治安带走
+            StoreUIManager ui = StoreUIManager.Instance;
+            if (ui != null && ui.isShot) return true;
+            PlayerStore ps = DspHost.Store;
+            if (ps != null && ps.isClientBeingArrested) return true;
 
-                // 2) 记录下来的那位：他已经被打死了，后续任何"离开台词"都不该出现
-                if (_shotDeadClient != null)
-                {
-                    StoreClientInstance cur = ps == null ? null : ps.currentClientInstance;
-                    if (cur == null) return true;                    // 客户已被清场，正是死亡流程
-                    StoreClient bp = null;
-                    try { bp = cur.GetClientBlueprint(); } catch { }
-                    if (bp == null || ReferenceEquals(bp, _shotDeadClient)) return true;
-                }
-                return false;
+            // 2) 记录下来的那位：他已经被打死了，后续任何"离开台词"都不该出现
+            if (_shotDeadClient != null)
+            {
+                StoreClientInstance cur = ps == null ? null : ps.currentClientInstance;
+                if (cur == null) return true;                    // 客户已被清场，正是死亡流程
+                StoreClient bp = cur.GetClientBlueprint();
+                if (bp == null || ReferenceEquals(bp, _shotDeadClient)) return true;
             }
-            catch { return false; }
+            return false;
         }
 
         /// <summary>当前是否有对话正在播（原版自己播 allDoneDialogue 时要放行，别插话）。</summary>
         internal static bool HasActiveDialog()
         {
-            try
-            {
-                return DialogUIManager.Instance != null && DialogUIManager.Instance.currentDialog != null;
-            }
-            catch { return false; }
+            return DialogUIManager.Instance != null && DialogUIManager.Instance.currentDialog != null;
         }
 
         // ------------------------------------------------------------ 高兴表情的定时回退
@@ -534,8 +516,8 @@ namespace DeepSpacePawn
                 // 被霰弹枪打死 / 正被治安带走：不补台词也不切表情，交给原版收尾
                 if (DspExpressions.IsClientShotDead()) return true;
                 if (DspExpressions.EmptyLeavePending) return true;     // 我们自己发起的那次，放行
-                if (PlayerStore.Instance == null ||
-                    PlayerStore.Instance.storeState != PlayerStore.StoreState.OPEN) return true;
+                PlayerStore ps = DspHost.Store;
+                if (ps == null || ps.storeState != PlayerStore.StoreState.OPEN) return true;
 
                 if (DspExpressions.CurrentDealt)
                 {
@@ -552,7 +534,11 @@ namespace DeepSpacePawn
                 {
                     StoreUIManager.Instance.StartCoroutine(MetaHelper.WaitAndDo(1.8f, () =>
                     {
-                        try { PlayerStore.Instance.DismissCurrentClient(callNextWhenPossible, right, interruptDialog); }
+                        try
+                        {
+                            PlayerStore store = DspHost.Store;
+                            if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
+                        }
                         catch (Exception e) { DspLog.Error("expression delayed dismiss failed", e); }
                     }));
                 }

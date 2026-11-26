@@ -47,12 +47,20 @@ namespace DeepSpacePawn
             {
                 GeneralHelper.SetItemOwned(item, owned);   // 客户卖的未拥有；白送的归玩家
 
+                if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.frontInvinvElement == null)
+                {
+                    Lost++;
+                    DspLog.Warn("stock: EmporiumEntry not ready (" + what + ")");
+                    return;
+                }
+
                 // 注意返回值语义：GraphUtils.TryAcceptAll 返回的是
                 //   amount - placed  →  **剩余没放进去的数量**
                 // 不是"放进去的数量"。0 才代表全部放进去了。
                 // （源码：int num = 0; ...; num += num2; return amount - num;）
-                int remaining = GraphUtils.TryAcceptAll(EmporiumEntry.Instance.frontInvinvElement, item);
-                if (remaining <= 0)
+                var frontInv = EmporiumEntry.Instance.frontInvinvElement;
+                int remaining = GraphUtils.TryAcceptAll(frontInv, item);
+                if (remaining <= 0 && item.parentInventory == frontInv)
                 {
                     PlacedOnCounter++;
                     return;

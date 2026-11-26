@@ -132,7 +132,7 @@ namespace DeepSpacePawn
                 EnsureRegistered();
                 DspLocalization.PatchForHotReload();
                 // 改名/热重载后清一次客户展示名缓存，避免展示柜预测 UI 读到旧名字。
-                try { StoreClientListDict.ClearDisplayNameCache(); } catch { }
+                StoreClientListDict.ClearDisplayNameCache();
                 DspPortrait.ForceReload();
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
@@ -178,13 +178,13 @@ namespace DeepSpacePawn
         {
             try
             {
-                if (manager == null || PlayerStore.Instance == null) return;
+                if (manager == null || DspHost.Store == null) return;
 
                 // 每天刷新一次服务可见性：玩家可能昨天才买到枪证，
                 // 而睡前 UI 只渲染 unlocked 的条目，必须在那之前更新好。
                 FreyaNightly.SyncUnlocked();
 
-                int day = SafeDay();
+                int day = DspHost.Day(-1);
 
                 // 散客：上层区大小姐伞萝萝。
                 // 她完全没有剧情线，只是个随机上门的散客 —— 所以：
@@ -258,7 +258,7 @@ namespace DeepSpacePawn
         {
             try
             {
-                DspLog.Info("nightly services (early) fired at day " + SafeDay());
+                DspLog.Info("nightly services (early) fired at day " + DspHost.Day(-1));
                 FreyaNightly.OnNightlyServicesEarly();
             }
             catch (Exception e) { DspLog.Error("OnHandlingNightlyServicesEarly failed", e); }
@@ -269,12 +269,9 @@ namespace DeepSpacePawn
         /// <summary>枪匠开局，或持有任意级别枪械许可证。FreyaNightly / FreyaPhone 也要读，故 internal。</summary>
         internal static bool IsGateOpen()
         {
-            bool gunsmith = false;
-            bool permit = false;
-            try { gunsmith = PlayerStore.Instance != null && PlayerStore.Instance.IsGunsmithStart(); }
-            catch (Exception e) { DspLog.Error("IsGunsmithStart failed", e); }
-            try { permit = !PermitHelper.IsNoGunPermit(); }
-            catch (Exception e) { DspLog.Error("IsNoGunPermit failed", e); }
+            PlayerStore store = DspHost.Store;
+            bool gunsmith = store != null && store.IsGunsmithStart();
+            bool permit = !PermitHelper.IsNoGunPermit();
             return gunsmith || permit;
         }
 
@@ -286,24 +283,15 @@ namespace DeepSpacePawn
 
         private static void ReportGate(string when)
         {
-            bool gunsmith = false;
-            bool permit = false;
-            try { gunsmith = PlayerStore.Instance != null && PlayerStore.Instance.IsGunsmithStart(); }
-            catch (Exception e) { DspLog.Error("IsGunsmithStart failed", e); }
-            try { permit = !PermitHelper.IsNoGunPermit(); }
-            catch (Exception e) { DspLog.Error("IsNoGunPermit failed", e); }
+            PlayerStore store = DspHost.Store;
+            bool gunsmith = store != null && store.IsGunsmithStart();
+            bool permit = !PermitHelper.IsNoGunPermit();
 
             DspLog.Info(string.Format(
                 "gate({0}) day={1} gunsmithStart={2} anyGunPermit={3} => gateOpen={4} | gate_intro={5} | {6} | {7}",
-                when, SafeDay(), gunsmith, permit, gunsmith || permit,
+                when, DspHost.Day(-1), gunsmith, permit, gunsmith || permit,
                 DspState.Has(FreyaGateIntro.FlagGateIntro), FreyaStory.Progress(),
                 DspCharacters.Summary()));
-        }
-
-        private static int SafeDay()
-        {
-            try { return StoreStation.GetDayCounter(); }
-            catch { return -1; }
         }
     }
 }

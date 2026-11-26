@@ -46,7 +46,7 @@ namespace DeepSpacePawn
         {
             try
             {
-                PlayerStore store = PlayerStore.Instance;
+                PlayerStore store = DspHost.Store;
                 if (store == null || store.storeService == null) return;
 
                 StoreService s = FindService();
@@ -88,14 +88,10 @@ namespace DeepSpacePawn
 
         internal static StoreService FindService()
         {
-            try
-            {
-                PlayerStore store = PlayerStore.Instance;
-                if (store == null || store.storeService == null) return null;
-                foreach (StoreService s in store.storeService)
-                    if (s != null && s.id == ServiceId) return s;
-            }
-            catch (Exception e) { DspLog.Warn("FindService failed: " + e.Message); }
+            PlayerStore store = DspHost.Store;
+            if (store == null || store.storeService == null) return null;
+            foreach (StoreService s in store.storeService)
+                if (s != null && s.id == ServiceId) return s;
             return null;
         }
 
@@ -145,11 +141,13 @@ namespace DeepSpacePawn
                 //   QueueFuturClient 在 storeState == MORNING 时会自作主张 day + 1，
                 //   而每夜结算正是 MORNING 态 —— 传 1 会变成 2，雇佣兵拖到后天才来。
                 //   传 0 在 MORNING 下得 1，其余状态下得 0，两种情形都落在"次日"。
+                PlayerStore store = DspHost.Store;
+                if (store == null) return;
                 for (int i = 0; i < count; i++)
-                    PlayerStore.Instance.QueueFuturClient(BuyerClientId, 0);
+                    store.QueueFuturClient(BuyerClientId, 0);
 
                 // 次日晨报里给一句回执，让玩家知道这 30₵ 花出了什么。
-                PlayerStore.Instance.AddNightLog(
+                store.AddNightLog(
                     count == 1
                         ? "芙蕾雅顺手帮衬了一下，推荐了一名找她接活的雇佣兵来你店里看看。"
                         : "芙蕾雅顺手帮衬了一下，推荐了两名找她接活的雇佣兵来你店里看看。",

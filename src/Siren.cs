@@ -215,10 +215,10 @@ namespace DeepSpacePawn
 
             c.clientIntent = StoreClient.ClientIntent.BUY;
             c.SetBudget(BuyBudgetBase + RNG.GetRandomInt(0, BuyBudgetRandom)
-                        + SafeDay() * BuyBudgetPerDay);
+                        + DspHost.Day(1) * BuyBudgetPerDay);
             // 她是来收水的，不是买回去自用
             c.IsPersonalConsumption = false;
-            try { c.canClientExposeFeature = ClientCanExposeFunc.ALLExposeCapacity; } catch { }
+            c.canClientExposeFeature = ClientCanExposeFunc.ALLExposeCapacity;
 
             // 她关心的两类货：水 与 饮料（原版把"饮料"拼成 BREVAGE）
             c.clientBuyingTagList.Add("WATER");
@@ -308,15 +308,11 @@ namespace DeepSpacePawn
         /// <summary>这件东西看起来是不是"水"（用来决定拒收时说哪一句）。</summary>
         private static bool LooksLikeWater(GameItem it)
         {
-            try
-            {
-                if (it == null) return false;
-                if (it.IsTag("WATER")) return true;
-                if (it.IsID("bottled_water_premium")) return true;
-                // 空的水容器（原型状态下没有 WATER tag）也算"水"，否则会被当杂货骂一句
-                return it.IsTag("LIQUID_CONTAINER_TAG");
-            }
-            catch { return false; }
+            if (it == null) return false;
+            if (it.IsTag("WATER")) return true;
+            if (it.IsID("bottled_water_premium")) return true;
+            // 空的水容器（原型状态下没有 WATER tag）也算"水"，否则会被当杂货骂一句
+            return it.IsTag("LIQUID_CONTAINER_TAG");
         }
 
         // ================================================================ 卖家形态
@@ -423,42 +419,9 @@ namespace DeepSpacePawn
 
         // ================================================================ 状态
 
-        private static int LastVisitDay()
-        {
-            try
-            {
-                string raw;
-                if (PlayerStore.Instance == null || PlayerStore.Instance.itemDisplayNameCache == null) return -1;
-                if (!PlayerStore.Instance.itemDisplayNameCache.TryGetValue(StateKey, out raw) || string.IsNullOrEmpty(raw))
-                    return -1;
-                foreach (string part in raw.Split('|'))
-                {
-                    if (part.StartsWith("lastday="))
-                    {
-                        int v;
-                        if (int.TryParse(part.Substring("lastday=".Length), out v)) return v;
-                    }
-                }
-            }
-            catch (Exception e) { DspLog.Warn("siren LastVisitDay failed: " + e.Message); }
-            return -1;
-        }
+        private static int LastVisitDay() => DspHost.ReadLastVisitDay(StateKey);
 
-        private static void SetLastVisitDay(int day)
-        {
-            try
-            {
-                if (PlayerStore.Instance == null || PlayerStore.Instance.itemDisplayNameCache == null) return;
-                PlayerStore.Instance.itemDisplayNameCache[StateKey] = "lastday=" + day;
-            }
-            catch (Exception e) { DspLog.Warn("siren SetLastVisitDay failed: " + e.Message); }
-        }
-
-        private static int SafeDay()
-        {
-            try { return StoreStation.GetDayCounter(); }
-            catch { return 1; }
-        }
+        private static void SetLastVisitDay(int day) => DspHost.WriteLastVisitDay(StateKey, day);
 
         private static string Pick(string[] lines)
         {

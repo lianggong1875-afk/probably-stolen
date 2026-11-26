@@ -42,7 +42,7 @@ namespace DeepSpacePawn
         {
             try
             {
-                PlayerStore store = PlayerStore.Instance;
+                PlayerStore store = DspHost.Store;
                 if (store == null || store.PhoneClientDict == null) return;
 
                 // 号码是见面时给的名片：B3 收下名片之后才该出现在电话簿里。
@@ -203,7 +203,7 @@ namespace DeepSpacePawn
                 }
 
                 if (client != null) client.UseService();
-                PlayerStore.Instance.QueueFuturClient(FreyaCourier.ClientId, 1);
+                DspHost.Store?.QueueFuturClient(FreyaCourier.ClientId, 1);
                 FreyaCourier.SetPending(payload);
                 host.NextDialogue().SetText(Name, successLine).SetEndAction(HangUp);
             }

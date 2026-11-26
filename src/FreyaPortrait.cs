@@ -147,14 +147,11 @@ namespace DeepSpacePawn
         /// <summary>某个 sprite key 是否已经注册好。</summary>
         internal static bool Has(string spriteKey)
         {
-            try
-            {
-                return !string.IsNullOrEmpty(spriteKey) && SpriteDict.Instance != null &&
-                       SpriteDict.Instance.spriteDictionary != null &&
-                       SpriteDict.Instance.spriteDictionary.ContainsKey(spriteKey) &&
-                       SpriteDict.Instance.spriteDictionary[spriteKey] != null;
-            }
-            catch { return false; }
+            return !string.IsNullOrEmpty(spriteKey)
+                && SpriteDict.Instance != null
+                && SpriteDict.Instance.spriteDictionary != null
+                && SpriteDict.Instance.spriteDictionary.TryGetValue(spriteKey, out Sprite sp)
+                && sp != null;
         }
 
         /// <summary>

@@ -185,7 +185,7 @@ namespace DeepSpacePawn
 
             c.clientIntent = StoreClient.ClientIntent.BUY;
             c.SetBudget(BuyBudgetBase + RNG.GetRandomInt(0, BuyBudgetRandom)
-                        + SafeDay() * BuyBudgetPerDay);
+                        + DspHost.Day(1) * BuyBudgetPerDay);
             // 需求表：拒收违禁品
             c.noAcceptingContraband = true;
 
@@ -345,41 +345,8 @@ namespace DeepSpacePawn
 
         // ================================================================ 状态
 
-        private static int LastVisitDay()
-        {
-            try
-            {
-                string raw;
-                if (PlayerStore.Instance == null || PlayerStore.Instance.itemDisplayNameCache == null) return -1;
-                if (!PlayerStore.Instance.itemDisplayNameCache.TryGetValue(StateKey, out raw) || string.IsNullOrEmpty(raw))
-                    return -1;
-                foreach (string part in raw.Split('|'))
-                {
-                    if (part.StartsWith("lastday="))
-                    {
-                        int v;
-                        if (int.TryParse(part.Substring("lastday=".Length), out v)) return v;
-                    }
-                }
-            }
-            catch (Exception e) { DspLog.Warn("shuangluoluo LastVisitDay failed: " + e.Message); }
-            return -1;
-        }
+        private static int LastVisitDay() => DspHost.ReadLastVisitDay(StateKey);
 
-        private static void SetLastVisitDay(int day)
-        {
-            try
-            {
-                if (PlayerStore.Instance == null || PlayerStore.Instance.itemDisplayNameCache == null) return;
-                PlayerStore.Instance.itemDisplayNameCache[StateKey] = "lastday=" + day;
-            }
-            catch (Exception e) { DspLog.Warn("shuangluoluo SetLastVisitDay failed: " + e.Message); }
-        }
-
-        private static int SafeDay()
-        {
-            try { return StoreStation.GetDayCounter(); }
-            catch { return 1; }
-        }
+        private static void SetLastVisitDay(int day) => DspHost.WriteLastVisitDay(StateKey, day);
     }
 }

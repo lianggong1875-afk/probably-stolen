@@ -21,3 +21,13 @@
 - **完成了什么**：复制并校验活动输入与归档；按角色和模组归属拆分旧调试资料；单独重建 `DeepSpacePawn.dll`，本地哈希与已装副本相同。没有启动、部署或碰存档。
 - **遗留什么**：迁移不包含 v0.7.0 游戏实测；旧基线不覆盖伞萝萝、塞壬全部当前行为，也没有这次的人工验收。
 - **下一步从哪继续**：有群友需求时先确认具体角色或流程，从 [入口](src/FreyaModCore.cs#L25-L94)读到实际注册/API，再复验该子流程。若约真机，先重新发现桥接与加载身份，并按隔离 Slot 1 规则取证；不要因电玩待验就改群友。
+
+## 按蒸馏规范重构收口（2026-11-26）
+
+依据 `probably-stolen-moddev` 技能与工作区编程硬规范完成全项目重构与清理：
+
+1. **新增统一宿主守卫 `src/DspHost.cs`**：集中提供 `Store`（先判 `PlayerStore.HasInstance`）、`IsStoreReady`、`Day()`、`DismissCurrentClient()` 与散客到访记录读写，消除 14 个文件对 `PlayerStore.Instance` 的裸调及 5 份重复 `SafeDay()`；
+2. **拆分巨型文件与补丁**：将 `FreyaWeapons.cs`（1087 行）自然拆分为纯逻辑 `src/FreyaWeapons.cs`（469 行）与独立补丁集 `src/FreyaWeaponsPatches.cs`（626 行）；
+3. **修复 Portrait Studio 差分归属**：新增 `src/DspPortraitDeclaration.cs`（零调用、`ldstr + stfld StoreClient::spriteName` 声明芙蕾雅、伞萝萝 4 态与塞壬 4 态共 9 个立绘 key，已用 `ilspycmd` 核验 IL 未被优化，零能力且不交出写图权）；
+4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
+5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。

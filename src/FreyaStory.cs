@@ -111,7 +111,7 @@ namespace DeepSpacePawn
         /// </summary>
         internal static bool HandleDay(StoreClientManager manager, int day)
         {
-            if (manager == null || PlayerStore.Instance == null) return false;
+            if (manager == null || DspHost.Store == null) return false;
             if (day < FirstDay) return false;
 
             Migrate(day);
@@ -262,8 +262,8 @@ namespace DeepSpacePawn
 
         private static bool IsGunsmithStart()
         {
-            try { return PlayerStore.Instance != null && PlayerStore.Instance.IsGunsmithStart(); }
-            catch (Exception e) { DspLog.Error("IsGunsmithStart failed", e); return false; }
+            PlayerStore store = DspHost.Store;
+            return store != null && store.IsGunsmithStart();
         }
 
         // ------------------------------------------------------------ 工厂
@@ -401,8 +401,7 @@ namespace DeepSpacePawn
 
             AddChoiceRoute(last, "[帮她藏几天（收下 300₵ 定金）]", () =>
             {
-                try { PlayerStore.Instance.ModCash(EscrowDeposit); }
-                catch (Exception e) { DspLog.Error("favor deposit failed", e); }
+                DspHost.Store?.ModCash(EscrowDeposit);
                 DspState.Set(FlagHelped);
 
                 GameItem briefing = DspBooks.Spawn(DspBooks.ZeusBriefing);
@@ -442,8 +441,7 @@ namespace DeepSpacePawn
 
             AddChoiceRoute(last, "[收下 500₵ 尾款和工程部门禁卡]", () =>
             {
-                try { PlayerStore.Instance.ModCash(EscrowBalance); }
-                catch (Exception e) { DspLog.Error("B6A balance failed", e); }
+                DspHost.Store?.ModCash(EscrowBalance);
                 Gift("eng_keycard", 1, "B6A eng_keycard");
                 DspLog.Info("story B6A paid " + EscrowBalance + " -> " + DspStock.Summary());
             }, "钱结清了。你这边嘴严、手脚也干净，跟你打交道省心。");

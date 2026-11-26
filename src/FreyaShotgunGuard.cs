@@ -21,18 +21,11 @@ namespace DeepSpacePawn
     {
         internal static bool IsFreyaAtCounter()
         {
-            try
-            {
-                StoreClientInstance inst = PlayerStore.Instance.currentClientInstance;
-                if (inst == null) return false;
-                StoreClient bp = inst.GetClientBlueprint();
-                return bp != null && FreyaClients.IsSelf(bp.identifier);
-            }
-            catch (Exception e)
-            {
-                DspLog.Warn("shotgun guard lookup failed: " + e.Message);
-                return false;
-            }
+            PlayerStore store = DspHost.Store;
+            StoreClientInstance inst = store == null ? null : store.currentClientInstance;
+            if (inst == null) return false;
+            StoreClient bp = inst.GetClientBlueprint();
+            return bp != null && FreyaClients.IsSelf(bp.identifier);
         }
     }
 

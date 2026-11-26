@@ -74,7 +74,7 @@ namespace DeepSpacePawn
                 .SetText(DisplayName, "钱到账了，东西拿好。");
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "剩下的我带回工坊了，下周见。")
-                .SetEndAction(() => PlayerStore.Instance.DismissCurrentClient(callNextWhenPossible: false));
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             c.CompleteClientCreation();
             return c;
@@ -104,7 +104,7 @@ namespace DeepSpacePawn
                     DspStock.Place(FreyaModules.CreateRandom(), "freya module");
                 }
 
-                DspLog.Info("premium: stock dispatched at day " + SafeDay() + " -> " + DspStock.Summary());
+                DspLog.Info("premium: stock dispatched at day " + DspHost.Day(-1) + " -> " + DspStock.Summary());
             }
             catch (Exception e)
             {
@@ -139,19 +139,8 @@ namespace DeepSpacePawn
 
         private static GameItem SafeItem(string id)
         {
-            if (string.IsNullOrEmpty(id)) return null;
-            try { return DirectoryMaster.Item(id); }
-            catch (Exception e)
-            {
-                DspLog.Error("premium: item '" + id + "' missing", e);
-                return null;
-            }
-        }
-
-        private static int SafeDay()
-        {
-            try { return StoreStation.GetDayCounter(); }
-            catch { return -1; }
+            if (string.IsNullOrEmpty(id) || !DirectoryMaster.Has<GameItem>(id)) return null;
+            return DirectoryMaster.Item(id);
         }
     }
 }

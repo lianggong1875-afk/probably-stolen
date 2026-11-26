@@ -90,7 +90,7 @@ namespace DeepSpacePawn
                 .SetText(DisplayName, "都试过了，手艺挺稳，没挑出毛病。尾款这就转给你。");
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "行，这单我先压着，下周看你空不空。")
-                .SetEndAction(() => PlayerStore.Instance.DismissCurrentClient(callNextWhenPossible: false));
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             // 交付成功才知道"首单"成立：原版把 onDealAccepted 挂在成交台词上，
             // 这里顺着同一个钩子记一笔，供 B4 节拍使用。
@@ -134,9 +134,10 @@ namespace DeepSpacePawn
                     }));
 
                     GeneralHelper.SetItemOwned(serviceGun, own: false);
-                    if (GraphUtils.TryAcceptAllMid(EmporiumEntry.Instance.frontInvinvElement, serviceGun) <= 0)
+                    if (EmporiumEntry.Instance != null
+                        && GraphUtils.TryAcceptAllMid(EmporiumEntry.Instance.frontInvinvElement, serviceGun) <= 0)
                     {
-                        PlayerStore.Instance.AddDirectToWeightedTable(serviceGun);
+                        DspHost.Store?.AddDirectToWeightedTable(serviceGun);
                     }
                 }
 
@@ -152,7 +153,7 @@ namespace DeepSpacePawn
         {
             try
             {
-                int day = SafeDay();
+                int day = DspHost.Day(-1);
                 int tier;
                 if (day >= 20) tier = UnityEngine.Random.Range(0, 3) == 0 ? 3 : 2;   // 后期：1/3 高单
                 else if (day >= 10) tier = UnityEngine.Random.Range(0, 2) == 0 ? 2 : 1;
@@ -167,12 +168,6 @@ namespace DeepSpacePawn
                 DspLog.Error("PickOrder failed, fallback to basic", e);
                 return GunOrderData.CreateBasicOrder();
             }
-        }
-
-        private static int SafeDay()
-        {
-            try { return StoreStation.GetDayCounter(); }
-            catch { return -1; }
         }
     }
 }

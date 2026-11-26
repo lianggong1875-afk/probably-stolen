@@ -70,8 +70,7 @@ namespace DeepSpacePawn
 
             // 送货人不该用芙蕾雅本人的立绘
             DspPortrait.Register();
-            try { c.spriteName = SpriteDict.GetRandomLowerLevelSpriteName(); }
-            catch { c.spriteName = DspPortrait.SpriteKey; }
+            c.spriteName = SpriteDict.Instance != null ? SpriteDict.GetRandomLowerLevelSpriteName() : DspPortrait.SpriteKey;
             if (string.IsNullOrEmpty(c.spriteName)) c.spriteName = DspPortrait.SpriteKey;
 
             Dialogue last = c.mainDialogue.SetText(DisplayName, "柯涅尔工坊的交付件，编号和封条都对过了，点一下签个字吧。");
@@ -92,7 +91,7 @@ namespace DeepSpacePawn
                 .SetText(DisplayName, "账清了，签收单我也传回工坊了。");
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "货交完了，那我先走了。")
-                .SetEndAction(() => PlayerStore.Instance.DismissCurrentClient(callNextWhenPossible: false));
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             c.CompleteClientCreation();
             return c;

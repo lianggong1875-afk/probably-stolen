@@ -120,13 +120,10 @@ namespace DeepSpacePawn
 
             DspPortrait.Register();
             c.spriteName = DspPortrait.SpriteKey;
-            if (string.IsNullOrEmpty(c.spriteName) || SpriteDict.Instance == null ||
-                !SpriteDict.Instance.spriteDictionary.ContainsKey(c.spriteName) ||
-                SpriteDict.Instance.spriteDictionary[c.spriteName] == null)
+            if (!DspPortrait.Has(c.spriteName))
             {
                 // 立绘没注册成功时退回原版下层区女性立绘，至少不会白框
-                try { c.spriteName = SpriteDict.GetRandomLowerFemaleSpriteName(); }
-                catch { }
+                c.spriteName = SpriteDict.GetRandomLowerFemaleSpriteName();
                 DspLog.Warn("portrait missing, fell back to: " + c.spriteName);
             }
 
@@ -205,7 +202,7 @@ namespace DeepSpacePawn
                 .SetText(DisplayName, "给钱挺痛快，合作愉快。");
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "今天就先这样，下次见。")
-                .SetEndAction(() => PlayerStore.Instance.DismissCurrentClient(callNextWhenPossible: false));
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             c.CompleteClientCreation();
             return c;
@@ -267,10 +264,9 @@ namespace DeepSpacePawn
 
         private static int CountChildren(GameItem item)
         {
-            // GameItem 自己没有 childItems 字段（那在 GameInventory 上），
-            // 原版给的入口是递归遍历：FindAllChildItems()。
-            try { return item == null ? 0 : item.FindAllChildItems().Count; }
-            catch { return 0; }
+            if (item == null) return 0;
+            var children = item.FindAllChildItems();
+            return children == null ? 0 : children.Count;
         }
     }
 
