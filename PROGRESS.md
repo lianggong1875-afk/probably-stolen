@@ -32,6 +32,24 @@
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
 
+## 修复剧情客户卡死 + 调整角色带货档次（v0.7.2，2026-11-26）
+
+**用户实测现象**：B4 首单验收（改良弹簧）选中选项后，芙蕾雅不会离场，遣散按钮提示「现在无法遣散当前顾客」，整个存档无法推进。同时角色卖的货太少太不值钱（塞壬的净水药片基础价值只有 6）。
+
+**卡死根因**：`FreyaStory.NewDialogueClient` 造的剧情客户是 `dismissable = false`，离场完全依赖选项节点的 `endAction → CurrentClientLeave()`。而 `AddChoiceRoute` 在没有回复台词时 `tail` 仍然等于 `pick`，于是 `endAction` 被挂在选项节点上——原版 `SelectChoice` 是把 `currentDialog` 直接换成 `pick`，再 `ContinueConversation` 推进到 `pick.nextDialogue`（null）后立即 `EndConversation`，**`pick` 从头到尾没有被"显示"过**，`OnCurrentTextDisplayed` 自然不会为它排期 endAction。四条没传回复台词的路线全中：B4（改良弹簧）、B6B（竞赛枪管）、B7A（裁决）、B7B（芯片+模组）。
+
+**修复**：
+
+1. `AddChoiceRoute` 增加 `hasReplies` 判定：没有回复台词时，改为在选项动作里调 `LeaveSoon()`（`CurrentClientLeave(1.2f)`，UI 不在时直接 `DspHost.DismissCurrentClient`），保证剧情客户一定离场；
+2. 四条没台词的路线补上芙蕾雅的回应台词，玩家选完不再是哑的；
+3. **B4 奖励扩包**：原来只送 1 件 `internal_springs_improved`（`unitValue` 仅 20）。现在改为「随机原版枪械（`revolver`/`heavy_handmade_pistol`/`shotgun`/`handmade_pistol`）+ 预装 2~3 件跨槽位高级配件 + 改良弹簧 + 2 件散装高级配件」，台词同步改成"这组零件和这把枪"的口径；
+4. **塞壬上货池**剔除 `water_tablet`(6) / `water_test_strip`(3) / `water_test_container`(1) / `water_tablet_container`(1) 这些几块钱的耗材，只留 20~350 的成型净水设备（`water_filter_adv` 350 起），件数 3~5 → 4~6，同轮不重复上同一款；
+5. **伞萝萝上货池**把奢侈品拆成「常见」与「稀有」两档并按 4/8 加权（原来奢侈品只占 1/5），件数 3~5 → 5~8，同轮去重。
+
+**救急处置**：当时玩家被困在柜台上，用临时探针 `FreyaRescueProbe`（`工具库\probes\ps-modbridge\src\FreyaRescueProbe.cs`，`state` / `rescue` 两条命令）绕开 `dismissable` 直接调 `PlayerStore.DismissCurrentClient(false)` 把人遣散，存档恢复正常推进。
+
+**验收**：`Build-Mod.ps1 -Mod Freya -PublicRelease -Scan` 编译通过（25 源文件，0 警告 0 错误，SHA256 `536378BA360B9435DA3446A75180A70421A0E2A1A7E67AFA416D367FF49569D5`），`ModScanner` **`Refused: False` / `Capabilities` 空**。真机复验待办（需重启游戏装新 DLL）。
+
 ## 修复重复台词 bug（v0.7.1，2026-11-26）
 
 **用户实测现象**：卖出东西之后，同一轮里既播了「完成交易」的台词，又播了「什么都没买卖、总结赶人」的台词。

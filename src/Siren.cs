@@ -43,8 +43,9 @@ namespace DeepSpacePawn
         internal const int BuyBudgetPerDay = 1;
         /// <summary>卖家形态的批发折扣（表里填 33）。</summary>
         internal const int SellWholesaleDiscount = 33;
-        internal const int SellItemMin = 3;
-        internal const int SellItemMax = 5;
+        /// <summary>卖家形态一次带几件（整批换代下来的净水设备，量比普通散客大一点）。</summary>
+        internal const int SellItemMin = 4;
+        internal const int SellItemMax = 6;
 
         private const string StateKey = SirenDef.StateKey;
 
@@ -137,19 +138,17 @@ namespace DeepSpacePawn
         private const string AcceptLine = "";
 
         // ================================================================ 卖家物品池
-        // 净水用品与净水机器，全部是原版既有物品。
+        // 她说的是"家里换了套新的净水设备，旧的堆着碍眼，在下层区应该还算稀罕货"——
+        // 所以她带的是**成型的设备**，不是药片、试纸这类几块钱的耗材。
+        // 下面这些全部是原版既有物品，基础价值 20~350，折后单件约 13~235。
         private static readonly string[] PurifierPool =
         {
-            "water_filter",
-            "water_filter_adv",
-            "uv_filter",
-            "hydroreed_filter",
-            "portable_water_purifier",
-            "water_pitcher",
-            "water_tablet",
-            "water_tablet_container",
-            "water_test_container",
-            "water_test_strip",
+            "water_filter_adv",          // 350  高级净水器（原版奢侈品级）
+            "portable_water_purifier",   // 325  便携净水器
+            "aquascan",                  // 200  水质扫描仪，人鱼族验水用的就是这类家伙
+            "uv_filter",                 // 150  紫外滤芯
+            "water_filter",              //  25  基础滤水器
+            "hydroreed_filter",          //  20  水草滤芯
         };
 
         // ================================================================ 注册
@@ -375,7 +374,8 @@ namespace DeepSpacePawn
                 List<string> picked = new List<string>();
                 for (int i = 0; i < n; i++)
                 {
-                    string id = PurifierPool[UnityEngine.Random.Range(0, PurifierPool.Length)];
+                    string id = PickUnusedId(picked);
+                    if (id == null) break;
                     GameItem it = null;
                     try { it = DirectoryMaster.Item(id); }
                     catch (Exception e) { DspLog.Warn("siren item lookup failed: " + id + " " + e.Message); }
@@ -386,6 +386,17 @@ namespace DeepSpacePawn
                 DspLog.Info("siren stocking " + picked.Count + " purifiers -> " + DspStock.Summary());
             }
             catch (Exception e) { DspLog.Error("siren StockPurifiers failed", e); }
+        }
+
+        /// <summary>从池子里挑一件本轮还没上过的货；连着抽不中新的就收手（别把柜台塞满同款）。</summary>
+        private static string PickUnusedId(List<string> used)
+        {
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                string id = PurifierPool[UnityEngine.Random.Range(0, PurifierPool.Length)];
+                if (!used.Contains(id)) return id;
+            }
+            return null;
         }
 
         // ================================================================ 随机出场

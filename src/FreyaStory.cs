@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DeepSpacePawn
 {
@@ -306,32 +307,66 @@ namespace DeepSpacePawn
         /// <summary>
         /// 挂一个玩家选项：点击后先跑动作（发东西/动账/记标记），
         /// 再播芙蕾雅的回复，最后让她自己离开柜台。
+        ///
+        /// ⚠️ 这里有个会让存档卡死的坑（v0.7.2 修）：没有 replies 时 tail 仍然是 pick 本身，
+        /// 而原版 SelectChoice 是把 currentDialog 直接换成 pick、再 ContinueConversation 推进到
+        /// pick.nextDialogue 后立刻 EndConversation —— **pick 从来没被"显示"过**，
+        /// 所以挂在它身上的 endAction（CurrentClientLeave）永远排不上期。
+        /// 加上剧情客户 dismissable = false，玩家就彻底出不去：遣散按钮被挡，
+        /// 只能看到「现在无法遣散当前顾客」，整个存档无法推进。
+        /// 现在没有回复台词时改为选中当帧主动安排离场。
         /// </summary>
         private static void AddChoiceRoute(Dialogue last, string label, Action onTake, params string[] replies)
         {
             if (last == null) return;
 
-            Dialogue pick = new Dialogue().SetText("PLAYER", label);
-            last.AddChoice(DirectoryMaster.Item("$"), "no choice", "", pick, () =>
-            {
-                try { if (onTake != null) onTake(); }
-                catch (Exception e) { DspLog.Error("take choice failed", e); }
-            });
+            bool hasReplies = replies != null && replies.Length > 0;
 
-            // 回复必须挂在「选项节点之后」。
-            // 旧写法 i == 0 时 tail 还等于 pick，于是 SetText 把 pick 本身（那个 [收下零件] 按钮）
-            // 的文本覆盖成了她的回复 —— 玩家看到的选项按钮会变成一句台词，完全看不出在选什么。
-            // 这里每次都先 NextDialogue() 再造节点，pick 永远是干净的选项标签。
+            Dialogue pick = new Dialogue().SetText("PLAYER", label);
             Dialogue tail = pick;
-            if (replies != null)
+            if (hasReplies)
             {
+                // 回复必须挂在「选项节点之后」。
+                // 旧写法 i == 0 时 tail 还等于 pick，于是 SetText 把 pick 本身（那个 [收下零件] 按钮）
+                // 的文本覆盖成了她的回复 —— 玩家看到的选项按钮会变成一句台词，完全看不出在选什么。
+                // 这里每次都先 NextDialogue() 再造节点，pick 永远是干净的选项标签。
                 for (int i = 0; i < replies.Length; i++)
                 {
                     tail = tail.NextDialogue();
                     tail.SetText(Name, replies[i]);
                 }
             }
-            tail.SetEndAction(() => DialogUIManager.Instance.CurrentClientLeave());
+
+            last.AddChoice(DirectoryMaster.Item("$"), "no choice", "", pick, () =>
+            {
+                try
+                {
+                    if (onTake != null) onTake();
+                    if (!hasReplies) LeaveSoon();
+                }
+                catch (Exception e) { DspLog.Error("take choice failed", e); }
+            });
+
+            if (hasReplies)
+            {
+                tail.SetEndAction(() => DialogUIManager.Instance.CurrentClientLeave());
+            }
+        }
+
+        /// <summary>
+        /// 选项之后没有台词时让客户自己离场（等价于有台词版本 endAction 的效果）。
+        /// 剧情客户 dismissable = false，漏了这一拍就等于把存档锁死。
+        /// </summary>
+        private static void LeaveSoon()
+        {
+            DialogUIManager ui = DialogUIManager.Instance;
+            if (ui != null)
+            {
+                ui.CurrentClientLeave(1.2f);
+                return;
+            }
+            // 极端情况下 UI 不在：直接走原版遣散，绝不让客户永远钉在柜台上。
+            DspHost.DismissCurrentClient(callNextWhenPossible: false);
         }
 
         // ---- B2 义眼过热与同行考察 ------------------------------------------
@@ -359,6 +394,24 @@ namespace DeepSpacePawn
 
         // ---- B4 首单验收 ----------------------------------------------------
 
+        /// <summary>B4 随机枪械：原版既有成品枪，基础价值 120~310。</summary>
+        private static readonly string[] B4GunPool =
+        {
+            "revolver", "heavy_handmade_pistol", "shotgun", "handmade_pistol",
+        };
+
+        /// <summary>B4 预装到枪上的配件，一个槽位一件（同槽第二个会被原版 TryAcceptAllOrDestroy 直接销毁）。</summary>
+        private static readonly string[] B4MountPool =
+        {
+            "compensator", "rds", "laser2", "mag_22_high", "match_barrel",
+        };
+
+        /// <summary>B4 散装赠送的高级配件（玩家可以自己装到别的枪上）。</summary>
+        private static readonly string[] B4ExtraPool =
+        {
+            "trigger_group", "ammo_display", "grip_gel", "internal_springs_improved", "silencer2",
+        };
+
         private static StoreClient CreateFirstJob()
         {
             StoreClient c = NewDialogueClient(ClientFirstJob);
@@ -368,23 +421,94 @@ namespace DeepSpacePawn
                 last = FreyaClients.SayMain(c,
                     "上次交过来的定制枪，买家试射过了，手感很顺，打得也准。",
                     "按我的习惯，第一次合作我不抽成，多出来的利润全归你。",
-                    "这组改良弹簧是我平时调枪用的，留给你。后面的单子按这个水准做就行。");
+                    "这把枪我照工坊标准调过导轨和扳机，配件都装齐了，留着当样品或者直接出手都行。",
+                    "那组改良弹簧是我平时调枪用的，另外挑了几个零件一并给你。后面的单子按这个水准做。");
             }
             else
             {
                 last = FreyaClients.SayMain(c,
                     "前阵子的单子没空接？没事，我这边不催人。",
-                    "这组改良弹簧先放你这儿，等你腾出手了再接活也不迟。");
+                    "这把枪我照工坊标准调过了，配件装齐，你先拿去练手。",
+                    "弹簧和挑出来的零件一并放这儿，等你腾出手了再接活也不迟。");
             }
 
-            AddChoiceRoute(last, "[收下改良弹簧]", () =>
+            AddChoiceRoute(last, "[收下整组调校套件]", () =>
             {
-                Gift("internal_springs_improved", 1, "B4 spring");
-                DspLog.Info("story B4 spring -> " + DspStock.Summary());
-            });
+                GiftB4Kit();
+            },
+                "别急着谢，成色对得上我才调这个档次。",
+                "下一单还是这个水准，我照价收。");
 
             c.CompleteClientCreation();
             return c;
+        }
+
+        /// <summary>
+        /// B4 首单验收的谢礼：一把调校过的枪 + 改良弹簧 + 两件散装高级配件。
+        /// 之前只送一件 unitValue 20 的改良弹簧，跟"首单验收"的分量完全不匹配。
+        /// </summary>
+        private static void GiftB4Kit()
+        {
+            GameItem gun = BuildTunedGun();
+            if (gun != null) DspStock.Place(gun, "B4 tuned gun", owned: true);
+            else DspLog.Warn("story B4: tuned gun unavailable, fallback to parts only");
+
+            // 剧情道具：她"平时调枪用的"那组改良弹簧，必须给到。
+            Gift("internal_springs_improved", 1, "B4 spring");
+
+            string[] extra = PickDistinct(B4ExtraPool, 2);
+            for (int i = 0; i < extra.Length; i++)
+            {
+                Gift(extra[i], 1, "B4 extra " + extra[i]);
+            }
+
+            DspLog.Info("story B4 kit -> " + DspStock.Summary());
+        }
+
+        /// <summary>造一把随机原版枪，按槽位逐件装配件（装不上的槽位会自己失败，不计数）。</summary>
+        private static GameItem BuildTunedGun()
+        {
+            string id = B4GunPool[UnityEngine.Random.Range(0, B4GunPool.Length)];
+            GameItem gun = null;
+            try { gun = DirectoryMaster.Item(id); }
+            catch (Exception e) { DspLog.Error("B4 gun lookup failed: " + id, e); }
+            if (gun == null) return null;
+
+            int fitted = 0;
+            for (int i = 0; i < B4MountPool.Length && fitted < 3; i++)
+            {
+                string mod = B4MountPool[i];
+                int before = CountChildren(gun);
+                try { PreBuiltItemHelper.FitGunMod(gun, mod); }
+                catch (Exception e) { DspLog.Warn("B4 fit " + mod + " rejected: " + e.Message); }
+                if (CountChildren(gun) > before) fitted++;
+            }
+            try { GunHelper.UpdateCurrentGunStats(gun); }
+            catch (Exception e) { DspLog.Error("B4 UpdateCurrentGunStats failed", e); }
+
+            DspLog.Info("story B4 gun=" + id + " fitted=" + fitted);
+            return gun;
+        }
+
+        private static int CountChildren(GameItem item)
+        {
+            if (item == null) return 0;
+            var children = item.FindAllChildItems();
+            return children == null ? 0 : children.Count;
+        }
+
+        /// <summary>从池子里不重复地抽 want 件。</summary>
+        private static string[] PickDistinct(string[] pool, int want)
+        {
+            var rest = new List<string>(pool);
+            var picked = new List<string>();
+            while (rest.Count > 0 && picked.Count < want)
+            {
+                int i = UnityEngine.Random.Range(0, rest.Count);
+                picked.Add(rest[i]);
+                rest.RemoveAt(i);
+            }
+            return picked.ToArray();
         }
 
         // ---- B5 暗流 ·「宙斯」调校件中转（唯一的菱形节点）--------------------
@@ -464,7 +588,7 @@ namespace DeepSpacePawn
             {
                 Gift("match_barrel", 1, "B6B match_barrel");
                 DspLog.Info("story B6B parts -> " + DspStock.Summary());
-            });
+            }, "这枪管是竞赛规格，能压住连续点射的散布。别浪费在杂牌枪上。");
 
             c.CompleteClientCreation();
             return c;
@@ -492,7 +616,9 @@ namespace DeepSpacePawn
                     GiftVerdictRevolver();
                     GiftReplicaChip();
                     DspLog.Info("story B7A gifts -> " + DspStock.Summary());
-                });
+                },
+                    "枪照我自用那把的手感调过。芯片里的图纸挑材料，但值这个价。",
+                    "往后缺货就打专线，别绕远路。");
             }
             else
             {
@@ -508,7 +634,7 @@ namespace DeepSpacePawn
                     if (module != null) DspStock.Place(module, "B7 balanced module", owned: true);
                     GiftReplicaChip();
                     DspLog.Info("story B7B module + chip -> " + DspStock.Summary());
-                });
+                }, "模组是均衡型的，什么枪上都不挑。芯片留着，早晚用得上。");
             }
 
             c.CompleteClientCreation();

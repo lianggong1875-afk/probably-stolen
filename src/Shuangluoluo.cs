@@ -45,9 +45,9 @@ namespace DeepSpacePawn
         internal const int BuyBudgetPerDay = 2;
         /// <summary>卖家形态的批发折扣（33%）。</summary>
         internal const int SellWholesaleDiscount = 33;
-        /// <summary>卖家形态一次带几件（需求表留空 → 默认 3~5）。</summary>
-        internal const int SellItemMin = 3;
-        internal const int SellItemMax = 5;
+        /// <summary>卖家形态一次带几件（她背着背包来清货，量比普通散客大）。</summary>
+        internal const int SellItemMin = 5;
+        internal const int SellItemMax = 8;
 
         private const string StateKey = "__shuangluoluo_state__";
 
@@ -105,9 +105,19 @@ namespace DeepSpacePawn
 
         // ================================================================ 卖家物品池
         // 需求表：卖「奢侈品 / 药品 / 化学品 / 材料 / 工具」，全部用原版既有物品，不新增资源。
-        private static readonly string[] LuxuryPool =
+        //
+        // 分层原则（按"上层区少女清背包"这个设定）：
+        //   奢侈品是主角 —— 她开场就说"攒了一堆稀奇古怪的奢侈品"，这类货在她池子里占一半，
+        //   玩家低价收进来倒手卖给上层区客人能赚；
+        //   药品 / 化学品 / 材料 / 工具各占一档，既对得上她的台词，也保留一点"搜刮杂货"的随机感。
+        private static readonly string[] CommonLuxuryPool =
         {
-            "skincare_cream", "neuroactive_perfume", "pheromone_perfume", "self_refilling_neuroactive_perfume",
+            "skincare_cream", "pheromone_perfume", "neuroactive_perfume",
+        };
+        // 稀有大件：原版基础价值 1000，一瓶抵别人好几件，偶尔冒出来让玩家有"捡到漏"的感觉。
+        private static readonly string[] RareLuxuryPool =
+        {
+            "self_refilling_neuroactive_perfume",
         };
         private static readonly string[] MedicalPool =
         {
@@ -126,9 +136,12 @@ namespace DeepSpacePawn
             "wire_cutter", "screwdriver", "metal_scanner", "water_test_strip",
         };
 
+        // 同一档池子重复出现 = 提高抽中概率。奢侈品占 4/8，其余各 1/8。
         private static readonly string[][] SellPools =
         {
-            LuxuryPool, MedicalPool, ChemicalPool, MaterialPool, ToolPool,
+            CommonLuxuryPool, CommonLuxuryPool, CommonLuxuryPool,
+            RareLuxuryPool,
+            MedicalPool, ChemicalPool, MaterialPool, ToolPool,
         };
 
         // ================================================================ 注册
@@ -282,9 +295,10 @@ namespace DeepSpacePawn
                 List<string> picked = new List<string>();
                 for (int i = 0; i < n; i++)
                 {
-                    // 每次随机挑一个类别，再在该类别里随机挑一件 —— 这样"杂货堆"的观感才对
-                    string[] pool = SellPools[UnityEngine.Random.Range(0, SellPools.Length)];
-                    string id = pool[UnityEngine.Random.Range(0, pool.Length)];
+                    // 每次随机挑一个类别，再在该类别里随机挑一件 —— 这样"杂货堆"的观感才对。
+                    // 同一轮不重复上同一款，否则柜台会摆出一排一样的香水。
+                    string id = PickUnusedId(picked);
+                    if (id == null) break;
                     GameItem it = null;
                     try { it = DirectoryMaster.Item(id); }
                     catch (Exception e) { DspLog.Warn("shuangluoluo item lookup failed: " + id + " " + e.Message); }
@@ -295,6 +309,18 @@ namespace DeepSpacePawn
                 DspLog.Info("shuangluoluo stocking " + picked.Count + " items -> " + DspStock.Summary());
             }
             catch (Exception e) { DspLog.Error("shuangluoluo StockJunk failed", e); }
+        }
+
+        /// <summary>从池子里挑一件本轮还没上过的货；连着抽不中新的就收手（别把柜台塞满同款）。</summary>
+        private static string PickUnusedId(List<string> used)
+        {
+            for (int attempt = 0; attempt < 12; attempt++)
+            {
+                string[] pool = SellPools[UnityEngine.Random.Range(0, SellPools.Length)];
+                string id = pool[UnityEngine.Random.Range(0, pool.Length)];
+                if (!used.Contains(id)) return id;
+            }
+            return null;
         }
 
         // ================================================================ 开场白
