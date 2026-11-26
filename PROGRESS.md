@@ -91,6 +91,7 @@
 | 序号 | 日期 | 版本 | 物品 ID | 可见性 | 服务端校验 |
 | --- | --- | --- | --- | --- | --- |
 | r1 | 2026-11-26 | 0.7.0 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9628192`（与本地包 9.2 MB 一致）、`banned=False`、封面已上传、描述 564 字 |
+| r2 | 2026-11-27 | 0.7.3 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9631264`、`banned=False`；0.7.1/0.7.2 的修复合并进这一版一起发，更新说明改成公告口吻后单独重传过一次 note |
 
 - 上传账号：凉宫千夏（`76561198227891812`），经本机已登录的 Steam 会话调用 `SteamUGC`，未使用任何密码或 API key。
 - 封面已按用户要求去掉卖点胶囊条，改为纯立绘 + 标题构图。
