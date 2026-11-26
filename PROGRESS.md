@@ -32,6 +32,19 @@
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
 
+## 补「离场前把话说完」（v0.7.3，2026-11-27）
+
+**用户实测现象**：台词结束得太快，人一声不吭就没了。
+
+**根因**：芙蕾雅本人那条线的客户（B1~B7、枪匠、快件等）都没注册表情集，`DspExpressionDismissPatch` 里 `set == null` 就直接放行。而他们的 `allDoneDialogue` 上挂的 `CurrentClientLeave()` EndAction **只在"业务全做完"时才跑** —— 玩家什么都没买就点「打发」时，原版走的是静默遣散，那条 EndAction 根本不执行，收场语永远不会出现。
+
+**修复**：
+
+1. `DspExpressionDismissPatch.Prefix` 在 `set == null` 时改调 `DspExpressions.TrySayFarewell()`：业务没做完却被遣散 → 播 `allDoneDialogue` 里那句收场语，再延后遣散；业务已做完则放行（原版自己会播）；
+2. 新增 `DspHost.LingerSeconds = 2.2f`，把"说完 → 离场"的留白从原版默认 1.1 秒拉到 2.2 秒，和深空电玩那边一致。
+
+**验收**：`Build-Mod.ps1 -Mod Freya -PublicRelease -Scan` 编译通过（25 源文件，0 警告 0 错误，SHA256 `1502048F7D869408553D1CE851147A0F411D439238DCBBC175C409430389AFD7`），`ModScanner` **`Refused: False` / `Capabilities` 空**。
+
 ## 修复剧情客户卡死 + 调整角色带货档次（v0.7.2，2026-11-26）
 
 **用户实测现象**：B4 首单验收（改良弹簧）选中选项后，芙蕾雅不会离场，遣散按钮提示「现在无法遣散当前顾客」，整个存档无法推进。同时角色卖的货太少太不值钱（塞壬的净水药片基础价值只有 6）。

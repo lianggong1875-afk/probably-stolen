@@ -36,6 +36,13 @@ namespace DeepSpacePawn
             }
         }
 
+        /// <summary>
+        /// 收尾台词读完后到真正离场的留白（秒）。
+        /// 原版 Dialogue.endActionDelay 默认 1.1 秒 —— 玩家刚读完"下次见"人就没了，
+        /// 观感上等于那句话白说。这里统一拉到 2.2 秒，和深空电玩那边保持一致。
+        /// </summary>
+        internal const float LingerSeconds = 2.2f;
+
         /// <summary>读取散客在 itemDisplayNameCache 里的上次到访天数。</summary>
         internal static int ReadLastVisitDay(string stateKey)
         {

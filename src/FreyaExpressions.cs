@@ -161,11 +161,14 @@ namespace DeepSpacePawn
         internal static void AttachClient(StoreClient c)
         {
             if (c == null) return;
+            DspExpressionSet set = Find(c.identifier);
+
+            // 没有注册表情集的客户（芙蕾雅本人那条线）不在这里挂东西：
+            // 他们的收场语由 DspExpressionDismissPatch 统一补播（见 TrySayFarewell）。
+            if (set == null) return;
+
             try
             {
-                DspExpressionSet set = Find(c.identifier);
-                if (set == null) return;
-
                 bool[] dealt = { false };
                 _emptyLeavePending = false;
                 _shotDeadClient = null;      // 新客户上台，上一位的死讯可以翻篇了
@@ -213,6 +216,67 @@ namespace DeepSpacePawn
                 DspLog.Info("expression attached: " + c.identifier);
             }
             catch (Exception e) { DspLog.Error("expression attach failed", e); }
+        }
+
+        /// <summary>
+        /// 没有表情集的客户（芙蕾雅本人那条线）：离场前把已经写好的收场语说出来。
+        ///
+        /// 这些客户的工厂都给 `allDoneDialogue` 挂了 `CurrentClientLeave()` 当 EndAction，
+        /// 但原版只在**业务全做完**时才播 allDoneDialogue —— 玩家什么都没买就点「打发」时
+        /// 走的是静默遣散，那条 EndAction 根本不跑，人一声不吭就没了（真机表现：
+        /// 台词刚说完画面就空了，也没有告别那一句）。
+        /// 这里在"业务没做完却被遣散"时补一句 allDoneDialogue 的文本，延后一点再真正遣散。
+        /// 返回 true = 本次已接管，调用方要跳过原生遣散。
+        /// </summary>
+        internal static bool TrySayFarewell(bool callNextWhenPossible, bool right, bool interruptDialog)
+        {
+            try
+            {
+                PlayerStore ps = DspHost.Store;
+                if (ps == null || ps.storeState != PlayerStore.StoreState.OPEN) return false;
+                StoreClientInstance inst = ps.currentClientInstance;
+                if (inst == null) return false;
+                StoreClient bp = inst.GetClientBlueprint();
+                if (bp == null || bp.allDoneDialogue == null) return false;
+
+                // 业务做完了：原版自己会播 allDoneDialogue 收尾，别抢。
+                if (StoreClientInstance.IsClientBusinessDone(inst)) return false;
+
+                string line = bp.allDoneDialogue.plainText;
+                if (string.IsNullOrEmpty(line)) return false;
+                if (DialogUIManager.Instance == null) return false;
+
+                _emptyLeavePending = true;      // 我们自己发起的那次遣散要放行
+                var d = new Dialogue().SetText(bp.displayName, line);
+                if (!DialogUIManager.Instance.StartDialogue(d, forcedStart: true))
+                {
+                    _emptyLeavePending = false;
+                    return false;
+                }
+
+                if (StoreUIManager.Instance == null)
+                {
+                    ps.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
+                    return true;
+                }
+                StoreUIManager.Instance.StartCoroutine(MetaHelper.WaitAndDo(
+                    DspHost.LingerSeconds, () =>
+                    {
+                        try
+                        {
+                            PlayerStore store = DspHost.Store;
+                            if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
+                        }
+                        catch (Exception e) { DspLog.Error("farewell delayed dismiss failed", e); }
+                    }));
+                DspLog.Info("farewell line shown before dismiss (" + bp.identifier + ")");
+                return true;
+            }
+            catch (Exception e)
+            {
+                DspLog.Error("TrySayFarewell failed", e);
+                return false;
+            }
         }
 
         /// <summary>把某个表情应用到"当前柜台客户"。</summary>
@@ -532,11 +596,18 @@ namespace DeepSpacePawn
         {
             try
             {
-                DspExpressionSet set = DspExpressions.FindCurrent();
-                if (set == null) return true;
+                if (DspExpressions.EmptyLeavePending) return true;     // 我们自己发起的那次，放行
                 // 被霰弹枪打死 / 正被治安带走：不补台词也不切表情，交给原版收尾
                 if (DspExpressions.IsClientShotDead()) return true;
-                if (DspExpressions.EmptyLeavePending) return true;     // 我们自己发起的那次，放行
+
+                DspExpressionSet set = DspExpressions.FindCurrent();
+                if (set == null)
+                {
+                    // 没有注册表情集的客户（芙蕾雅本人那条线）：
+                    // 业务没做完却被遣散时，原版是静默的 —— 补一句收场语再走。
+                    if (DspExpressions.TrySayFarewell(callNextWhenPossible, right, interruptDialog)) return false;
+                    return true;
+                }
                 // allDoneDialogue 已经把再见说过了（成交且需求全满足时的正常收尾），
                 // 这里再补一句就会变成"成交 + 空手走"两句连着播。直接放行。
                 if (DspExpressions.LeaveLineShown) return true;
