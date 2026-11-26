@@ -235,9 +235,13 @@ namespace DeepSpacePawn
             c.AddBasicCheck();
             c.AddBasicDialog();
 
-            // 注意顺序：AddBasicDialog 会把 acceptDeal/allDone 覆盖成原版路人台词，必须放在它之后
+            // 注意顺序：AddBasicDialog 会把 acceptDeal/allDone 覆盖成原版路人台词，必须放在它之后。
+            // allDoneDialogue 必须自己补"说完就离开"：AddBasicDialog 原来那个带 EndAction，
+            // 这里新建对象会把它连 EndAction 一起换掉，客户说完最后一句就会赖在柜台前不走。
             c.acceptDealDialogue = new Dialogue().SetText(DisplayName, Pick(BuyDealLines));
-            c.allDoneDialogue = new Dialogue().SetText(DisplayName, Pick(BuyEmptyLeaveLines));
+            c.allDoneDialogue = new Dialogue()
+                .SetText(DisplayName, Pick(BuyEmptyLeaveLines))
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             // 收货标准：饮料全收；水只收纯水/优质水（人鱼本体验水，不看标签）
             c.willAcceptItem = (GameItem it) =>
@@ -343,9 +347,11 @@ namespace DeepSpacePawn
 
             c.AddBasicDialog();
 
-            // 同上：先让 AddBasicDialog 跑完，再覆盖成她自己的台词
+            // 同上：先让 AddBasicDialog 跑完，再覆盖成她自己的台词；allDone 要自带"说完就离开"。
             c.acceptDealDialogue = new Dialogue().SetText(DisplayName, Pick(SellDealLines));
-            c.allDoneDialogue = new Dialogue().SetText(DisplayName, Pick(SellEmptyLeaveLines));
+            c.allDoneDialogue = new Dialogue()
+                .SetText(DisplayName, Pick(SellEmptyLeaveLines))
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             // 上货：换代清出来的净水设备。走 DspStock.Place，放不下会走溢出链而不是被静默销毁。
             OnceGate stockGate = new OnceGate();

@@ -103,6 +103,19 @@ namespace DeepSpacePawn
         private static bool _emptyLeavePending;
 
         /// <summary>
+        /// allDoneDialogue 是否已经播过（= 原版"业务全做完"的收尾流程已经走完）。
+        ///
+        /// 原版 OnDealAccepted 在客户需求全满足时会把 allDoneDialogue 接在成交台词后面播，
+        /// 那一刻她已经把"再见"说完了；随后 allDoneDialogue 的 EndAction 会调 DismissCurrentClient，
+        /// 如果遣散钩子再补一句，玩家就会连着看到两句意思相反的话（成交 + 空手走）。
+        /// 所以只要 allDoneDialogue 播过就记下来，遣散钩子见到标记直接放行。新客户上台时清空。
+        /// </summary>
+        private static bool _leaveDialogueDone;
+
+        /// <summary>本轮是否已经通过 allDoneDialogue 道过别（遣散钩子据此避免重复补话）。</summary>
+        internal static bool LeaveLineShown { get { return _leaveDialogueDone; } }
+
+        /// <summary>
         /// 刚被霰弹枪打死的那位客户的蓝图。
         /// 为什么不能只靠 StoreUIManager.isShot：那个标志在死亡动画/清场后很快就复位，
         /// 而"离开时补台词"要等到 1 秒多以后才跑，那时 isShot 已经是 false 了 —— 尸体就会说话。
@@ -156,6 +169,7 @@ namespace DeepSpacePawn
                 bool[] dealt = { false };
                 _emptyLeavePending = false;
                 _shotDeadClient = null;      // 新客户上台，上一位的死讯可以翻篇了
+                _leaveDialogueDone = false;  // 上一位的"已道别"标记同样翻篇
 
                 // 成交：记一笔，立刻切高兴，并在数秒后自动切回默认表情
                 c.onDealAccepted = (Action)Delegate.Combine(c.onDealAccepted, (Action)(() =>
@@ -180,7 +194,12 @@ namespace DeepSpacePawn
                         CancelRevert();      // 要走了，别再被定时器拉回微笑
                         bool ok = dealt[0];
                         Apply(set, ok ? DspExpression.Happy : DspExpression.Sad);
-                        string line = ok ? set.DealLeaveLine : set.EmptyLeaveLine;
+                        // 走池函数（数组优先、单句兜底）而不是只读单句字段：
+                        // 只配了 xxxLeaveLines 数组的角色（塞壬就是）用单句字段会拿到 null，
+                        // 于是 allDoneDialogue 保留客户工厂里写死的"空手走"文案，
+                        // 在成交场景下就变成"成交台词 + 你什么都没买"两句打架。
+                        string line = ok ? set.NextDealLeaveLine() : set.NextEmptyLeaveLine();
+                        _leaveDialogueDone = true;      // 无论有没有配台词，这一轮都已经道过别
                         if (!string.IsNullOrEmpty(line))
                         {
                             c.allDoneDialogue.SetText(c.displayName, line);
@@ -189,7 +208,8 @@ namespace DeepSpacePawn
                     catch (Exception e) { DspLog.Error("expression allDone startAction failed", e); }
                 }));
 
-                // allDoneDialogue 默认自带"说完就离开"，这里不覆盖，只保证表情已经切好。
+                // allDoneDialogue 原来由 AddBasicDialog 自带"说完就离开"的 EndAction；
+                // 客户工厂重建这个对象后那句话就丢了，所以由各工厂自己补回去（见 Shuangluoluo / Siren）。
                 DspLog.Info("expression attached: " + c.identifier);
             }
             catch (Exception e) { DspLog.Error("expression attach failed", e); }
@@ -328,8 +348,9 @@ namespace DeepSpacePawn
                     _emptyLeavePending = true;
                     return true;
                 }
-                // 原版 allDoneDialogue 播的就是这句（AttachClient 里已把它改写成成交台词），
-                // 已经说过了就不再重复，直接放行让她走。
+                // 兜底去重：正常情况下 allDoneDialogue 播完后 LeaveLineShown 已经拦下了这次遣散，
+                // 走不到这里。只有"成交了但需求没全满足、玩家自己点打发"才会进来，
+                // 此时再比一次当前对话文本，避免万一重复。 
                 var cur = DialogUIManager.Instance == null ? null : DialogUIManager.Instance.currentDialog;
                 if (cur != null && cur.plainText == dealLine)
                 {
@@ -516,6 +537,9 @@ namespace DeepSpacePawn
                 // 被霰弹枪打死 / 正被治安带走：不补台词也不切表情，交给原版收尾
                 if (DspExpressions.IsClientShotDead()) return true;
                 if (DspExpressions.EmptyLeavePending) return true;     // 我们自己发起的那次，放行
+                // allDoneDialogue 已经把再见说过了（成交且需求全满足时的正常收尾），
+                // 这里再补一句就会变成"成交 + 空手走"两句连着播。直接放行。
+                if (DspExpressions.LeaveLineShown) return true;
                 PlayerStore ps = DspHost.Store;
                 if (ps == null || ps.storeState != PlayerStore.StoreState.OPEN) return true;
 

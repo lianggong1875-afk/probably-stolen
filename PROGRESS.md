@@ -32,6 +32,23 @@
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
 
+## 修复重复台词 bug（v0.7.1，2026-11-26）
+
+**用户实测现象**：卖出东西之后，同一轮里既播了「完成交易」的台词，又播了「什么都没买卖、总结赶人」的台词。
+
+**根因（两个叠加缺陷）**：
+
+1. **`DspExpressions.AttachClient` 只读单句字段**。`allDoneDialogue.startAction` 里用的是 `set.DealLeaveLine` / `set.EmptyLeaveLine`，而塞壬只注册了 `DealLeaveLines` / `EmptyLeaveLines` **数组**、单句字段是空的 → `line` 为 null → 不改写文案 → `allDoneDialogue` 保留客户工厂里写死的「空手走」台词。原版 `StoreClient.OnDealAccepted()` 在 `IsClientBusinessDone` 为真时（SELL 客人货全买光 / BUY 客人预算花光）会把 `allDoneDialogue` 接在 `acceptDealDialogue` 后面播，于是成交台词后面紧跟一句「连净水的家伙都不要？行吧，随便你。」
+2. **四个形态重建 `allDoneDialogue` 时丢了 EndAction**。原版 `StoreClient.AddBasicDialog()` 给的 `allDoneDialogue` 自带 `SetEndAction(() => DismissCurrentClient(false))`；`Shuangluoluo` / `Siren` 在它之后 `new Dialogue().SetText(...)` 整个换掉，连「说完就离开」一起丢了，客户说完最后一句会赖在柜台前不走。
+
+**修复**：
+
+- `AttachClient` 改用池函数 `NextDealLeaveLine()` / `NextEmptyLeaveLine()`（数组优先、单句兜底），只配数组的角色也能拿到正确台词；
+- 新增 `_leaveDialogueDone` 标记（`AttachClient` 时清零）：`allDoneDialogue` 播过就记一笔，`DismissCurrentClient` 的 Prefix 见到标记直接放行，不再补第二句；
+- `Shuangluoluo`（买家/卖家）与 `Siren`（买家/卖家）的 `allDoneDialogue` 全部补回 `.SetEndAction(() => DspHost.DismissCurrentClient(false))`。
+
+**验证**：`Build-Mod.ps1 -Mod Freya -PublicRelease -Scan` 编译通过（25 源文件，0 警告 0 错误，SHA256 `CD258AAE707ACCCF3D6FAD4CFF43D5F15DCBB0895A3A3B46B5913D9D40385277`），`ModScanner` **`Refused: False` / `Capabilities` 空**。真机验证待办（见下）。
+
 ## 工坊封装准备（2026-11-26）
 
 1. **封面图**：制作 `preview.png`（`1280×720`，`429.8 KB`），以游戏像素工业当铺柜台为底，居中展示芙蕾雅·柯涅尔、伞萝萝、塞壬三位常驻角色原版立绘与「裁决」左轮、冷银名片、ZEUS-01 档案、3D 打印芯片，带渐变大标题与核心卖点胶囊条。

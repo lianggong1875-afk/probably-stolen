@@ -201,9 +201,13 @@ namespace DeepSpacePawn
             c.AddBasicCheck();
             c.AddBasicDialog();
 
-            // 注意顺序：AddBasicDialog 会把 acceptDeal/allDone 覆盖成原版路人台词，必须放在它之后
+            // 注意顺序：AddBasicDialog 会把 acceptDeal/allDone 覆盖成原版路人台词，必须放在它之后。
+            // allDoneDialogue 必须自己补"说完就离开"：AddBasicDialog 原来那个带 EndAction，
+            // 这里新建对象会把它连 EndAction 一起换掉，客户说完最后一句就会赖在柜台前不走。
             c.acceptDealDialogue = new Dialogue().SetText(DisplayName, DealLine);
-            c.allDoneDialogue = new Dialogue().SetText(DisplayName, EmptyLeaveLine);
+            c.allDoneDialogue = new Dialogue()
+                .SetText(DisplayName, EmptyLeaveLine)
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             // 拒收台词：玩家把不在她采购类别里的东西放上台时念一句
             c.onItemAddedToWeighted = (GameItem targetItem) =>
@@ -250,8 +254,11 @@ namespace DeepSpacePawn
             Dialogue last = SayIntro(c, SellIntroSets);
             c.AddBasicDialog();
 
+            // 同上：allDoneDialogue 要自带"说完就离开"，否则她卖完货不会自动退场。
             c.acceptDealDialogue = new Dialogue().SetText(DisplayName, DealLine);
-            c.allDoneDialogue = new Dialogue().SetText(DisplayName, EmptyLeaveLine);
+            c.allDoneDialogue = new Dialogue()
+                .SetText(DisplayName, EmptyLeaveLine)
+                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
 
             // 上货：整堆杂货。走 DspStock.Place，放不下会走溢出链而不是被静默销毁。
             OnceGate stockGate = new OnceGate();
