@@ -198,17 +198,9 @@ namespace DeepSpacePawn
 
                 int day = DspHost.Day(-1);
 
-                // 散客：上层区大小姐伞萝萝。
-                // 她完全没有剧情线，只是个随机上门的散客 —— 所以：
-                //   · 不受枪证门槛限制（那是芙蕾雅的军火业务前提）
-                //   · 不受"今天是剧情日"限制（两条线互不相干，可以同一天都来）
-                // 她自己内部有 day<2 与"一天最多一次"的保护。
-                try { Shuangluoluo.TryRandomVisit(manager, day); }
-                catch (Exception e) { DspLog.Error("Shuangluoluo.TryRandomVisit failed", e); }
-
-                // 另一位散客：上层区高级水商塞壬（同样与剧情线、枪证无关）
-                try { Siren.TryRandomVisit(manager, day); }
-                catch (Exception e) { DspLog.Error("Siren.TryRandomVisit failed", e); }
+                // 统一调度所有在 DspCharacters 注册了随机来访回调的散客角色（伞萝萝 / 塞壬 / 未来新角色）
+                try { DspCharacters.DispatchRandomVisitors(manager, day); }
+                catch (Exception e) { DspLog.Error("DspCharacters.DispatchRandomVisitors failed", e); }
 
                 if (day < 3) return;
 

@@ -157,6 +157,16 @@ namespace DeepSpacePawn
         {
             try
             {
+                DspCharacters.RegisterProfile(new DspCharacterProfile
+                {
+                    Id = SirenDef.Id,
+                    DisplayName = DisplayName,
+                    ShortName = SirenDef.ShortName,
+                    StateKey = StateKey,
+                    ClientIds = new[] { BuyClientId, SellClientId },
+                    PortraitTextures = DspCharacters.SameNamePortraits(SpriteNeutral, SpriteHappy, SpriteSad, SpriteAfraid),
+                    RandomVisitDispatcher = (mgr, day) => TryRandomVisit(mgr as StoreClientManager, day),
+                });
                 // 买家一套台词
                 DspExpressions.Register(new DspExpressionSet
                 {
@@ -358,123 +368,24 @@ namespace DeepSpacePawn
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
-            Dialogue last = null;
-            string[] intro = Pick(SellIntroSets);
-            last = c.mainDialogue.SetText(DisplayName, intro[0]);
-            for (int i = 1; i < intro.Length; i++)
-                last = last.NextDialogue().SetText(DisplayName, intro[i]);
-
-            c.AddBasicDialog();
-
-            // 同上：先让 AddBasicDialog 跑完，再覆盖成她自己的台词；allDone 要自带"说完就离开"。
-            c.acceptDealDialogue = new Dialogue().SetText(DisplayName, Pick(SellDealLines));
-            c.allDoneDialogue = new Dialogue()
-                .SetText(DisplayName, Pick(SellEmptyLeaveLines))
-                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
-            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
-
-            // 上货：换代清出来的净水设备。走 DspStock.Place，放不下会走溢出链而不是被静默销毁。
-            OnceGate stockGate = new OnceGate();
-            Action stock = () => StockPurifiers(stockGate);
-            c.OnArrival = (Action)Delegate.Combine(c.OnArrival, stock);
-            c.mainDialogue.startAction = (Action)Delegate.Combine(c.mainDialogue.startAction, stock);
-            last.endAction = (Action)Delegate.Combine(last.endAction, stock);
-
-            c.CompleteClientCreation();
-            DspExpressions.AttachClient(c);
+            Dialogue last = DspVisitorKit.AppendIntroLines(c, DisplayName, DspVisitorKit.PickSet(SellIntroSets));
+            DspVisitorKit.BindStockOnce(c, last, () =>
+                DspVisitorKit.StockFromPools("siren purifier", new[] { PurifierPool }, SellItemMin, SellItemMax));
+            DspVisitorKit.FinalizeVisitor(c, DisplayName, Pick(SellDealLines), Pick(SellEmptyLeaveLines));
             return c;
-        }
-
-        private static void StockPurifiers(OnceGate gate)
-        {
-            if (gate == null || gate.TryEnter() == false) return;
-            DspStock.ResetCounters();
-            try
-            {
-                int n = UnityEngine.Random.Range(SellItemMin, SellItemMax + 1);
-                List<string> picked = new List<string>();
-                for (int i = 0; i < n; i++)
-                {
-                    string id = PickUnusedId(picked);
-                    if (id == null) break;
-                    GameItem it = null;
-                    try { it = DirectoryMaster.Item(id); }
-                    catch (Exception e) { DspLog.Warn("siren item lookup failed: " + id + " " + e.Message); }
-                    if (it == null) continue;
-                    DspStock.Place(it, "siren purifier: " + id, owned: false);
-                    picked.Add(id);
-                }
-                DspLog.Info("siren stocking " + picked.Count + " purifiers -> " + DspStock.Summary());
-            }
-            catch (Exception e) { DspLog.Error("siren StockPurifiers failed", e); }
-        }
-
-        /// <summary>从池子里挑一件本轮还没上过的货；连着抽不中新的就收手（别把柜台塞满同款）。</summary>
-        private static string PickUnusedId(List<string> used)
-        {
-            for (int attempt = 0; attempt < 12; attempt++)
-            {
-                string id = PurifierPool[UnityEngine.Random.Range(0, PurifierPool.Length)];
-                if (!used.Contains(id)) return id;
-            }
-            return null;
         }
 
         // ================================================================ 随机出场
 
-        /// <summary>
-        /// 每天开店时调用：掷骰子决定她今天来不来，来了随机挑买家或卖家形态。
-        /// 与芙蕾雅剧情线、枪证门槛无关；一天最多一次。
-        /// </summary>
         internal static bool TryRandomVisit(StoreClientManager manager, int day)
         {
-            try
-            {
-                if (manager == null) return false;
-                if (day < 2) return false;
-                if (LastVisitDay() == day) return false;
-                if (!RNG.Roll(VisitChancePercent)) return false;
-
-                bool asSeller = RNG.Roll(45);
-                string id = asSeller ? SellClientId : BuyClientId;
-                StoreClient c = StoreClientListDict.CreateStoreClient(id);
-                if (c == null)
-                {
-                    DspLog.Warn("siren factory returned null: " + id);
-                    return false;
-                }
-                manager.AddClient(c);
-                SetLastVisitDay(day);
-                DspLog.Info("siren visiting day " + day + " as " + (asSeller ? "seller" : "buyer"));
-                return true;
-            }
-            catch (Exception e)
-            {
-                DspLog.Error("siren TryRandomVisit failed", e);
-                return false;
-            }
+            return DspVisitorKit.TryRandomVisit(
+                manager, day, StateKey, minDay: 2,
+                visitChancePercent: VisitChancePercent, sellerChancePercent: 45,
+                buyClientId: BuyClientId, sellClientId: SellClientId, logName: "siren");
         }
 
-        // ================================================================ 状态
-
-        private static int LastVisitDay() => DspHost.ReadLastVisitDay(StateKey);
-
-        private static void SetLastVisitDay(int day) => DspHost.WriteLastVisitDay(StateKey, day);
-
-        private static string Pick(string[] lines)
-        {
-            if (lines == null || lines.Length == 0) return null;
-            int i = RNG.GetRandomInt(0, lines.Length - 1);
-            if (i < 0 || i >= lines.Length) i = 0;
-            return lines[i];
-        }
-
-        private static string[] Pick(string[][] sets)
-        {
-            if (sets == null || sets.Length == 0) return new[] { "……" };
-            int i = RNG.GetRandomInt(0, sets.Length - 1);
-            if (i < 0 || i >= sets.Length) i = 0;
-            return sets[i];
-        }
+        private static string Pick(string[] lines) => DspVisitorKit.Pick(lines);
+        private static string[] Pick(string[][] sets) => DspVisitorKit.PickSet(sets);
     }
 }

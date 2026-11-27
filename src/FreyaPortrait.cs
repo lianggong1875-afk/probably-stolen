@@ -45,11 +45,10 @@ namespace DeepSpacePawn
         private static readonly HashSet<string> _registeredKeys = new HashSet<string>();
         private static readonly Dictionary<string, Sprite> _spriteCache = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
-        /// <summary>由 spriteKey 反查 Textures 下的贴图名（芙蕾雅 spriteKey != textureKey）。</summary>
+        /// <summary>由 spriteKey 反查 Textures 下的贴图名（查 DspCharacters 单一事实源）。</summary>
         internal static string TextureKeyFor(string spriteKey)
         {
-            if (spriteKey == SpriteKey) return TextureKey;
-            return spriteKey;
+            return DspCharacters.TextureKeyFor(spriteKey);
         }
 
         /// <summary>热重载/停用准备阶段：作废标记并释放缓存的 Sprite 对象。</summary>
@@ -307,15 +306,10 @@ namespace DeepSpacePawn
             }
         }
 
-        /// <summary>本模组注册的立绘 key（快速过滤，避免高频调用上的额外开销）。</summary>
+        /// <summary>本模组注册的全部立绘 key（由 DspCharacters 单一事实源自动驱动，加新角色无需手改此处）。</summary>
         private static bool IsOurPortraitKey(string key)
         {
-            if (string.IsNullOrEmpty(key)) return false;
-            char c = key[0];
-            if (c == 'f') return key == DspPortrait.SpriteKey;
-            if (c == 's') return key.StartsWith("shuangluoluo_", StringComparison.Ordinal)
-                              || key.StartsWith("siren_", StringComparison.Ordinal);
-            return false;
+            return DspCharacters.IsPortraitKey(key);
         }
 
         /// <summary>

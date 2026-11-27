@@ -150,6 +150,16 @@ namespace DeepSpacePawn
         {
             try
             {
+                DspCharacters.RegisterProfile(new DspCharacterProfile
+                {
+                    Id = ShuangluoluoDef.Id,
+                    DisplayName = DisplayName,
+                    ShortName = ShuangluoluoDef.ShortName,
+                    StateKey = StateKey,
+                    ClientIds = new[] { BuyClientId, SellClientId },
+                    PortraitTextures = DspCharacters.SameNamePortraits(SpriteNeutral, SpriteHappy, SpriteSad, SpriteAfraid),
+                    RandomVisitDispatcher = (mgr, day) => TryRandomVisit(mgr as StoreClientManager, day),
+                });
                 DspExpressions.Register(new DspExpressionSet
                 {
                     Name = DisplayName,
@@ -273,122 +283,30 @@ namespace DeepSpacePawn
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, ThreatLine);
 
             Dialogue last = SayIntro(c, SellIntroSets);
-            c.AddBasicDialog();
-
-            // 同上：allDoneDialogue 要自带"说完就离开"，否则她卖完货不会自动退场。
-            c.acceptDealDialogue = new Dialogue().SetText(DisplayName, DealLine);
-            c.allDoneDialogue = new Dialogue()
-                .SetText(DisplayName, EmptyLeaveLine)
-                .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
-            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
-
-            // 上货：整堆杂货。走 DspStock.Place，放不下会走溢出链而不是被静默销毁。
-            OnceGate stockGate = new OnceGate();
-            Action stock = () => StockJunk(stockGate);
-            c.OnArrival = (Action)Delegate.Combine(c.OnArrival, stock);
-            c.mainDialogue.startAction = (Action)Delegate.Combine(c.mainDialogue.startAction, stock);
-            last.endAction = (Action)Delegate.Combine(last.endAction, stock);
-
-            c.CompleteClientCreation();
-            DspExpressions.AttachClient(c);
+            DspVisitorKit.BindStockOnce(c, last, () =>
+                DspVisitorKit.StockFromPools("shuangluoluo junk", SellPools, SellItemMin, SellItemMax));
+            DspVisitorKit.FinalizeVisitor(c, DisplayName, DealLine, EmptyLeaveLine);
             return c;
-        }
-
-        private static void StockJunk(OnceGate gate)
-        {
-            if (gate == null || gate.TryEnter() == false) return;
-            DspStock.ResetCounters();
-            try
-            {
-                int n = UnityEngine.Random.Range(SellItemMin, SellItemMax + 1);
-                List<string> picked = new List<string>();
-                for (int i = 0; i < n; i++)
-                {
-                    // 每次随机挑一个类别，再在该类别里随机挑一件 —— 这样"杂货堆"的观感才对。
-                    // 同一轮不重复上同一款，否则柜台会摆出一排一样的香水。
-                    string id = PickUnusedId(picked);
-                    if (id == null) break;
-                    GameItem it = null;
-                    try { it = DirectoryMaster.Item(id); }
-                    catch (Exception e) { DspLog.Warn("shuangluoluo item lookup failed: " + id + " " + e.Message); }
-                    if (it == null) continue;
-                    DspStock.Place(it, "shuangluoluo junk: " + id, owned: false);
-                    picked.Add(id);
-                }
-                DspLog.Info("shuangluoluo stocking " + picked.Count + " items -> " + DspStock.Summary());
-            }
-            catch (Exception e) { DspLog.Error("shuangluoluo StockJunk failed", e); }
-        }
-
-        /// <summary>从池子里挑一件本轮还没上过的货；连着抽不中新的就收手（别把柜台塞满同款）。</summary>
-        private static string PickUnusedId(List<string> used)
-        {
-            for (int attempt = 0; attempt < 12; attempt++)
-            {
-                string[] pool = SellPools[UnityEngine.Random.Range(0, SellPools.Length)];
-                string id = pool[UnityEngine.Random.Range(0, pool.Length)];
-                if (!used.Contains(id)) return id;
-            }
-            return null;
         }
 
         // ================================================================ 开场白
 
-        /// <summary>
-        /// 铺开场白：专属池 + 通用池 混在一起抽，所以买卖两种形态都可能抽到"隐藏商店"那一组。
-        /// </summary>
         private static Dialogue SayIntro(StoreClient c, string[][] ownSets)
         {
             List<string[]> pool = new List<string[]>();
             if (ownSets != null) pool.AddRange(ownSets);
             pool.AddRange(CommonIntroSets);
-
-            string[] lines = pool[RNG.GetRandomInt(0, pool.Count - 1)];
-            Dialogue cur = c.mainDialogue.SetText(DisplayName, lines[0]);
-            for (int i = 1; i < lines.Length; i++)
-                cur = cur.NextDialogue().SetText(DisplayName, lines[i]);
-            return cur;
+            return DspVisitorKit.AppendIntroLines(c, DisplayName, DspVisitorKit.PickSet(pool.ToArray()));
         }
 
         // ================================================================ 随机出场
 
-        /// <summary>
-        /// 每天开店时调用：掷骰子决定她今天来不来，来了就随机挑买家或卖家形态。
-        /// 与芙蕾雅的剧情线、枪证门槛完全无关。
-        /// </summary>
         internal static bool TryRandomVisit(StoreClientManager manager, int day)
         {
-            try
-            {
-                if (manager == null) return false;
-                if (day < 2) return false;                       // 头两天不打扰玩家
-                if (LastVisitDay() == day) return false;         // 一天最多一次
-                if (!RNG.Roll(VisitChancePercent)) return false;
-
-                bool asSeller = RNG.Roll(40);                    // 四成概率来卖东西
-                string id = asSeller ? SellClientId : BuyClientId;
-                StoreClient c = StoreClientListDict.CreateStoreClient(id);
-                if (c == null)
-                {
-                    DspLog.Warn("shuangluoluo factory returned null: " + id);
-                    return false;
-                }
-                manager.AddClient(c);
-                SetLastVisitDay(day);
-                DspLog.Info("shuangluoluo visiting day " + day + " as " + (asSeller ? "seller" : "buyer"));
-                return true;
-            }
-            catch (Exception e)
-            {
-                DspLog.Error("shuangluoluo TryRandomVisit failed", e);
-                return false;
-            }
+            return DspVisitorKit.TryRandomVisit(
+                manager, day, StateKey, minDay: 2,
+                visitChancePercent: VisitChancePercent, sellerChancePercent: 40,
+                buyClientId: BuyClientId, sellClientId: SellClientId, logName: "shuangluoluo");
         }
-
-        // ================================================================ 状态
-
-        private static int LastVisitDay() => DspHost.ReadLastVisitDay(StateKey);
-
-        private static void SetLastVisitDay(int day) => DspHost.WriteLastVisitDay(StateKey, day);
     }
 }

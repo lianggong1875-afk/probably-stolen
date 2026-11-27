@@ -4,136 +4,139 @@ using System.Collections.Generic;
 namespace DeepSpacePawn
 {
     /// <summary>
-    /// 芙蕾雅的持久状态。
-    ///
-    /// 存储位置：PlayerStore.itemDisplayNameCache —— 原版 public Dictionary&lt;string,string&gt;，
-    /// 会被 ES3 一起写进存档。不用新增存档字段，不碰存档结构，
-    /// 卸载模组后残留的只是一条用不到的键。
-    ///
-    /// 格式：竖线分隔。
-    ///   · 纯标记     met_story
-    ///   · 带值       story_step=3   stepday=12
-    /// Has() 只匹配纯标记，GetValue() 只读 k=v，互不干扰。
+    /// 多角色持久状态存取（默认键 __freya_state__，新角色可传独立 stateKey 隔离存取）。
+    /// 存储位置：PlayerStore.itemDisplayNameCache（ES3 原生字典，不改存档结构）。
+    /// 格式：竖线分隔：纯标记 `met_story` + 键值 `story_step=3`。
     /// </summary>
     internal static class DspState
     {
-        private const string Key = "__freya_state__";
-
+        internal const string DefaultKey = "__freya_state__";
         internal const string FlagMetStory = "met_story";
 
-        /// <summary>
-        /// 每次都从 itemDisplayNameCache 现读，不做进程内缓存。
-        ///
-        /// 曾经用缓存，结果被外部写入打穿：开发探针直接改字典时，模组还在用旧值，
-        /// 于是"我明明把 step 设成 1 了，它却按 step=3 继续往前走"。缓存省下的是一次
-        /// 字典查找，代价却是一整类难查的时序 bug，不值得。
-        /// </summary>
-        internal static string Read()
+        // ---- 兼容既有调用（默认 __freya_state__）----
+        internal static string Read() => Read(DefaultKey);
+        internal static bool Has(string flag) => Has(DefaultKey, flag);
+        internal static void Set(string flag) => Set(DefaultKey, flag);
+        internal static void Clear(string flag) => Clear(DefaultKey, flag);
+        internal static void SetValue(string key, int value) => SetValue(DefaultKey, key, value);
+        internal static int GetValue(string key, int fallback) => GetValue(DefaultKey, key, fallback);
+
+        // ---- 多角色按 stateKey 隔离存取 ----
+        internal static string Read(string stateKey)
         {
+            if (string.IsNullOrEmpty(stateKey)) return "";
             PlayerStore store = DspHost.Store;
             if (store != null && store.itemDisplayNameCache != null &&
-                store.itemDisplayNameCache.TryGetValue(Key, out string value))
+                store.itemDisplayNameCache.TryGetValue(stateKey, out string value))
             {
                 return value ?? "";
             }
             return "";
         }
 
-        internal static bool Has(string flag)
+        internal static bool Has(string stateKey, string flag) => HasInRaw(Read(stateKey), flag);
+
+        internal static void Set(string stateKey, string flag)
         {
-            string s = Read();
-            if (string.IsNullOrEmpty(s) || string.IsNullOrEmpty(flag)) return false;
-            foreach (string part in s.Split('|'))
+            if (string.IsNullOrEmpty(stateKey) || string.IsNullOrEmpty(flag)) return;
+            try
+            {
+                string next = SetInRaw(Read(stateKey), flag);
+                Write(stateKey, next);
+            }
+            catch (Exception e) { DspLog.Error("state write failed (" + stateKey + ")", e); }
+        }
+
+        internal static void Clear(string stateKey, string flag)
+        {
+            if (string.IsNullOrEmpty(stateKey) || string.IsNullOrEmpty(flag)) return;
+            try
+            {
+                string cur = Read(stateKey);
+                string next = ClearInRaw(cur, flag);
+                if (next != cur)
+                {
+                    Write(stateKey, next);
+                    DspLog.Info("state cleared flag: " + stateKey + "/" + flag);
+                }
+            }
+            catch (Exception e) { DspLog.Error("state clear failed (" + stateKey + ")", e); }
+        }
+
+        internal static void SetValue(string stateKey, string key, int value)
+        {
+            if (string.IsNullOrEmpty(stateKey) || string.IsNullOrEmpty(key)) return;
+            try
+            {
+                Write(stateKey, SetValueInRaw(Read(stateKey), key, value));
+            }
+            catch (Exception e) { DspLog.Error("state SetValue failed (" + stateKey + "/" + key + ")", e); }
+        }
+
+        internal static int GetValue(string stateKey, string key, int fallback) =>
+            GetValueInRaw(Read(stateKey), key, fallback);
+
+        private static void Write(string stateKey, string value)
+        {
+            PlayerStore store = DspHost.Store;
+            if (store == null || store.itemDisplayNameCache == null) return;
+            store.itemDisplayNameCache[stateKey] = value ?? "";
+        }
+
+        // ---- 纯字符串编解码（零宿主依赖，供离线单测直测）----
+        internal static bool HasInRaw(string raw, string flag)
+        {
+            if (string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(flag)) return false;
+            foreach (string part in raw.Split('|'))
                 if (part == flag) return true;
             return false;
         }
 
-        internal static void Set(string flag)
+        internal static string SetInRaw(string raw, string flag)
         {
-            if (string.IsNullOrEmpty(flag)) return;
-            try
-            {
-                if (Has(flag)) return;
-                string s = Read();
-                string next = string.IsNullOrEmpty(s) ? flag : s + "|" + flag;
-                Write(next);
-            }
-            catch (Exception e)
-            {
-                DspLog.Error("state write failed", e);
-            }
+            if (string.IsNullOrEmpty(flag) || HasInRaw(raw, flag)) return raw ?? "";
+            return string.IsNullOrEmpty(raw) ? flag : raw + "|" + flag;
         }
 
-        /// <summary>清掉一个标记（例如外勤派送订单已签收）。</summary>
-        internal static void Clear(string flag)
+        internal static string ClearInRaw(string raw, string flag)
         {
-            if (string.IsNullOrEmpty(flag)) return;
-            try
-            {
-                string s = Read();
-                bool had = false;
-                foreach (string part in s.Split('|'))
-                    if (!string.IsNullOrEmpty(part) && part == flag) { had = true; break; }
-                if (!had) return;
-
-                List<string> keep = new List<string>();
-                foreach (string part in s.Split('|'))
-                    if (!string.IsNullOrEmpty(part) && part != flag) keep.Add(part);
-                Write(string.Join("|", keep.ToArray()));
-                DspLog.Info("state cleared flag: " + flag);
-            }
-            catch (Exception e) { DspLog.Error("state clear failed", e); }
+            if (string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(flag) || !HasInRaw(raw, flag)) return raw ?? "";
+            List<string> keep = new List<string>();
+            foreach (string part in raw.Split('|'))
+                if (!string.IsNullOrEmpty(part) && part != flag) keep.Add(part);
+            return string.Join("|", keep.ToArray());
         }
 
-        // ------------------------------------------------------------ 带值条目
-
-        /// <summary>写一个 k=v 数值；同名旧值会被替换掉。</summary>
-        internal static void SetValue(string key, int value)
+        internal static string SetValueInRaw(string raw, string key, int value)
         {
-            if (string.IsNullOrEmpty(key)) return;
-            try
+            if (string.IsNullOrEmpty(key)) return raw ?? "";
+            string prefix = key + "=";
+            List<string> keep = new List<string>();
+            if (!string.IsNullOrEmpty(raw))
             {
-                string s = Read();
-                string prefix = key + "=";
-                List<string> keep = new List<string>();
-                foreach (string part in s.Split('|'))
+                foreach (string part in raw.Split('|'))
                 {
                     if (string.IsNullOrEmpty(part)) continue;
                     if (part.StartsWith(prefix, StringComparison.Ordinal)) continue;
                     keep.Add(part);
                 }
-                keep.Add(prefix + value);
-                Write(string.Join("|", keep.ToArray()));
             }
-            catch (Exception e) { DspLog.Error("state SetValue failed (" + key + ")", e); }
+            keep.Add(prefix + value);
+            return string.Join("|", keep.ToArray());
         }
 
-        internal static int GetValue(string key, int fallback)
+        internal static int GetValueInRaw(string raw, string key, int fallback)
         {
-            if (string.IsNullOrEmpty(key)) return fallback;
-            string s = Read();
-            if (string.IsNullOrEmpty(s)) return fallback;
-            foreach (string part in s.Split('|'))
+            if (string.IsNullOrEmpty(raw) || string.IsNullOrEmpty(key)) return fallback;
+            foreach (string part in raw.Split('|'))
             {
                 int eq = part.IndexOf('=');
-                if (eq <= 0) continue;
-                if (string.CompareOrdinal(part, 0, key, 0, eq) != 0 || eq != key.Length) continue;
+                if (eq <= 0 || eq != key.Length) continue;
+                if (string.CompareOrdinal(part, 0, key, 0, eq) != 0) continue;
                 int v;
                 if (int.TryParse(part.Substring(eq + 1), out v)) return v;
             }
             return fallback;
-        }
-
-        private static void Write(string next)
-        {
-            PlayerStore store = DspHost.Store;
-            if (store == null || store.itemDisplayNameCache == null)
-            {
-                DspLog.Warn("state write skipped: PlayerStore not ready");
-                return;
-            }
-            store.itemDisplayNameCache[Key] = next;
-            DspLog.Info("state = " + (string.IsNullOrEmpty(next) ? "(empty)" : next));
         }
     }
 }

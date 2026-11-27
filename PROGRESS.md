@@ -10,24 +10,18 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（25 源文件，`.csproj`） | `3AC2C50253A5F561BFD23C31ECC5994AE5447C3BF387B4D714805025DCD0D64F` | 0 警告 0 错误；`freya-integrity`(89) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `3AC2C50253A5F561BFD23C31ECC5994AE5447C3BF387B4D714805025DCD0D64F` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
+| **最新开发版** | `build\latest`（26 源文件，`.csproj`） | `886ED75C6D5972019CAB4A28CA49DE20215A7AC1589A44C63BB8FFCC4B077BA0` | 0 警告 0 错误；`freya-integrity`(96) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `886ED75C6D5972019CAB4A28CA49DE20215A7AC1589A44C63BB8FFCC4B077BA0` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
 | **最新工坊线上版** | v0.7.5（r4，`3846263756`，2026-11-27） | `ED10F188...`（见归档） | Slot 1 真机立绘清晰度 + 塞壬验水 + 剧情离场实测通过 |
 
-## 1. 本轮改动（2026-11-28，阶段 3 `fix/freya-p0-audit-fixes`，尚未真机复验）
+## 1. 本轮改动（2026-11-28，阶段 3–4 已收口，尚未真机复验）
 
-按全面代码审查清单一次性清零 7 项 P0 缺陷 + 37 处 Patch 显式签名/优先级 + 卸载安全加固：
-- **状态与玩法 P0 止血**：
-  - `FreyaExpressions`：瞬态复位迁至 `OnArrival`（修同日多客串态）、补 `ResetSessionState()`、补 `onItemSold` 首件笑脸、`ExitShootingMode` 保留成交高兴态、`BuildFarewell` 延迟遣散前校验目标客户一致；
-  - `FreyaStock`：`owned == false` 溢流仅允许回退至 `backInvinvElement`（严禁走 `EmporiumTryAdd` 污染玩家背包/展柜）；
-  - `FreyaGunOrder`：修复 `TryAcceptAllMid(...) <= 0` 倒置判断为 `> 0`；
-  - `FreyaStory`：`story_step` 改为在客户实际 `OnDismiss` 时推进（提前打烊不再永久丢失 B5/B7 孤品 `freya_verdict`），并加内存 `_queuedDay` 防同日重排；
-  - 消除 2 处文案禁词“风头”（`FreyaStory.cs`、`FreyaPhone.cs`），伞萝萝补齐违禁品拒收台词；
-- **立绘、显存与卸载安全**：
-  - `FreyaPortrait`：修复 `SpriteDict.GetSprite` 自愈芙蕾雅时 `TextureKey != SpriteKey` 导致的自愈落空；新增 `_spriteCache` O(1) 缓存自愈；重建无 mipmap 纹理后显式 `Destroy(source)` 消除 ~80MB 原生显存泄漏；`ForceReload()` 强制重建全部 9 张立绘；
-  - `FreyaModCore` & `FreyaLocalization`：`OnDisable` 对称复位 `_registered` 并清理瞬态；读档补调 `FreyaWeapons.EnsureRegisteredInLiveDirectory()`；新增 `SaveGame`/`InitialSave` Prefix+Finalizer 写盘剥离自定义 `StoreService`/`StorePhoneClient`（状态回存 `DspState`），保证卸载零幽灵扣款与电话簿损坏；
-  - 全部 37 处 `[HarmonyPatch]` 补齐显式 `new Type[]` 参数表与 `[HarmonyPriority]`（含 `StoreUIManager.Update` 与电玩定序）；
-- **工程与回归**：新增 `DeepSpacePawn.csproj` 与 `tests/integrity/` 离线不变量套件（角色表、manifest、Books、9 张立绘声明、全源码文案红线、全 Patch 显式参数表）。
+- **阶段 4（`feat/freya-character-extension-api`）**：
+  - `FreyaCharacter.cs` 升级为 `DspCharacterProfile` 声明式自注册单一事实源，自动驱动 `IsOurs` / `IsOursPhone` / `IsOursService` / `IsPortraitKey` / `TextureKeyFor` 与 `DispatchRandomVisitors`；
+  - 新增深模块 `src/DspVisitorKit.cs`（140 行）收拢散客每日抽签、卖家去重加权发池、基础对话与离场留白收尾，`Shuangluoluo.cs` 与 `Siren.cs` 净删 180+ 行重复样板；
+  - `FreyaState.cs` 新增多角色 `stateKey` 隔离重载与零宿主依赖纯编解码帮手；
+  - `FreyaPortrait.cs` 与 `FreyaModCore.cs` 完全委托 `DspCharacters`，新角色接入无需再手改立绘自愈前缀与排客入口；同步重写 [docs/EXTENDING.md](docs/EXTENDING.md)。
+- **阶段 3（`fix/freya-p0-audit-fixes`）**：清零 7 项 P0 缺陷、全部 38 处 Patch 显式 `Type[]` 与优先级、`SaveGame`/`InitialSave` 写盘剥离卸载安全、立绘 `_spriteCache` + 旧纹理销毁、归档 v0.7.0–v0.7.5 历史。
 - 踩坑沉淀见 [07-踩坑台账.md](../共享开发/模组制作经验库/07-踩坑台账.md)；**未做真机复验**（门禁 1–4 离线全绿）。
 
 ## 2. 工坊发布索引

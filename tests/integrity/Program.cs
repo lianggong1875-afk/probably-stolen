@@ -52,7 +52,27 @@ internal static class Entry
         Check(DspCharacters.IsOursPhone(FreyaDef.PhoneNumber), "characters.phone.ours");
         Check(!DspCharacters.IsOursPhone(7699L), "characters.phone.notArcade");
         Check(DspCharacters.IsOursService(FreyaDef.ServiceId), "characters.service.ours");
+        Check(DspCharacters.IsPortraitKey(FreyaDef.SpriteKey), "characters.portrait.freya");
+        Check(DspCharacters.TextureKeyFor(FreyaDef.SpriteKey) == FreyaDef.TextureKey, "characters.portrait.freyaTexMap");
+        Check(DspCharacters.IsPortraitKey("siren_happy") && DspCharacters.TextureKeyFor("siren_happy") == "siren_happy", "characters.portrait.siren");
         Check(!string.IsNullOrWhiteSpace(FreyaDef.CardBody) && FreyaDef.CardBody.Contains(FreyaDef.PhoneNumber.ToString()), "characters.cardBody");
+
+        // 动态角色自注册扩展性实测（验证新角色无需改核心判断表即可被 IsOurs/IsPortraitKey/IsOursPhone/IsOursService 识别）
+        DspCharacters.RegisterProfile(new DspCharacterProfile
+        {
+            Id = "test_guest",
+            DisplayName = "测试访客",
+            ShortName = "测试",
+            StateKey = "__test_guest_state__",
+            ClientIds = new[] { "test_guest_buy" },
+            PhoneNumber = 9991L,
+            ServiceId = "TEST_GUEST_SVC",
+            PortraitTextures = DspCharacters.SameNamePortraits("test_guest_portrait"),
+        });
+        Check(DspCharacters.IsOurs("test_guest_buy"), "ext.dynamicProfile.isOurs");
+        Check(DspCharacters.IsOursPhone(9991L), "ext.dynamicProfile.phone");
+        Check(DspCharacters.IsOursService("TEST_GUEST_SVC"), "ext.dynamicProfile.service");
+        Check(DspCharacters.IsPortraitKey("test_guest_portrait"), "ext.dynamicProfile.portrait");
 
         // 客户 ID 全局唯一性
         var seenClients = new HashSet<string>(StringComparer.Ordinal);
