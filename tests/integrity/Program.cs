@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using DeepSpacePawn;
+
+internal static class Entry
+{
+    private static int _pass;
+    private static int _fail;
+
+    private static readonly string[] ForbiddenWords =
+    {
+        "上秤", "压柜", "收执", "风头", "掌眼", "告辞", "品质模组", "稀有度"
+    };
+
+    private static void Check(bool cond, string name, string detail = null)
+    {
+        if (cond)
+        {
+            _pass++;
+        }
+        else
+        {
+            _fail++;
+            Console.WriteLine("FAIL " + name + (string.IsNullOrEmpty(detail) ? "" : " :: " + detail));
+        }
+    }
+
+    private static bool HasUtf8Bom(string path)
+    {
+        byte[] b = File.ReadAllBytes(path);
+        return b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF;
+    }
+
+    private static int Main(string[] args)
+    {
+        string projectDir = args.Length > 0 ? args[0] : Directory.GetCurrentDirectory();
+
+        // 1. 角色注册表不变量
+        Check(DspCharacters.AllIds.Length >= 3, "characters.count", "actual=" + DspCharacters.AllIds.Length);
+        Check(DspCharacters.IsSelf("freya_story"), "characters.freya.isSelf");
+        Check(!DspCharacters.IsSelf("freya_courier"), "characters.attendant.notSelf");
+        Check(DspCharacters.IsAttendant("freya_courier"), "characters.attendant.isAttendant");
+        Check(DspCharacters.IsAttendant("freya_arms_connoisseur"), "characters.connoisseur.isAttendant");
+        Check(DspCharacters.IsOurs("shuangluoluo_buy") && DspCharacters.IsOurs("shuangluoluo_sell"), "characters.shuangluoluo.isOurs");
+        Check(DspCharacters.IsOurs("siren_buy") && DspCharacters.IsOurs("siren_sell"), "characters.siren.isOurs");
+        Check(!DspCharacters.IsOurs("vanilla_customer"), "characters.vanilla.notOurs");
+        Check(DspCharacters.IsOursPhone(FreyaDef.PhoneNumber), "characters.phone.ours");
+        Check(!DspCharacters.IsOursPhone(7699L), "characters.phone.notArcade");
+        Check(DspCharacters.IsOursService(FreyaDef.ServiceId), "characters.service.ours");
+        Check(!string.IsNullOrWhiteSpace(FreyaDef.CardBody) && FreyaDef.CardBody.Contains(FreyaDef.PhoneNumber.ToString()), "characters.cardBody");
+
+        // 客户 ID 全局唯一性
+        var seenClients = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string id in FreyaDef.SelfClientIds) Check(seenClients.Add(id), "clientId.unique." + id);
+        foreach (string id in FreyaDef.AttendantClientIds) Check(seenClients.Add(id), "clientId.unique." + id);
+        foreach (string id in ShuangluoluoDef.ClientIds) Check(seenClients.Add(id), "clientId.unique." + id);
+        foreach (string id in SirenDef.ClientIds) Check(seenClients.Add(id), "clientId.unique." + id);
+
+        // 2. manifest.xml 合法性与零能力
+        string manifestPath = Path.Combine(projectDir, "manifest.xml");
+        Check(File.Exists(manifestPath), "manifest.exists");
+        if (File.Exists(manifestPath))
+        {
+            Check(!HasUtf8Bom(manifestPath), "manifest.noBom");
+            XDocument doc = XDocument.Load(manifestPath);
+            XElement root = doc.Root;
+            Check(root != null && root.Name == "Manifest", "manifest.root");
+            string modId = root?.Element("ID")?.Value?.Trim();
+            Check(modId == FreyaDef.ModId, "manifest.idMatchesDef", "manifest=" + modId);
+            string ver = root?.Element("ModVersion")?.Value?.Trim();
+            Check(!string.IsNullOrEmpty(ver) && Regex.IsMatch(ver, @"^\d+\.\d+\.\d+"), "manifest.versionFormat", ver);
+            XElement caps = root?.Element("Capabilities");
+            Check(caps == null || !caps.HasElements, "manifest.zeroCapabilities");
+            string desc = root?.Element("Description")?.Value ?? "";
+            foreach (string w in ForbiddenWords)
+                Check(!desc.Contains(w), "manifest.desc.noForbidden." + w);
+        }
+
+        // 3. Books/*.json 合法 JSON、无 BOM、无违禁词
+        string booksDir = Path.Combine(projectDir, "Books");
+        string[] expectedBooks = { "business_card.json", "zeus_briefing.json" };
+        foreach (string bf in expectedBooks)
+        {
+            string bp = Path.Combine(booksDir, bf);
+            Check(File.Exists(bp), "books.exists." + bf);
+            if (!File.Exists(bp)) continue;
+            Check(!HasUtf8Bom(bp), "books.noBom." + bf);
+            string json = File.ReadAllText(bp, Encoding.UTF8);
+            bool validJson = true;
+            try { using (JsonDocument.Parse(json)) { } }
+            catch { validJson = false; }
+            Check(validJson, "books.validJson." + bf);
+            foreach (string w in ForbiddenWords)
+                Check(!json.Contains(w), "books.noForbidden." + bf + "." + w);
+        }
+
+        // 4. 立绘纹理与 DspPortraitDeclaration 静态声明一致性
+        string texDir = Path.Combine(projectDir, "Textures");
+        string[] expectedPortraits =
+        {
+            "freya_portrait",
+            "shuangluoluo_portrait", "shuangluoluo_happy", "shuangluoluo_sad", "shuangluoluo_afraid",
+            "siren_portrait", "siren_happy", "siren_sad", "siren_afraid",
+        };
+        foreach (string key in expectedPortraits)
+        {
+            string png = Path.Combine(texDir, key + ".png");
+            Check(File.Exists(png) && new FileInfo(png).Length > 1024, "texture.portrait." + key);
+        }
+
+        string declPath = Path.Combine(projectDir, "src", "DspPortraitDeclaration.cs");
+        Check(File.Exists(declPath), "portraitDecl.exists");
+        if (File.Exists(declPath))
+        {
+            string declText = File.ReadAllText(declPath, Encoding.UTF8);
+            string[] expectedSpriteKeys =
+            {
+                FreyaDef.SpriteKey,
+                "shuangluoluo_portrait", "shuangluoluo_happy", "shuangluoluo_sad", "shuangluoluo_afraid",
+                "siren_portrait", "siren_happy", "siren_sad", "siren_afraid",
+            };
+            foreach (string sk in expectedSpriteKeys)
+            {
+                bool declared = declText.Contains("spriteName = \"" + sk + "\"");
+                Check(declared, "portraitDecl.literal." + sk);
+            }
+        }
+
+        Console.WriteLine("PASS=" + _pass + " FAIL=" + _fail);
+        return _fail == 0 ? 0 : 1;
+    }
+}
