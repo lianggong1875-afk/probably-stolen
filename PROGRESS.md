@@ -32,11 +32,11 @@
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
 
-## 角色立绘清晰度与塞壬自愈修复（v0.7.5，2026-11-27，已真机验证，待确认上传工坊）
+## 角色立绘清晰度与塞壬自愈修复（v0.7.5，2026-11-27，已真机验证并发布工坊）
 
 1. **角色立绘模糊（芙蕾雅 / 伞萝萝 4 态 / 塞壬 4 态）**：冷启动 `ModLoader.LoadTexturesFromFolder` 加载 `Textures/*.png` 时带 `mipChain = true`（烤进 10~11 级 Mipmap），`FreyaPortrait.cs` 此前直接拿该贴图并设 `FilterMode.Bilinear`，GPU 缩放到柜台尺寸时直接采样低级 mip 导致整张像素风立绘糊成毛玻璃。改为纯内存零能力的 `EnsureCrispPortraitTexture`（只取 `GetPixels32(0)` 重建 `mipmap = false` + `FilterMode.Point` + `Clamp`，写回 `mod.Textures`）；Slot 1 真机召唤 `siren_sell` 前后对比截图确认清晰度彻底恢复。
 2. **补齐塞壬立绘自愈前缀**：`DspSpriteDictGetSpritePatch.IsOurPortraitKey` 此前只匹配 `freya_portrait` 与 `shuangluoluo_*`，漏掉 `siren_*`；已补齐，避免换天/读档 `SpriteDict` 重建后塞壬变回路人脸。
-3. **打包校验**：`New-ReleasePackage.ps1 -Mod Freya` v0.7.5（23 文件，`ModScanner` `Refused: False` 零能力）已打包并同步安装到本地游戏目录。
+3. **打包与上线**：`New-ReleasePackage.ps1 -Mod Freya` v0.7.5（23 文件，`ModScanner` `Refused: False` 零能力）已打包、同步安装到本地游戏目录，并公开上传到 Steam 工坊 `3846263756`。
 
 ## 塞壬水质判定与剧情客户离场（v0.7.4，2026-11-27，已真机验证）
 
@@ -165,6 +165,7 @@ PASS water_ration          actual=False
 | r1 | 2026-11-26 | 0.7.0 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9628192`（与本地包 9.2 MB 一致）、`banned=False`、封面已上传、描述 564 字 |
 | r2 | 2026-11-27 | 0.7.3 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9631264`、`banned=False`；0.7.1/0.7.2 的修复合并进这一版一起发，更新说明改成公告口吻后单独重传过一次 note |
 | r3 | 2026-11-27 | 0.7.4 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9631264`、`desc length=326`、`banned=False`；塞壬水质判定 + 芙蕾雅离场修复，两处 bug 均在 Slot 1 真机跑通后才发 |
+| r4 | 2026-11-27 | 0.7.5 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9632288`、`desc length=326`、`banned=False`；全角色像素立绘清 Mipmap 锐利化 + 塞壬自愈前缀补齐（跳过简介改写） |
 
 - 上传账号：凉宫千夏（`76561198227891812`），经本机已登录的 Steam 会话调用 `SteamUGC`，未使用任何密码或 API key。
 - 封面已按用户要求去掉卖点胶囊条，改为纯立绘 + 标题构图。
