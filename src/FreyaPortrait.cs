@@ -95,9 +95,11 @@ namespace DeepSpacePawn
                     return false;
                 }
 
-                tex.filterMode = FilterMode.Bilinear;
-                tex.wrapMode = TextureWrapMode.Clamp;
-                tex.Apply(false, false);
+                // 冷启动 ModLoader 读 Textures/*.png 会烤进 10~11 级 Mipmap；
+                // 本模组立绘全为硬边像素风，只改 filterMode 管不到 GPU 采样低级 mipmap，
+                // 缩放到柜台尺寸就会糊成毛玻璃。从 mip 0 纯内存重建无 Mipmap + Point 贴图（零文件权限）。
+                tex = EnsureCrispPortraitTexture(mod, textureKey, tex);
+                if (tex == null) return false;
 
                 // ppu 按整图高度算（与美化包一致）：世界高恒等于 TargetCharacterHeight
                 float ppu = tex.height / TargetCharacterHeight;
@@ -130,8 +132,8 @@ namespace DeepSpacePawn
                 bool trimmed = measured && bw == tex.width && bh == tex.height;
 
                 DspLog.Info(string.Format(
-                    "portrait registered: {0} ({1}x{2}, content={3}, trimmed={4}, ppu={5:0.##}, pivot=({6:0.###},{7:0.###}), world=({8:0.###}x{9:0.###}), targetHeight={10})",
-                    spriteKey, tex.width, tex.height, content, trimmed,
+                    "portrait registered: {0} ({1}x{2}, mip={3}, filter={4}, content={5}, trimmed={6}, ppu={7:0.##}, pivot=({8:0.###},{9:0.###}), world=({10:0.###}x{11:0.###}), targetHeight={12})",
+                    spriteKey, tex.width, tex.height, tex.mipmapCount, tex.filterMode, content, trimmed,
                     ppu, pivot.x, pivot.y,
                     sprite.bounds.size.x, sprite.bounds.size.y,
                     TargetCharacterHeight));
@@ -142,6 +144,46 @@ namespace DeepSpacePawn
                 DspLog.Error("portrait registration failed: " + spriteKey, e);
                 return false;
             }
+        }
+
+        /// <summary>从 mip 0 纯内存重建无 Mipmap + Point + Clamp 贴图（零文件权限）。</summary>
+        private static Texture2D EnsureCrispPortraitTexture(LoadedMod mod, string textureKey, Texture2D source)
+        {
+            if (source == null) return null;
+            if (source.mipmapCount <= 1
+                && source.filterMode == FilterMode.Point
+                && source.wrapMode == TextureWrapMode.Clamp)
+            {
+                return source;
+            }
+            try
+            {
+                int w = source.width, h = source.height;
+                if (w > 0 && h > 0)
+                {
+                    Color32[] pixels = source.GetPixels32(0);
+                    if (pixels != null && pixels.Length == w * h)
+                    {
+                        Texture2D crisp = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                        crisp.name = source.name;
+                        crisp.SetPixels32(pixels);
+                        crisp.filterMode = FilterMode.Point;
+                        crisp.wrapMode = TextureWrapMode.Clamp;
+                        crisp.Apply(false, false);
+                        if (mod != null && mod.Textures != null) mod.Textures[textureKey] = crisp;
+                        DspLog.Info("portrait rebuilt from mip0: " + textureKey + " (" + w + "x" + h + ", old mip=" + source.mipmapCount + ")");
+                        return crisp;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                DspLog.Warn("portrait rebuild from mip0 failed (" + textureKey + "): " + e.Message);
+            }
+            source.filterMode = FilterMode.Point;
+            source.wrapMode = TextureWrapMode.Clamp;
+            source.Apply(false, false);
+            return source;
         }
 
         /// <summary>某个 sprite key 是否已经注册好。</summary>
@@ -246,7 +288,8 @@ namespace DeepSpacePawn
             if (string.IsNullOrEmpty(key)) return false;
             char c = key[0];
             if (c == 'f') return key == DspPortrait.SpriteKey;
-            if (c == 's') return key.StartsWith("shuangluoluo_", StringComparison.Ordinal);
+            if (c == 's') return key.StartsWith("shuangluoluo_", StringComparison.Ordinal)
+                              || key.StartsWith("siren_", StringComparison.Ordinal);
             return false;
         }
     }

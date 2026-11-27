@@ -32,6 +32,12 @@
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
 
+## 角色立绘清晰度与塞壬自愈修复（v0.7.5，2026-11-27，已真机验证，待确认上传工坊）
+
+1. **角色立绘模糊（芙蕾雅 / 伞萝萝 4 态 / 塞壬 4 态）**：冷启动 `ModLoader.LoadTexturesFromFolder` 加载 `Textures/*.png` 时带 `mipChain = true`（烤进 10~11 级 Mipmap），`FreyaPortrait.cs` 此前直接拿该贴图并设 `FilterMode.Bilinear`，GPU 缩放到柜台尺寸时直接采样低级 mip 导致整张像素风立绘糊成毛玻璃。改为纯内存零能力的 `EnsureCrispPortraitTexture`（只取 `GetPixels32(0)` 重建 `mipmap = false` + `FilterMode.Point` + `Clamp`，写回 `mod.Textures`）；Slot 1 真机召唤 `siren_sell` 前后对比截图确认清晰度彻底恢复。
+2. **补齐塞壬立绘自愈前缀**：`DspSpriteDictGetSpritePatch.IsOurPortraitKey` 此前只匹配 `freya_portrait` 与 `shuangluoluo_*`，漏掉 `siren_*`；已补齐，避免换天/读档 `SpriteDict` 重建后塞壬变回路人脸。
+3. **打包校验**：`New-ReleasePackage.ps1 -Mod Freya` v0.7.5（23 文件，`ModScanner` `Refused: False` 零能力）已打包并同步安装到本地游戏目录。
+
 ## 塞壬水质判定与剧情客户离场（v0.7.4，2026-11-27，已真机验证）
 
 ### 一、塞壬照收铁锈水 / 沟渠水
