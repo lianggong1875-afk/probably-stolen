@@ -36,6 +36,20 @@ internal static class Entry
         return b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF;
     }
 
+    private static bool TryReadPngSize(string path, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        if (!File.Exists(path)) return false;
+        byte[] b = File.ReadAllBytes(path);
+        if (b.Length < 24) return false;
+        // PNG 魔数 89 50 4E 47 0D 0A 1A 0A + IHDR(16..23 大端宽高)
+        if (b[0] != 0x89 || b[1] != 0x50 || b[2] != 0x4E || b[3] != 0x47) return false;
+        width = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+        height = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+        return width > 0 && height > 0;
+    }
+
     private static int Main(string[] args)
     {
         string projectDir = args.Length > 0 ? args[0] : Directory.GetCurrentDirectory();
@@ -135,6 +149,39 @@ internal static class Entry
         {
             string png = Path.Combine(texDir, key + ".png");
             Check(File.Exists(png) && new FileInfo(png).Length > 1024, "texture.portrait." + key);
+        }
+
+        // 4b. 访客名片底图 (720x420) 与专属道具图标 (16px 网格整数倍) 资产完整性
+        string paperDir = Path.Combine(texDir, "Paper");
+        string[] expectedCards =
+        {
+            "shuangluoluo_card_front", "shuangluoluo_card_back",
+            "siren_card_front", "siren_card_back",
+        };
+        foreach (string key in expectedCards)
+        {
+            string png = Path.Combine(paperDir, key + ".png");
+            bool ok = TryReadPngSize(png, out int w, out int h) && w == 720 && h == 420;
+            Check(ok, "texture.paper." + key, ok ? null : "missing or not 720x420");
+        }
+
+        string itemsDir = Path.Combine(texDir, "Items");
+        string[] expectedExclusiveIcons =
+        {
+            "shuangluoluo_business_card", "siren_business_card",
+            "shuangluoluo_master_keycard",
+            "shuangluoluo_crate_sec", "shuangluoluo_crate_sec_u",
+            "shuangluoluo_crate_eng", "shuangluoluo_crate_eng_u",
+            "shuangluoluo_crate_med", "shuangluoluo_crate_med_u",
+            "shuangluoluo_crate_ser", "shuangluoluo_crate_ser_u",
+            "siren_tidal_filter",
+            "siren_chelation_tablet", "siren_chelation_tablet_box",
+        };
+        foreach (string key in expectedExclusiveIcons)
+        {
+            string png = Path.Combine(itemsDir, key + ".png");
+            bool ok = TryReadPngSize(png, out int w, out int h) && w >= 16 && h >= 16 && (w % 16 == 0) && (h % 16 == 0);
+            Check(ok, "texture.item.gridAligned." + key, ok ? null : "missing or not 16px grid-aligned");
         }
 
         string declPath = Path.Combine(projectDir, "src", "DspPortraitDeclaration.cs");

@@ -12,7 +12,7 @@
   "item": {
     "id": "shuangluoluo_business_card",
     "name": "伞萝萝的名片",
-    "description": "印着星尘与粉紫边框的随身通讯卡，背面记着伞萝萝的私人号码 7721。",
+    "description": "印着可爱猫咪徽记与星尘粉紫边框的随身通讯卡，背面记着伞萝萝的私人号码 7721。",
     "sprite": "shuangluoluo_business_card",
     "value": 0,
     "important": true
@@ -39,7 +39,7 @@
       "elements": [
         { "type": "image", "sprite": "shuangluoluo_card_back", "x": 0, "y": 0, "w": 360, "h": 210, "fit": "stretch" },
         { "type": "text", "id": "back_title", "x": 46, "y": 38, "w": 268, "h": 22, "text": "联络备注", "style": "title", "align": "center", "valign": "top", "color": "#f4b2d8", "fontSize": 11 },
-        { "type": "text", "id": "clause_1", "x": 46, "y": 68, "w": 268, "h": 34, "text": "1. 拨打 7721 约好后，我第二天就背着攒好的材料、药品和上层杂货过来清仓。", "style": "body", "align": "left", "valign": "top", "color": "#f0e4f6", "wrap": true, "fontSize": 7.5 },
+        { "type": "text", "id": "clause_1", "x": 46, "y": 68, "w": 268, "h": 34, "text": "1. 拨打 7721 约好后，我第二天就带着上层杂货、星猫非违禁清仓箱和专属万能卡过来清仓。", "style": "body", "align": "left", "valign": "top", "color": "#f0e4f6", "wrap": true, "fontSize": 7.5 },
         { "type": "text", "id": "clause_2", "x": 46, "y": 106, "w": 268, "h": 34, "text": "2. 每次清完背包要攒满一周才能凑出下一批，一周只能约一次清仓哦。", "style": "body", "align": "left", "valign": "top", "color": "#f0e4f6", "wrap": true, "fontSize": 7.5 },
         { "type": "text", "id": "clause_3", "x": 46, "y": 144, "w": 268, "h": 24, "text": "3. 展示柜摆满点心、饮料或种子的话，我路过的时候更容易被吸引进来！", "style": "body", "align": "left", "valign": "top", "color": "#d4b8e6", "wrap": true, "fontSize": 7.5 }
       ]

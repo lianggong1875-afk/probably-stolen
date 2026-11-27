@@ -314,13 +314,42 @@ namespace DeepSpacePawn
 
         private static void StockSellerItems()
         {
-            DspVisitorKit.StockFromPools("shuangluoluo junk", RegularSellPools, SellItemMin, SellItemMax);
-            // 仅在店铺吸引力达到较高档位（>= 450）时，才小概率追加 1 件高价稀有奢侈品，避免中前期买不起
-            PlayerStore store = DspHost.Store;
-            if (store != null && store.GetCurrentStoreAttractiveness() >= HighAttractivenessForRare && RNG.Roll(35))
+            // 按需求：约 30% 货物替换为伞萝萝特色非违禁清仓箱（高价值好货概率更高），
+            // 同时贩售她自己的「星猫频段万能卡」（可反复开启原版箱与清仓箱）。
+            int total = UnityEngine.Random.Range(SellItemMin, SellItemMax + 1);
+            int crateCount = Math.Max(1, (int)Math.Round(total * 0.30));
+            int regularCount = Math.Max(1, total - crateCount);
+
+            DspVisitorKit.StockFromPools("shuangluoluo junk", RegularSellPools, regularCount, regularCount);
+
+            try
             {
-                GameItem rare = DspHost.TrySpawnItem(RareLuxuryPool[0]);
-                if (rare != null) DspStock.Place(rare, "shuangluoluo rare luxury", owned: false);
+                for (int i = 0; i < crateCount; i++)
+                {
+                    GameItem crate = DspExclusiveItems.SpawnRandomFilledShuangluoluoCrate();
+                    if (crate != null) DspStock.Place(crate, "shuangluoluo crate #" + (i + 1), owned: false);
+                }
+
+                // 独特万能卡：玩家尚未持有时必带 1 张，已持有时 40% 概率再带 1 张备用/转卖
+                PlayerStore store = DspHost.Store;
+                bool ownsCard = store != null && store.IsPlayerOwnThisItem(DspExclusiveItems.IdMasterKeycard);
+                if (!ownsCard || RNG.Roll(40))
+                {
+                    DspExclusiveItems.EnsureRegisteredInLiveDirectory();
+                    GameItem card = DspHost.TrySpawnItem(DspExclusiveItems.IdMasterKeycard);
+                    if (card != null) DspStock.Place(card, "shuangluoluo master_keycard", owned: false);
+                }
+
+                // 仅在店铺吸引力达到较高档位（>= 450）时，才小概率追加 1 件高价稀有奢侈品，避免中前期买不起
+                if (store != null && store.GetCurrentStoreAttractiveness() >= HighAttractivenessForRare && RNG.Roll(35))
+                {
+                    GameItem rare = DspHost.TrySpawnItem(RareLuxuryPool[0]);
+                    if (rare != null) DspStock.Place(rare, "shuangluoluo rare luxury", owned: false);
+                }
+            }
+            catch (Exception e)
+            {
+                DspLog.Error("shuangluoluo exclusive stocking failed", e);
             }
         }
 

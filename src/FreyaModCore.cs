@@ -79,6 +79,7 @@ namespace DeepSpacePawn
                 FreyaStory.ResetRuntime();
                 DspPortrait.Invalidate();
                 FreyaWeapons.Unregister();
+                DspExclusiveItems.Unregister();
                 DspInterop.Unregister();
                 DspLocalization.Unpatch();
                 DspLog.Info("OnDisable");
@@ -90,6 +91,7 @@ namespace DeepSpacePawn
         {
             if (_registered) return;
             FreyaWeapons.Register();
+            DspExclusiveItems.Register();
             // 角色注册要在客户注册之前：客户工厂里会用到立绘 key 与表情集
             Shuangluoluo.Register();
             Siren.Register();
@@ -121,6 +123,7 @@ namespace DeepSpacePawn
                 DspExpressions.ResetSessionState();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.Unregister();
+                DspExclusiveItems.Unregister();
                 DspPortrait.Invalidate();
                 DspLocalization.Unpatch();
             }
@@ -160,6 +163,7 @@ namespace DeepSpacePawn
                 DspExpressions.ResetSessionState();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();
+                DspExclusiveItems.EnsureRegisteredInLiveDirectory();
                 // 原版 HealIntroducedAfterLoad 只补它自己那 4 条服务，自定义 id 得自己补
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
@@ -177,6 +181,7 @@ namespace DeepSpacePawn
                 DspExpressions.ResetSessionState();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();
+                DspExclusiveItems.EnsureRegisteredInLiveDirectory();
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
                 DspVisitorPhones.EnsureAllRegistered();

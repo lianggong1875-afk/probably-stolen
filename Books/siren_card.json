@@ -39,7 +39,7 @@
       "elements": [
         { "type": "image", "sprite": "siren_card_back", "x": 0, "y": 0, "w": 360, "h": 210, "fit": "stretch" },
         { "type": "text", "id": "back_title", "x": 46, "y": 38, "w": 268, "h": 22, "text": "供货说明", "style": "title", "align": "center", "valign": "top", "color": "#8de0f2", "fontSize": 11 },
-        { "type": "text", "id": "clause_1", "x": 46, "y": 68, "w": 268, "h": 34, "text": "1. 拨通 7734 预约后，次日将带齐滤水器、试纸、药片及净水设备上门。", "style": "body", "align": "left", "valign": "top", "color": "#daf0f6", "wrap": true, "fontSize": 7.5 },
+        { "type": "text", "id": "clause_1", "x": 46, "y": 68, "w": 268, "h": 34, "text": "1. 拨通 7734 预约后，次日将带齐海渊分子滤芯、重金属螯合净水片及各类净水设备上门。", "style": "body", "align": "left", "valign": "top", "color": "#daf0f6", "wrap": true, "fontSize": 7.5 },
         { "type": "text", "id": "clause_2", "x": 46, "y": 106, "w": 268, "h": 34, "text": "2. 货源调配周期为七天，冷却期内不再重复发车。", "style": "body", "align": "left", "valign": "top", "color": "#daf0f6", "wrap": true, "fontSize": 7.5 },
         { "type": "text", "id": "clause_3", "x": 46, "y": 144, "w": 268, "h": 24, "text": "3. 柜中陈列纯水或优质水时，我会顺路进店收购；浑水免谈。", "style": "body", "align": "left", "valign": "top", "color": "#9ad0df", "wrap": true, "fontSize": 7.5 }
       ]

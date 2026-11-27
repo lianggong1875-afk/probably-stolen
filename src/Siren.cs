@@ -398,16 +398,22 @@ namespace DeepSpacePawn
                 PlaceSafe(PreBuiltItemHelper.WaterFilter(), "siren water_filter #2");
                 if (RNG.Roll(50)) PlaceSafe(PreBuiltItemHelper.WaterFilter(), "siren water_filter #3");
 
-                // 2. 高级滤水器（首次必带 1 个，日常 65% 带 1 个）+ 便携净水器 1 个
+                // 2. 高级滤水器 + 塞壬专属「海渊潮汐分子滤芯」（保留周期恢复并可截留重金属）+ 便携净水器
                 if (firstMeet || RNG.Roll(65))
                     PlaceSafe(DspHost.TrySpawnItem("water_filter_adv"), "siren water_filter_adv");
+                if (firstMeet || RNG.Roll(80))
+                {
+                    DspExclusiveItems.EnsureRegisteredInLiveDirectory();
+                    PlaceSafe(DspHost.TrySpawnItem(DspExclusiveItems.IdTidalFilter), "siren siren_tidal_filter");
+                }
                 PlaceSafe(DspHost.TrySpawnItem("portable_water_purifier"), "siren portable_water_purifier");
 
-                // 3. 净水用品（整盒试纸 & 整盒净水药片，跟退休水商同款整盒装）
+                // 3. 净水用品（整盒试纸、常规净水药片盒 + 塞壬专属「海渊螯合净水片盒」吸附重金属）
                 PlaceSafe(PreBuiltItemHelper.FullWaterTestStripBox(), "siren test_strip_box #1");
                 if (RNG.Roll(50)) PlaceSafe(PreBuiltItemHelper.FullWaterTestStripBox(), "siren test_strip_box #2");
                 PlaceSafe(PreBuiltItemHelper.FullWaterPurificationTabletBox(), "siren tablet_box #1");
-                if (RNG.Roll(50)) PlaceSafe(PreBuiltItemHelper.FullWaterPurificationTabletBox(), "siren tablet_box #2");
+                PlaceSafe(DspExclusiveItems.SpawnFullChelationTabletBox(), "siren chelation_tablet_box #1");
+                if (RNG.Roll(50)) PlaceSafe(DspExclusiveItems.SpawnFullChelationTabletBox(), "siren chelation_tablet_box #2");
 
                 // 4. 储水器具 + 特色滤芯/扫描仪（随机 1 件）+ 净水设备（1 件，不再清一色全是机器）
                 string vesselId = RNG.Roll(50) ? "water_tank" : "water_pitcher";
