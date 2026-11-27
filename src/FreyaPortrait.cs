@@ -251,7 +251,7 @@ namespace DeepSpacePawn
     /// 来发现"动态提供立绘的来源"的，有了这个 patch，本模组会出现在它的来源列表里。
     /// </summary>
     [HarmonyPriority(Priority.Normal)]
-    [HarmonyAfter("mod.deepspace_arcade")]
+    [HarmonyAfter("mod.deepspace_arcade", "Lune.ProbablyExtendFramework")]
     [HarmonyPatch(typeof(SpriteDict), "GetSprite")]
     internal static class DspSpriteDictGetSpritePatch
     {
@@ -293,6 +293,40 @@ namespace DeepSpacePawn
             if (c == 's') return key.StartsWith("shuangluoluo_", StringComparison.Ordinal)
                               || key.StartsWith("siren_", StringComparison.Ordinal);
             return false;
+        }
+
+        /// <summary>
+        /// 兜底：Harmony 里 `Prefix return false` 只跳过原版方法体，**Postfix 照样执行**。
+        ///
+        /// 工坊的 Probably Extend Framework（`Lune.ProbablyExtendFramework`，裸 id）在同一个
+        /// `SpriteDict.GetSprite` 上有一个 Postfix：只要它的来源仲裁结果是 Original，就会把
+        /// `__result` 覆写成原版图 —— 那样我们刚自愈出来的立绘会被它抹掉。
+        ///
+        /// 所以这里再加一道 Priority.Low 的 Postfix 作最终确认：只要 key 是我们的，
+        /// 最终返回值就必须是我们注册的那张图，不管中间被谁改过。
+        /// </summary>
+        [HarmonyPriority(Priority.Low)]
+        private static void Postfix(string key, ref Sprite __result)
+        {
+            try
+            {
+                if (!IsOurPortraitKey(key)) return;
+                SpriteDict dict = SpriteDict.Instance;
+                if (dict == null || dict.spriteDictionary == null) return;
+
+                Sprite ours;
+                if (!dict.spriteDictionary.TryGetValue(key, out ours) || ours == null)
+                {
+                    DspPortrait.RegisterSprite(key, key);
+                    if (!dict.spriteDictionary.TryGetValue(key, out ours) || ours == null) return;
+                }
+                if (!ReferenceEquals(__result, ours))
+                {
+                    __result = ours;
+                    DspLog.Info("portrait re-asserted after external override: " + key);
+                }
+            }
+            catch (Exception e) { DspLog.Error("SpriteDict.GetSprite postfix failed", e); }
         }
     }
 }
