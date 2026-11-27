@@ -203,6 +203,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "今天就先这样，下次见。")
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             c.CompleteClientCreation();
             return c;

@@ -305,18 +305,16 @@ namespace DeepSpacePawn
         }
 
         /// <summary>
-        /// 挂一个玩家选项：点击后先跑动作（发东西/动账/记标记），
-        /// 再播芙蕾雅的回复，最后让她自己离开柜台。
+        /// 挂一个玩家选项：点击后立刻解除 dismissable 锁、跑动作（发东西/动账/记标记），
+        /// 再播芙蕾雅的回复，最后直接遣散离场。
         ///
-        /// ⚠️ 这里有个会让存档卡死的坑（v0.7.2 修）：没有 replies 时 tail 仍然是 pick 本身，
-        /// 而原版 SelectChoice 是把 currentDialog 直接换成 pick、再 ContinueConversation 推进到
-        /// pick.nextDialogue 后立刻 EndConversation —— **pick 从来没被"显示"过**，
-        /// 所以挂在它身上的 endAction（CurrentClientLeave）永远排不上期。
-        /// 加上剧情客户 dismissable = false，玩家就彻底出不去：遣散按钮被挡，
-        /// 只能看到「现在无法遣散当前顾客」，整个存档无法推进。
-        /// 现在没有回复台词时改为选中当帧主动安排离场。
+        /// 两条防卡死铁律：
+        ///   1. 玩家点完选项的当帧立刻把 c.dismissable = true（对齐原版 StoreClientListStory）：
+        ///      哪怕遇到第三方模组改写对话节奏或手快跳过，玩家随时也能点打发/摇铃，绝不软锁存档；
+        ///   2. 有回复时把遣散直接挂在最后一句的 endAction 上（不再套 CurrentClientLeave 二次协程）；
+        ///      没回复时在选项回调里直接 LeaveSoon()，绝不把 endAction 挂在不会被显示的 pick 节点上。
         /// </summary>
-        private static void AddChoiceRoute(Dialogue last, string label, Action onTake, params string[] replies)
+        private static void AddChoiceRoute(StoreClient c, Dialogue last, string label, Action onTake, params string[] replies)
         {
             if (last == null) return;
 
@@ -326,10 +324,6 @@ namespace DeepSpacePawn
             Dialogue tail = pick;
             if (hasReplies)
             {
-                // 回复必须挂在「选项节点之后」。
-                // 旧写法 i == 0 时 tail 还等于 pick，于是 SetText 把 pick 本身（那个 [收下零件] 按钮）
-                // 的文本覆盖成了她的回复 —— 玩家看到的选项按钮会变成一句台词，完全看不出在选什么。
-                // 这里每次都先 NextDialogue() 再造节点，pick 永远是干净的选项标签。
                 for (int i = 0; i < replies.Length; i++)
                 {
                     tail = tail.NextDialogue();
@@ -341,6 +335,8 @@ namespace DeepSpacePawn
             {
                 try
                 {
+                    // 第一时间解除不可遣散锁，确保奖励发放后无论发生什么都不会把玩家困在柜台前
+                    if (c != null) c.dismissable = true;
                     if (onTake != null) onTake();
                     if (!hasReplies) LeaveSoon();
                 }
@@ -349,7 +345,12 @@ namespace DeepSpacePawn
 
             if (hasReplies)
             {
-                tail.SetEndAction(() => DialogUIManager.Instance.CurrentClientLeave());
+                tail.endActionDelay = DspHost.LingerSeconds;
+                tail.SetEndAction(() =>
+                {
+                    if (c != null) c.dismissable = true;
+                    DspHost.DismissCurrentClient(callNextWhenPossible: false);
+                });
             }
         }
 
@@ -381,7 +382,7 @@ namespace DeepSpacePawn
                 "这几个是工坊换下来的好零件，放我那儿也是吃灰，送你了。",
                 "等你把正规军火许可办下来，咱们再聊长期合作的事。");
 
-            AddChoiceRoute(last, "[收下零件]", () =>
+            AddChoiceRoute(c, last, "[收下零件]", () =>
             {
                 Gift("match_barrel", 1, "B2 match_barrel");
                 Gift("gun_part", 2, "B2 gun_part");
@@ -432,7 +433,7 @@ namespace DeepSpacePawn
                     "弹簧和挑出来的零件一并放这儿，等你腾出手了再接活也不迟。");
             }
 
-            AddChoiceRoute(last, "[收下整组调校套件]", () =>
+            AddChoiceRoute(c, last, "[收下整组调校套件]", () =>
             {
                 GiftB4Kit();
             },
@@ -523,7 +524,7 @@ namespace DeepSpacePawn
                 "这批零件还挂着公司的资产编号，直接寄去我工坊，查账的马上就找上门。",
                 "我想把假单子和铅封箱先寄存在你这儿避两天风头，等我把运单记录抹掉就来取，定金现在给。");
 
-            AddChoiceRoute(last, "[帮她藏几天（收下 300₵ 定金）]", () =>
+            AddChoiceRoute(c, last, "[帮她藏几天（收下 300₵ 定金）]", () =>
             {
                 DspHost.Store?.ModCash(EscrowDeposit);
                 DspState.Set(FlagHelped);
@@ -541,7 +542,7 @@ namespace DeepSpacePawn
                     " -> " + DspStock.Summary());
             }, "谢了。定金和单子收好，封条别碰，等运单记录清完我就来结尾款。");
 
-            AddChoiceRoute(last, "[拒绝，不想惹上层公司的麻烦]", () =>
+            AddChoiceRoute(c, last, "[拒绝，不想惹上层公司的麻烦]", () =>
             {
                 DspState.Set(FlagRefused);
                 DspLog.Info("story B5 branch: refused");
@@ -563,7 +564,7 @@ namespace DeepSpacePawn
                 "散热零件装上了，右眼总算不再动不动就发烫了。",
                 "这是说好的尾款。另外这张工程部的备用门禁卡我用不上，留给你吧。");
 
-            AddChoiceRoute(last, "[收下 500₵ 尾款和工程部门禁卡]", () =>
+            AddChoiceRoute(c, last, "[收下 500₵ 尾款和工程部门禁卡]", () =>
             {
                 DspHost.Store?.ModCash(EscrowBalance);
                 Gift("eng_keycard", 1, "B6A eng_keycard");
@@ -584,7 +585,7 @@ namespace DeepSpacePawn
                 "多费了点周折，好在没出岔子，右眼过热的毛病总算彻底解决了。",
                 "这根竞赛级枪管是顺路给你带的，以后有活咱们照常合作。");
 
-            AddChoiceRoute(last, "[收下零件]", () =>
+            AddChoiceRoute(c, last, "[收下零件]", () =>
             {
                 Gift("match_barrel", 1, "B6B match_barrel");
                 DspLog.Info("story B6B parts -> " + DspStock.Summary());
@@ -608,7 +609,7 @@ namespace DeepSpacePawn
                     "这把“裁决”照我自用枪的手感调过；芯片里是量产图纸，虽说挑材料，但跑外勤的买家很认它。",
                     "以后缺什么货随时打专线找我，老搭档。");
 
-                AddChoiceRoute(last, "[收下“裁决”、打印芯片和模组]", () =>
+                AddChoiceRoute(c, last, "[收下“裁决”、打印芯片和模组]", () =>
                 {
                     DspState.Set("b7");
                     GameItem module = FreyaModules.Create(3);   // 均衡模组
@@ -627,7 +628,7 @@ namespace DeepSpacePawn
                     "这颗均衡模组是我调设备顺手做的，再送你一枚“裁决”打印芯片。虽然挑材料，但防务买家很认。",
                     "以后店里缺货或者想接定制单，咱们照常合作就行。");
 
-                AddChoiceRoute(last, "[收下打印芯片和模组]", () =>
+                AddChoiceRoute(c, last, "[收下打印芯片和模组]", () =>
                 {
                     DspState.Set("b7");
                     GameItem module = FreyaModules.Create(3);   // 均衡模组

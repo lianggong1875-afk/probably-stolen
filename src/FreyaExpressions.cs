@@ -190,6 +190,7 @@ namespace DeepSpacePawn
 
                 // 玩家点「打点（打发）」离开：这一刻才决定说哪句、切哪张脸
                 if (c.allDoneDialogue == null) c.allDoneDialogue = new Dialogue();
+                c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
                 c.allDoneDialogue.SetStartAction((Action)(() =>
                 {
                     try
@@ -216,67 +217,6 @@ namespace DeepSpacePawn
                 DspLog.Info("expression attached: " + c.identifier);
             }
             catch (Exception e) { DspLog.Error("expression attach failed", e); }
-        }
-
-        /// <summary>
-        /// 没有表情集的客户（芙蕾雅本人那条线）：离场前把已经写好的收场语说出来。
-        ///
-        /// 这些客户的工厂都给 `allDoneDialogue` 挂了 `CurrentClientLeave()` 当 EndAction，
-        /// 但原版只在**业务全做完**时才播 allDoneDialogue —— 玩家什么都没买就点「打发」时
-        /// 走的是静默遣散，那条 EndAction 根本不跑，人一声不吭就没了（真机表现：
-        /// 台词刚说完画面就空了，也没有告别那一句）。
-        /// 这里在"业务没做完却被遣散"时补一句 allDoneDialogue 的文本，延后一点再真正遣散。
-        /// 返回 true = 本次已接管，调用方要跳过原生遣散。
-        /// </summary>
-        internal static bool TrySayFarewell(bool callNextWhenPossible, bool right, bool interruptDialog)
-        {
-            try
-            {
-                PlayerStore ps = DspHost.Store;
-                if (ps == null || ps.storeState != PlayerStore.StoreState.OPEN) return false;
-                StoreClientInstance inst = ps.currentClientInstance;
-                if (inst == null) return false;
-                StoreClient bp = inst.GetClientBlueprint();
-                if (bp == null || bp.allDoneDialogue == null) return false;
-
-                // 业务做完了：原版自己会播 allDoneDialogue 收尾，别抢。
-                if (StoreClientInstance.IsClientBusinessDone(inst)) return false;
-
-                string line = bp.allDoneDialogue.plainText;
-                if (string.IsNullOrEmpty(line)) return false;
-                if (DialogUIManager.Instance == null) return false;
-
-                _emptyLeavePending = true;      // 我们自己发起的那次遣散要放行
-                var d = new Dialogue().SetText(bp.displayName, line);
-                if (!DialogUIManager.Instance.StartDialogue(d, forcedStart: true))
-                {
-                    _emptyLeavePending = false;
-                    return false;
-                }
-
-                if (StoreUIManager.Instance == null)
-                {
-                    ps.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
-                    return true;
-                }
-                StoreUIManager.Instance.StartCoroutine(MetaHelper.WaitAndDo(
-                    DspHost.LingerSeconds, () =>
-                    {
-                        try
-                        {
-                            PlayerStore store = DspHost.Store;
-                            if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
-                        }
-                        catch (Exception e) { DspLog.Error("farewell delayed dismiss failed", e); }
-                    }));
-                DspLog.Info("farewell line shown before dismiss (" + bp.identifier + ")");
-                return true;
-            }
-            catch (Exception e)
-            {
-                DspLog.Error("TrySayFarewell failed", e);
-                return false;
-            }
         }
 
         /// <summary>把某个表情应用到"当前柜台客户"。</summary>
@@ -348,6 +288,36 @@ namespace DeepSpacePawn
         /// <summary>是否已经为这次"空手离开"补过台词（防递归）。</summary>
         internal static bool EmptyLeavePending { get { return _emptyLeavePending; } }
 
+        /// <summary>放行我们自己发起的那次遣散之后，把标记清掉，别残留到下一位客户头上。</summary>
+        internal static void ClearEmptyLeavePending() { _emptyLeavePending = false; }
+
+        /// <summary>
+        /// 造一句"说完就自己走"的台词节点。
+        ///
+        /// 遣散动作挂在 `Dialogue.endAction` 上，由原版 `OnCurrentTextDisplayed` →
+        /// `WaitAndDo(endActionDelay)` → `ExecuteEndAction` 驱动。
+        ///
+        /// 为什么不用自己的协程：之前这块是 `StoreUIManager.Instance.StartCoroutine(
+        /// MetaHelper.WaitAndDo(1.8f, ...))`。一旦那个 MonoBehaviour 在离场流程里被禁用/重建，
+        /// 协程就断在半路，而 Prefix 已经把原版遣散挡掉了 —— 客户就永久钉在柜台上，
+        /// 连「打发」都按不动（dismissable = false），存档直接卡死。
+        /// 挂在对话节点上则和游戏里其它所有台词同一个收尾路径，不会漏。
+        /// </summary>
+        private static Dialogue BuildFarewell(string name, string line, Action dismiss)
+        {
+            Dialogue d = new Dialogue().SetText(name, line);
+            d.endActionDelay = DspHost.LingerSeconds;
+            d.SetEndAction(() =>
+            {
+                try
+                {
+                    if (dismiss != null) dismiss();
+                }
+                catch (Exception e) { DspLog.Error("farewell dismiss failed", e); }
+            });
+            return d;
+        }
+
         /// <summary>开枪当帧调用：把"被打死的那位"记下来（原版走存活者分支时不记）。</summary>
         internal static void NoteShotClient()
         {
@@ -365,32 +335,41 @@ namespace DeepSpacePawn
         }
 
         /// <summary>
-        /// 空手离开：切失落表情 + 播一句她的失落台词，并标记"已经补过"。
-        /// 返回 false 表示这次不该补（例如没有配置失落台词）。
+        /// 空手离开：切失落表情 + 播一句她的失落台词，并把真正遣散挂在对话节点的 endAction 上。
+        /// 返回 false 表示放行原版遣散（没配台词、被打死、或对话框不可用）。
         /// </summary>
-        internal static bool BeginEmptyLeave(DspExpressionSet set)
+        internal static bool BeginEmptyLeave(DspExpressionSet set, bool callNextWhenPossible, bool right, bool interruptDialog)
         {
             if (set == null) return false;
             if (IsClientShotDead()) return false;   // 已经被打死，别再让她开口
+            if (DialogUIManager.Instance == null) return false;
             try
             {
                 CancelRevert();
                 Apply(set, DspExpression.Sad);
                 string emptyLine = set.NextEmptyLeaveLine();
-                if (string.IsNullOrEmpty(emptyLine))
-                {
-                    _emptyLeavePending = true;
-                    return true;      // 没配台词也要把表情切好，然后放她走
-                }
+                // 没配台词就把表情切好、放行原版遣散（不能让客户停在原地等一个不存在的收尾）。
+                if (string.IsNullOrEmpty(emptyLine)) return false;
+
                 _emptyLeavePending = true;
-                var d = new Dialogue().SetText(set.Name, emptyLine);
+                var d = BuildFarewell(set.Name, emptyLine, () =>
+                {
+                    PlayerStore store = DspHost.Store;
+                    if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
+                });
                 bool started = DialogUIManager.Instance.StartDialogue(d, forcedStart: true);
                 DspLog.Info("expression empty-leave line (" + set.Name + ") started=" + started);
+                if (!started)
+                {
+                    _emptyLeavePending = false;
+                    return false;       // 没播出去就别拦原版遣散，人得走得掉
+                }
                 return true;
             }
             catch (Exception e)
             {
                 DspLog.Error("expression BeginEmptyLeave failed", e);
+                _emptyLeavePending = false;
                 return false;
             }
         }
@@ -398,39 +377,47 @@ namespace DeepSpacePawn
         /// <summary>
         /// 成交后离开：切高兴 + 播一句成交台词（如果原版正在播 allDoneDialogue 就不要插话）。
         /// </summary>
-        internal static bool BeginDealLeave(DspExpressionSet set)
+        internal static bool BeginDealLeave(DspExpressionSet set, bool callNextWhenPossible, bool right, bool interruptDialog)
         {
             if (set == null) return false;
             if (IsClientShotDead()) return false;   // 已经被打死，别再让她开口
+            if (DialogUIManager.Instance == null) return false;
             try
             {
                 CancelRevert();
                 Apply(set, DspExpression.Happy);
                 string dealLine = set.NextDealLeaveLine();
-                if (string.IsNullOrEmpty(dealLine))
-                {
-                    _emptyLeavePending = true;
-                    return true;
-                }
+                if (string.IsNullOrEmpty(dealLine)) return false;
+
                 // 兜底去重：正常情况下 allDoneDialogue 播完后 LeaveLineShown 已经拦下了这次遣散，
                 // 走不到这里。只有"成交了但需求没全满足、玩家自己点打发"才会进来，
-                // 此时再比一次当前对话文本，避免万一重复。 
-                var cur = DialogUIManager.Instance == null ? null : DialogUIManager.Instance.currentDialog;
+                // 此时再比一次当前对话文本，避免万一重复。
+                var cur = DialogUIManager.Instance.currentDialog;
                 if (cur != null && cur.plainText == dealLine)
                 {
-                    _emptyLeavePending = true;
                     DspLog.Info("expression deal-leave already shown, skip");
-                    return true;
+                    return false;       // 已经说过，直接放行原版遣散
                 }
+
                 _emptyLeavePending = true;
-                var d = new Dialogue().SetText(set.Name, dealLine);
+                var d = BuildFarewell(set.Name, dealLine, () =>
+                {
+                    PlayerStore store = DspHost.Store;
+                    if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
+                });
                 bool started = DialogUIManager.Instance.StartDialogue(d, forcedStart: true);
                 DspLog.Info("expression deal-leave line (" + set.Name + ") started=" + started);
+                if (!started)
+                {
+                    _emptyLeavePending = false;
+                    return false;
+                }
                 return true;
             }
             catch (Exception e)
             {
                 DspLog.Error("expression BeginDealLeave failed", e);
+                _emptyLeavePending = false;
                 return false;
             }
         }
@@ -596,18 +583,18 @@ namespace DeepSpacePawn
         {
             try
             {
-                if (DspExpressions.EmptyLeavePending) return true;     // 我们自己发起的那次，放行
+                // 我们自己发起的那次遣散：清掉标记后放行。
+                if (DspExpressions.EmptyLeavePending)
+                {
+                    DspExpressions.ClearEmptyLeavePending();
+                    return true;
+                }
                 // 被霰弹枪打死 / 正被治安带走：不补台词也不切表情，交给原版收尾
                 if (DspExpressions.IsClientShotDead()) return true;
 
                 DspExpressionSet set = DspExpressions.FindCurrent();
-                if (set == null)
-                {
-                    // 没有注册表情集的客户（芙蕾雅本人那条线）：
-                    // 业务没做完却被遣散时，原版是静默的 —— 补一句收场语再走。
-                    if (DspExpressions.TrySayFarewell(callNextWhenPossible, right, interruptDialog)) return false;
-                    return true;
-                }
+                // 只处理已注册差分表情集的角色（伞萝萝、塞壬）；绝不拦截原版客户与芙蕾雅剧情线
+                if (set == null) return true;
                 // allDoneDialogue 已经把再见说过了（成交且需求全满足时的正常收尾），
                 // 这里再补一句就会变成"成交 + 空手走"两句连着播。直接放行。
                 if (DspExpressions.LeaveLineShown) return true;
@@ -616,28 +603,17 @@ namespace DeepSpacePawn
 
                 if (DspExpressions.CurrentDealt)
                 {
-                    // 成交过：补一句成交离开台词（若原版 allDone 已经在播同一句，BeginDealLeave 内部会跳过）
-                    if (!DspExpressions.BeginDealLeave(set)) return true;
+                    // 成交过：补一句成交离开台词（若原版 allDone 已经在播同一句，内部会跳过）
+                    if (!DspExpressions.BeginDealLeave(set, callNextWhenPossible, right, interruptDialog)) return true;
                 }
                 else
                 {
-                    if (!DspExpressions.BeginEmptyLeave(set)) return true;
+                    if (!DspExpressions.BeginEmptyLeave(set, callNextWhenPossible, right, interruptDialog)) return true;
                 }
 
-                // 延时真正遣散：让玩家把那句话看完
-                if (StoreUIManager.Instance != null)
-                {
-                    StoreUIManager.Instance.StartCoroutine(MetaHelper.WaitAndDo(1.8f, () =>
-                    {
-                        try
-                        {
-                            PlayerStore store = DspHost.Store;
-                            if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
-                        }
-                        catch (Exception e) { DspLog.Error("expression delayed dismiss failed", e); }
-                    }));
-                }
-                return false;   // 跳过这一次原本的遣散
+                // 遣散已经挂在刚才那句台词的 endAction 上（BuildFarewell），
+                // 这里只需要挡掉这一次原生遣散，别再自己排协程。
+                return false;
             }
             catch (Exception e)
             {

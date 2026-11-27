@@ -92,6 +92,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "货交完了，那我先走了。")
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             c.CompleteClientCreation();
             return c;

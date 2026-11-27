@@ -32,6 +32,72 @@
 4. **静默异常清零 + 上货防空判**：23 处内部静默 `catch` 全部清零（改显式判空或边界打 `DspLog.Error`），`FreyaStock.Place` 补全 `EmporiumEntry` 就绪判空与引用比对 `item.parentInventory == frontInv`；
 5. **验收**：`Build-Mod.ps1 -Mod Freya` 编译通过（25 源文件，0 警告 0 错误，SHA256 `40EAB2E9367B2F87FEC5500DEFF859B0F7D6CD13046D481EF2DEFFAA646F39FA`），`Test-ArcadeLoaderScan.ps1` 扫描 **`Refused: False`，`Capabilities` 空**（未自动安装进游戏目录，待按需部署实测）。
 
+## 塞壬水质判定与剧情客户离场（v0.7.4，2026-11-27，已真机验证）
+
+### 一、塞壬照收铁锈水 / 沟渠水
+
+**根因（原版判定顺序）**：`StoreClient.IsClientBuyingThisItem(gameItem, ignoreContents)` 的顺序是
+「`IsClientRefusingItem` 否决 → `clientBuyingTagList.Contains(...)` 整类放行 → `clientBuyingIdList` → `willAcceptItem` 谓词」。
+`Siren.CreateBuyer` 里写了 `c.clientBuyingTagList.Add("WATER")` / `Add("BREVAGE")`，
+而所有水容器（含灌进去的铁锈水、沟渠水、伪造标签的假水）都带 `WATER` 标签 ——
+第 473~478 行直接 `return true`，`willAcceptItem = Accepts` 这条唯一的质量把关**根本没被执行**。
+
+**修复**：对齐原版高品质水买家（`StoreClientListMinor.CreateWaterBuyer` / `StoreClientListEvent.CreatePanicBuyerClient` 都只设 `willAcceptItem`、标签表留空）：
+
+1. `Siren.CreateBuyer` 在设置谓词前后各 `Clear()` 一次 `clientBuyingTagList` / `clientBuyingIdList`（防 `AddBasicCheck` 以及后续流程塞回宽泛标签）；
+2. `Accepts()` 重排为：成品优质瓶装水 → 收；`WATER_RATION` 口粮水 → 拒；水容器 → 真实纯度 `idx <= HIGH_QUALITY_WATER_INDEX`（只认纯水 0 / 优质水 1，基础/幽灵/铁锈/沟渠全拒），空容器拒；最后才是非水饮料 `BREVAGE` → 收。
+
+**真机证据（Slot 1 / day 13，`FreyaVerifyProbe1` 探针直查 `siren_buy.IsClientBuyingThisItem`，14/14 全通过）**：
+
+```
+siren_buy buyingTags=0 buyingIds=0
+PASS pure_water            actual=True  purity=9995 idx=0
+PASS high_quality_water    actual=True  purity=9906 idx=1
+PASS bottled_water_premium actual=True
+PASS base_water            actual=False purity=9805 idx=2
+PASS fake_base_as_hq       actual=False purity=9820 idx=2   ← 标签伪装成优质水
+PASS ghost_water           actual=False purity=9611 idx=3
+PASS fake_ghost_as_pure    actual=False purity=9623 idx=3   ← 标签伪装成纯水
+PASS rust_water            actual=False purity=9176 idx=4   ← 铁锈水
+PASS rust_water_large      actual=False purity=9134 idx=4
+PASS fake_rust_as_base     actual=False purity=9326 idx=4
+PASS gutterflow_large      actual=False purity=7209 idx=5   ← 沟渠水
+PASS fake_gutter_as_base   actual=False purity=3899 idx=5
+PASS empty_bottle          actual=False
+PASS water_ration          actual=False
+```
+
+### 二、芙蕾雅仍然无法离场
+
+**根因（三处叠加）**：
+
+1. **`TrySayFarewell` 会吞掉所有客户的遣散**。v0.7.3 在 `DspExpressionDismissPatch.Prefix` 里对 `set == null`（所有原版客户 + 芙蕾雅剧情线）都调 `TrySayFarewell`，它会 `return true` 把原生遣散挡掉、改用对话 `endAction` 收尾；只要那条对话被玩家的下一拍操作打断（连点、切 UI、开背包），遣散就再也不来 —— `dismissable = false` 的剧情客户直接锁死存档。
+2. **剧情客户选完选项才解锁 `dismissable`，但解锁写在了不可靠的位置**：`AddChoiceRoute` 只挂 `tail.SetEndAction(CurrentClientLeave)`，一旦 `endAction` 排不上期（第三方模组改写对话节奏、玩家手快跳过），玩家既不能自己点打发、也没有任何出路。
+3. **表情集客户的遣散也走了同一条脆弱的协程链**：v0.7.3 用 `StoreUIManager.StartCoroutine(WaitAndDo(1.8f, ...))`，那个 `MonoBehaviour` 在离场流程里被禁用/重建时协程断在半路。
+
+**修复**：
+
+1. `DspExpressionDismissPatch.Prefix` 恢复「只处理已注册表情集的角色」——`set == null` 直接 `return true` 放行，不再碰原版与芙蕾雅剧情线；
+2. 删除 `TrySayFarewell` 整段（连带删除 `MetaHelper` 协程依赖）；
+3. `AddChoiceRoute` 改成带 `StoreClient c` 参数：玩家点选项的**当帧**立刻 `c.dismissable = true`（对齐原版 `StoreClientListStory` 的 `SetEndAction(() => storeClient.dismissable = true)` 写法），有回复时把 `endActionDelay = DspHost.LingerSeconds` + `SetEndAction(DismissCurrentClient)` 直接挂在最后一句上；没回复时同帧 `LeaveSoon()`；
+4. `FreyaGateIntro` 的「收下名片」同样在回调里立刻 `dismissable = true`，回复句自带 `LingerSeconds` 留白 + 直接遣散；
+5. `BeginEmptyLeave` / `BeginDealLeave` 改为接收原版遣散参数（`callNextWhenPossible` / `right` / `interruptDialog`），遣散动作挂在 `Dialogue.endAction`（`BuildFarewell`）而不是外部协程；`StartDialogue` 失败时一律返回 `false` 放行原生遣散，绝不拦了不办；
+6. 所有 `allDoneDialogue`（`FreyaClients` / `FreyaPremium` / `FreyaCourier` / `FreyaGunOrder` / `Shuangluoluo` ×2 / `Siren` ×2）统一补 `endActionDelay = DspHost.LingerSeconds`，告别台词不再一闪而过。
+
+**真机证据（Slot 1 / day 13）**：
+
+```
+[freya_firstjob]  summon dismissable=False → choices=1 → choose 0 → dismissable=True
+                  t=1.5s 台词「别急着谢，成色对得上我才调这个档次。」
+                  t=6.0s client=null                    RESULT: PASS client left
+[freya_gate_intro] choose 0 → dismissable=True
+                  t=4.5s client=null                    RESULT: PASS client left
+[siren_sell]      dismiss → 「连净水的家伙都不要？行吧，随便你。」
+                  t=3.6s client=null                    RESULT: PASS client left
+```
+
+**构建**：`Build-Mod.ps1 -Mod Freya -PublicRelease -Scan -Install` 0 警告 0 错误，SHA256 `FC3F4DD4A6AB9365DCB7C3193C697D8BACAA18BBD33272983ED6C78572213D88`，`ModScanner` `Refused: False` / `Capabilities` 空；回归 `appraisal` 142/142 + `texts` 28/28 全绿。
+
 ## 补「离场前把话说完」（v0.7.3，2026-11-27）
 
 **用户实测现象**：台词结束得太快，人一声不吭就没了。
@@ -92,6 +158,7 @@
 | --- | --- | --- | --- | --- | --- |
 | r1 | 2026-11-26 | 0.7.0 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9628192`（与本地包 9.2 MB 一致）、`banned=False`、封面已上传、描述 564 字 |
 | r2 | 2026-11-27 | 0.7.3 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9631264`、`banned=False`；0.7.1/0.7.2 的修复合并进这一版一起发，更新说明改成公告口吻后单独重传过一次 note |
+| r3 | 2026-11-27 | 0.7.4 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 公开 | `fileSize=9631264`、`desc length=326`、`banned=False`；塞壬水质判定 + 芙蕾雅离场修复，两处 bug 均在 Slot 1 真机跑通后才发 |
 
 - 上传账号：凉宫千夏（`76561198227891812`），经本机已登录的 Steam 会话调用 `SteamUGC`，未使用任何密码或 API key。
 - 封面已按用户要求去掉卖点胶囊条，改为纯立绘 + 标题构图。

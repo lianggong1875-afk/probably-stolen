@@ -219,9 +219,13 @@ namespace DeepSpacePawn
             c.IsPersonalConsumption = false;
             c.canClientExposeFeature = ClientCanExposeFunc.ALLExposeCapacity;
 
-            // 她关心的两类货：水 与 饮料（原版把"饮料"拼成 BREVAGE）
-            c.clientBuyingTagList.Add("WATER");
-            c.clientBuyingTagList.Add("BREVAGE");
+            // ⚠️ 刻意清空 clientBuyingTagList / clientBuyingIdList，严禁往里加 "WATER" 或 "BREVAGE"！
+            // 原版 StoreClient.IsClientBuyingThisItem 的判定顺序是「否决 → 标签(OR) → ID(OR) → willAcceptItem」，
+            // 只要标签表里留着 "WATER" 或 "BREVAGE"，铁锈水/沟渠水/基础水在第 475 行就会直接 return true，
+            // 彻底绕开下面的 willAcceptItem 谓词！对齐原版高品质水买家（StoreClientListMinor / StoreClientListEvent）：
+            // 标签列表留空，全部交由 willAcceptItem = Accepts 唯一把关。
+            c.clientBuyingTagList.Clear();
+            c.clientBuyingIdList.Clear();
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
@@ -241,6 +245,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, Pick(BuyEmptyLeaveLines))
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             // 收货标准：饮料全收；水只收纯水/优质水（人鱼本体验水，不看标签）
             c.willAcceptItem = (GameItem it) =>
@@ -272,38 +277,53 @@ namespace DeepSpacePawn
             };
 
             c.CompleteClientCreation();
+            // 二次保险：确保 CompleteClientCreation 不会塞回任何宽泛标签绕过 willAcceptItem
+            c.clientBuyingTagList.Clear();
+            c.clientBuyingIdList.Clear();
             DspExpressions.AttachClient(c);
             return c;
         }
 
         /// <summary>
-        /// 她的收货标准。
-        /// 关键：原版 large_bottled_water / water_jug 这类容器**同时也带 BREVAGE 标签**，
-        /// 若先判饮料，玩家往里灌沟流水她也会照收 —— 那就不叫"只认纯水"了。所以水优先。
+        /// 她的收货标准：只认纯水与优质水，往下（基础水/幽灵水/铁锈水/沟渠水/定量口粮水）全部拒收；非水的饮料照收。
+        ///
+        /// 判定顺序铁律：
+        ///   1. 成品优质瓶装水（bottled_water_premium）→ 收；
+        ///   2. 水配给/口粮水（WATER_RATION）→ 拒收（不是优质水）；
+        ///   3. 装水的容器（GameItemType 或 Tag 为 WATER）→ 非空且真实纯度 >= 9900（纯水 0 / 优质水 1）才收，
+        ///      基础水(2) / 幽灵水(3) / 铁锈水(4) / 沟渠水(5) 一律拒收；
+        ///   4. 空的水/液体容器（不含酒容器）→ 拒收；
+        ///   5. 非水饮料（BREVAGE）→ 收。
         /// </summary>
-        private static bool Accepts(GameItem it)
+        internal static bool Accepts(GameItem it)
         {
             if (it == null) return false;
 
-            // ---- 1) 水优先 ----
-            if (it.IsTag("WATER"))
-            {
-                // 优质瓶装水是原版特判项，本身即成品，不参与容器水质判定
-                if (it.IsID("bottled_water_premium")) return true;
-                // 空容器不收
-                if (WaterHelper.IsEmpty(it)) return false;
+            // ---- 1) 成品优质瓶装水（原版特判项，不参与容器水质判定）----
+            if (it.IsID("bottled_water_premium")) return true;
 
+            // ---- 2) 口粮水/定量水：下层配给水，不算优质水，一律拒收 ----
+            if (it.IsGameItemType("WATER_RATION") || it.IsTag("WATER_RATION")) return false;
+
+            // ---- 3) 装着水的容器：只看真实纯度，优质水以下一律不要 ----
+            if (it.IsGameItemType("WATER") || it.IsTag("WATER"))
+            {
+                if (WaterHelper.IsEmpty(it) || WaterHelper.GetTotalVolume(it) <= 0) return false;
                 // 人鱼种族：靠本体感官验水，**不看瓶子上的标签**。
                 // 原版玩家看的是 WaterFeatureHelper.GetCurrentWaterDisplay —— 未检测过的容器
                 // 会返回伪造的 fakeCondition 显示（"幽灵水"这类假货就是这么骗人的）。
-                // 这里直接读容器里液体的真实成分比例，纯度只有她说了算。
+                // 这里直接读容器里液体的真实纯度，只有她说了算。
                 int pureValue = WaterHelper.GetWaterPurity(it);              // 0..10000 真实纯度
-                int idx = WaterFeatureHelper.GetPurityArrayIndex(pureValue); // 0=纯水 1=优质水 2=基础水 …
-                return idx <= 1;
+                int idx = WaterFeatureHelper.GetPurityArrayIndex(pureValue); // 0纯水 1优质水 2基础 3幽灵 4铁锈 5沟渠
+                return idx <= WaterFeatureHelper.HIGH_QUALITY_WATER_INDEX;
             }
 
-            // ---- 2) 非水的饮料：各种都收 ----
-            if (it.IsTag("BREVAGE")) return true;
+            // ---- 4) 空的液体容器：里面什么都没装，不收 ----
+            if (it.IsTag("LIQUID_CONTAINER_TAG") && !it.IsTag("WINE_CONTAINER_TAG") && WaterHelper.IsEmpty(it))
+                return false;
+
+            // ---- 5) 非水的饮料：各种都收（原版把"饮料"拼成 BREVAGE，照抄）----
+            if (it.IsTag("BREVAGE") || it.IsGameItemType("BREVAGE")) return true;
 
             return false;
         }
@@ -312,10 +332,10 @@ namespace DeepSpacePawn
         private static bool LooksLikeWater(GameItem it)
         {
             if (it == null) return false;
-            if (it.IsTag("WATER")) return true;
             if (it.IsID("bottled_water_premium")) return true;
-            // 空的水容器（原型状态下没有 WATER tag）也算"水"，否则会被当杂货骂一句
-            return it.IsTag("LIQUID_CONTAINER_TAG");
+            if (it.IsGameItemType("WATER_RATION") || it.IsTag("WATER_RATION")) return true;
+            if (it.IsGameItemType("WATER") || it.IsTag("WATER")) return true;
+            return it.IsTag("LIQUID_CONTAINER_TAG") && !it.IsTag("WINE_CONTAINER_TAG") && !it.IsTag("BREVAGE");
         }
 
         // ================================================================ 卖家形态
@@ -351,6 +371,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, Pick(SellEmptyLeaveLines))
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             // 上货：换代清出来的净水设备。走 DspStock.Place，放不下会走溢出链而不是被静默销毁。
             OnceGate stockGate = new OnceGate();

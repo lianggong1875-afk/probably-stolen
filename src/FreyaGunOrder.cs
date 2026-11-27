@@ -91,6 +91,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, "行，这单我先压着，下周看你空不空。")
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             // 交付成功才知道"首单"成立：原版把 onDealAccepted 挂在成交台词上，
             // 这里顺着同一个钩子记一笔，供 B4 节拍使用。

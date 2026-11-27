@@ -221,6 +221,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, EmptyLeaveLine)
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             // 拒收台词：玩家把不在她采购类别里的东西放上台时念一句
             c.onItemAddedToWeighted = (GameItem targetItem) =>
@@ -272,6 +273,7 @@ namespace DeepSpacePawn
             c.allDoneDialogue = new Dialogue()
                 .SetText(DisplayName, EmptyLeaveLine)
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
+            c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
             // 上货：整堆杂货。走 DspStock.Place，放不下会走溢出链而不是被静默销毁。
             OnceGate stockGate = new OnceGate();

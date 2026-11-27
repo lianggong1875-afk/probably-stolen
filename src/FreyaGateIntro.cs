@@ -69,12 +69,21 @@ namespace DeepSpacePawn
             Dialogue take = new Dialogue().SetText("PLAYER", "[收下名片和芯片]");
             last.AddChoice(DirectoryMaster.Item("$"), "no choice", "", take, () =>
             {
-                try { OnCardTaken(); }
+                try
+                {
+                    c.dismissable = true;   // 选完立刻解锁打发，绝不软锁存档
+                    OnCardTaken();
+                }
                 catch (Exception e) { DspLog.Error("gate intro card handover failed", e); }
             });
-            take.NextDialogue()
+            Dialogue gateReply = take.NextDialogue()
                 .SetText(DisplayName, "另外，我手里也有点人脉。愿意花点钱的话，找我接活的佣兵，我都可以推荐过来看看。")
-                .SetEndAction(() => DialogUIManager.Instance.CurrentClientLeave());
+                .SetEndAction(() =>
+                {
+                    c.dismissable = true;
+                    DspHost.DismissCurrentClient(callNextWhenPossible: false);
+                });
+            gateReply.endActionDelay = DspHost.LingerSeconds;
 
             // OnDismiss 兜底：这一拍是业务解锁的唯一入口，而 step 在排期时就已经推进了，
             // 万一玩家当天没来得及点「收下名片」就收摊（或客户被系统清场），B3 不会再播第二次。
