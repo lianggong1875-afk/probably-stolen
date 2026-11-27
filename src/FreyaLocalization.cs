@@ -95,6 +95,8 @@ namespace DeepSpacePawn
     /// LocHelper.GetLocalizedClientName(locID)，而 ClientName 表模组写不进，
     /// 所以按自己的 locID 接管。不命中就放行，不影响原版联系人。
     /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(LocHelper), "GetLocalizedClientName")]
     internal static class LocHelperGetLocalizedClientNamePatch
     {

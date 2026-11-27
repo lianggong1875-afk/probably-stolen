@@ -62,6 +62,8 @@ namespace DeepSpacePawn
     ///
     /// 所以拦枪的同时必须自己把射击模式收干净。
     /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(StoreUIManager), "Shoot")]
     internal static class DspShotgunShootBlockPatch
     {

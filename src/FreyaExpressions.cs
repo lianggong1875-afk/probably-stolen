@@ -520,11 +520,17 @@ namespace DeepSpacePawn
     /// 而我们的"离开补台词"要晚一秒多才跑，靠瞬时标志根本拦不住 —— 于是尸体还会说话。
     /// 这里在开枪当帧把被打的那位记下来，直到下一位客户上台才清。
     /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(StoreUIManager), "Shoot")]
     internal static class DspExpressionShootReloadPatch
     {
-        private static void Postfix()
+        // __runOriginal：本模组自己的 DspShotgunShootBlockPatch（芙蕾雅在柜台时禁止开枪）
+        // 或别的模组的 Prefix 把这一枪拦下来时，原版方法体没跑 —— 这一枪不存在，
+        // 不能记"被打死的人"，否则会把活人当成尸体。
+        private static void Postfix(bool __runOriginal)
         {
+            if (!__runOriginal) return;
             try { DspExpressions.NoteShotClient(); }
             catch (Exception e) { DspLog.Error("expression shoot postfix failed", e); }
         }
@@ -535,6 +541,8 @@ namespace DeepSpacePawn
     /// 玩家端起霰弹枪就对她是威胁，收起来就恢复。
     /// 与具体角色无关，只对注册过表情集的客户生效。
     /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(StoreUIManager), "EnterShootingMode")]
     internal static class DspExpressionEnterShootingPatch
     {
@@ -555,6 +563,8 @@ namespace DeepSpacePawn
         }
     }
 
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(StoreUIManager), "ExitShootingMode")]
     internal static class DspExpressionExitShootingPatch
     {
@@ -576,6 +586,8 @@ namespace DeepSpacePawn
     /// 只拦一次（_emptyLeavePending 标记），第二次进来的就是我们自己发起的，直接放行。
     /// 关店流程（EndAndClose）里状态已不是 OPEN，也直接放行，免得打烊时突然冒一句台词。
     /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(PlayerStore), "DismissCurrentClient")]
     internal static class DspExpressionDismissPatch
     {

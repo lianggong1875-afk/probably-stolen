@@ -250,6 +250,8 @@ namespace DeepSpacePawn
     /// 附带作用：Portrait Studio（立绘引擎）是靠"哪个模组 patch 了 SpriteDict.GetSprite"
     /// 来发现"动态提供立绘的来源"的，有了这个 patch，本模组会出现在它的来源列表里。
     /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(SpriteDict), "GetSprite")]
     internal static class DspSpriteDictGetSpritePatch
     {
