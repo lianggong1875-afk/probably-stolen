@@ -43,45 +43,70 @@ namespace DeepSpacePawn
 
         /// <summary>已注册的 sprite key（多角色 / 差分表情时每张图各一条）。</summary>
         private static readonly HashSet<string> _registeredKeys = new HashSet<string>();
+        private static readonly Dictionary<string, Sprite> _spriteCache = new Dictionary<string, Sprite>(StringComparer.Ordinal);
 
-        /// <summary>热重载准备阶段：只作废标记，不重建（此时新实例还没起来）。</summary>
+        /// <summary>由 spriteKey 反查 Textures 下的贴图名（芙蕾雅 spriteKey != textureKey）。</summary>
+        internal static string TextureKeyFor(string spriteKey)
+        {
+            if (spriteKey == SpriteKey) return TextureKey;
+            return spriteKey;
+        }
+
+        /// <summary>热重载/停用准备阶段：作废标记并释放缓存的 Sprite 对象。</summary>
         internal static void Invalidate()
         {
             _registeredKeys.Clear();
+            foreach (KeyValuePair<string, Sprite> kv in _spriteCache)
+            {
+                if (kv.Value != null) UnityEngine.Object.Destroy(kv.Value);
+            }
+            _spriteCache.Clear();
         }
 
-        /// <summary>热重载接管阶段：清掉标记并按最新贴图强制重建一次。</summary>
+        /// <summary>热重载接管阶段：销毁旧 Sprite 并强制重建全部角色立绘。</summary>
         internal static void ForceReload()
         {
-            _registeredKeys.Clear();
-            Register();
+            Invalidate();
+            RegisterSprite(TextureKey, SpriteKey, force: true);
+            DspExpressions.RegisterSprites();
         }
 
         /// <summary>注册芙蕾雅本人的立绘（保留原语义）。</summary>
         internal static void Register()
         {
-            RegisterSprite(TextureKey, SpriteKey);
+            RegisterSprite(TextureKey, SpriteKey, force: false);
         }
 
-        /// <summary>
-        /// 通用立绘注册：把 Textures/&lt;textureKey&gt;.png 变成 SpriteDict[&lt;spriteKey&gt;]。
-        /// 返回是否注册成功（贴图缺失时返回 false，调用方自行决定要不要退回原版立绘）。
-        ///
-        /// 幂等判断必须以 **SpriteDict 里实际有没有** 为准，不能只看自己的去重集合：
-        /// 游戏在「结束一天 / 载入存档」时会重建 SpriteDict，我们塞进去的 key 会消失；
-        /// 若只信自己的集合就会认为"已注册"，从此不再补 —— 表现就是立绘突然变回原版路人。
-        /// </summary>
         internal static bool RegisterSprite(string textureKey, string spriteKey)
         {
+            return RegisterSprite(textureKey, spriteKey, force: false);
+        }
+
+        internal static bool RegisterSprite(string textureKey, string spriteKey, bool force)
+        {
             if (string.IsNullOrEmpty(textureKey) || string.IsNullOrEmpty(spriteKey)) return false;
-            // 已在 SpriteDict 里 → 无需重复创建
-            if (Has(spriteKey))
+            if (!force && Has(spriteKey))
             {
                 _registeredKeys.Add(spriteKey);
                 return true;
             }
             try
             {
+                if (SpriteDict.Instance == null || SpriteDict.Instance.spriteDictionary == null)
+                {
+                    DspLog.Warn("portrait: SpriteDict not ready, skip " + spriteKey);
+                    return false;
+                }
+
+                // O(1) 零分配自愈：SpriteDict 跨天/读档重建时直接复用缓存 Sprite，不再每天重跑 Sprite.Create + GetPixels32
+                Sprite cached;
+                if (!force && _spriteCache.TryGetValue(spriteKey, out cached) && cached != null && cached.texture != null)
+                {
+                    SpriteDict.Instance.spriteDictionary[spriteKey] = cached;
+                    _registeredKeys.Add(spriteKey);
+                    return true;
+                }
+
                 LoadedMod mod = ModLoader.Mods.Find(m => m.Manifest != null && m.Manifest.ID == DspCore.ModId);
                 if (mod == null)
                 {
@@ -95,13 +120,9 @@ namespace DeepSpacePawn
                     return false;
                 }
 
-                // 冷启动 ModLoader 读 Textures/*.png 会烤进 10~11 级 Mipmap；
-                // 本模组立绘全为硬边像素风，只改 filterMode 管不到 GPU 采样低级 mipmap，
-                // 缩放到柜台尺寸就会糊成毛玻璃。从 mip 0 纯内存重建无 Mipmap + Point 贴图（零文件权限）。
                 tex = EnsureCrispPortraitTexture(mod, textureKey, tex);
                 if (tex == null) return false;
 
-                // ppu 按整图高度算（与美化包一致）：世界高恒等于 TargetCharacterHeight
                 float ppu = tex.height / TargetCharacterHeight;
                 Vector2 pivot = new Vector2(PivotWidthRatio, PivotHeightRatio);
 
@@ -118,11 +139,11 @@ namespace DeepSpacePawn
                 }
                 sprite.name = spriteKey;
 
-                if (SpriteDict.Instance == null || SpriteDict.Instance.spriteDictionary == null)
-                {
-                    DspLog.Warn("portrait: SpriteDict not ready, skip " + spriteKey);
-                    return false;
-                }
+                Sprite oldCached;
+                if (_spriteCache.TryGetValue(spriteKey, out oldCached) && oldCached != null && !ReferenceEquals(oldCached, sprite))
+                    UnityEngine.Object.Destroy(oldCached);
+                _spriteCache[spriteKey] = sprite;
+
                 SpriteDict.Instance.spriteDictionary[spriteKey] = sprite;
                 _registeredKeys.Add(spriteKey);
 
@@ -171,7 +192,9 @@ namespace DeepSpacePawn
                         crisp.wrapMode = TextureWrapMode.Clamp;
                         crisp.Apply(false, false);
                         if (mod != null && mod.Textures != null) mod.Textures[textureKey] = crisp;
-                        DspLog.Info("portrait rebuilt from mip0: " + textureKey + " (" + w + "x" + h + ", old mip=" + source.mipmapCount + ")");
+                        int oldMip = source.mipmapCount;
+                        if (!ReferenceEquals(source, crisp)) UnityEngine.Object.Destroy(source);
+                        DspLog.Info("portrait rebuilt from mip0: " + textureKey + " (" + w + "x" + h + ", old mip=" + oldMip + ")");
                         return crisp;
                     }
                 }
@@ -252,7 +275,7 @@ namespace DeepSpacePawn
     /// </summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade", "Lune.ProbablyExtendFramework")]
-    [HarmonyPatch(typeof(SpriteDict), "GetSprite")]
+    [HarmonyPatch(typeof(SpriteDict), "GetSprite", new Type[] { typeof(string) })]
     internal static class DspSpriteDictGetSpritePatch
     {
         private static bool Prefix(string key, ref Sprite __result)
@@ -267,8 +290,8 @@ namespace DeepSpacePawn
                 Sprite s;
                 if (dict.spriteDictionary.TryGetValue(key, out s) && s != null) return true;   // 正常路径
 
-                // 被重建掉了：补注册后直接返回，避免原版回退成随机拾荒者
-                DspPortrait.RegisterSprite(key, key);
+                // 被重建掉了：用映射表取真实 textureKey（芙蕾雅 spriteKey != textureKey），避免原版回退成路人
+                DspPortrait.RegisterSprite(DspPortrait.TextureKeyFor(key), key);
                 if (dict.spriteDictionary.TryGetValue(key, out s) && s != null)
                 {
                     __result = s;
@@ -317,7 +340,7 @@ namespace DeepSpacePawn
                 Sprite ours;
                 if (!dict.spriteDictionary.TryGetValue(key, out ours) || ours == null)
                 {
-                    DspPortrait.RegisterSprite(key, key);
+                    DspPortrait.RegisterSprite(DspPortrait.TextureKeyFor(key), key);
                     if (!dict.spriteDictionary.TryGetValue(key, out ours) || ours == null) return;
                 }
                 if (!ReferenceEquals(__result, ours))

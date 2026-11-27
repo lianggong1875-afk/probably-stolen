@@ -115,6 +115,24 @@ namespace DeepSpacePawn
         /// <summary>本轮是否已经通过 allDoneDialogue 道过别（遣散钩子据此避免重复补话）。</summary>
         internal static bool LeaveLineShown { get { return _leaveDialogueDone; } }
 
+        /// <summary>读档 / 新游戏 / 停用 / 热重载时清空全部瞬态会话状态，严禁跨档或跨客残留。</summary>
+        internal static void ResetSessionState()
+        {
+            _holdSet = null;
+            _holdDeadline = 0f;
+            _dealtClient = null;
+            _emptyLeavePending = false;
+            _leaveDialogueDone = false;
+            _shotDeadClient = null;
+        }
+
+        internal static StoreClient CurrentBlueprint()
+        {
+            PlayerStore store = DspHost.Store;
+            StoreClientInstance inst = store == null ? null : store.currentClientInstance;
+            return inst == null ? null : inst.GetClientBlueprint();
+        }
+
         /// <summary>
         /// 刚被霰弹枪打死的那位客户的蓝图。
         /// 为什么不能只靠 StoreUIManager.isShot：那个标志在死亡动画/清场后很快就复位，
@@ -170,18 +188,37 @@ namespace DeepSpacePawn
             try
             {
                 bool[] dealt = { false };
-                _emptyLeavePending = false;
-                _shotDeadClient = null;      // 新客户上台，上一位的死讯可以翻篇了
-                _leaveDialogueDone = false;  // 上一位的"已道别"标记同样翻篇
 
-                // 成交：记一笔，立刻切高兴，并在数秒后自动切回默认表情
+                // 瞬态标记必须在客户真正进店上台（OnArrival）时复位，不能在晨间建厂排队时复位，
+                // 否则同日第二位角色排队建厂会清掉第一位在台上的状态。
+                c.OnArrival = (Action)Delegate.Combine(c.OnArrival, (Action)(() =>
+                {
+                    _emptyLeavePending = false;
+                    _shotDeadClient = null;
+                    _leaveDialogueDone = false;
+                }));
+
+                // 成交第一现场（单件购买即刻笑脸，同步电玩端修复）
+                c.onItemSold = (Action<GameItem, int>)Delegate.Combine(c.onItemSold,
+                    (Action<GameItem, int>)((GameItem _, int __) =>
+                    {
+                        try
+                        {
+                            dealt[0] = true;
+                            _dealtClient = c;
+                            Apply(set, DspExpression.Happy);
+                            ScheduleRevert(set);
+                        }
+                        catch (Exception e) { DspLog.Error("expression onItemSold failed", e); }
+                    }));
+
+                // 成交兜底（整单/买家成交）：记一笔，立刻切高兴，并在数秒后自动切回默认表情
                 c.onDealAccepted = (Action)Delegate.Combine(c.onDealAccepted, (Action)(() =>
                 {
                     try
                     {
                         dealt[0] = true;
-                        PlayerStore ps = DspHost.Store;
-                        _dealtClient = ps == null || ps.currentClientInstance == null ? null : ps.currentClientInstance.GetClientBlueprint();
+                        _dealtClient = c;
                         Apply(set, DspExpression.Happy);
                         ScheduleRevert(set);
                     }
@@ -351,9 +388,11 @@ namespace DeepSpacePawn
                 // 没配台词就把表情切好、放行原版遣散（不能让客户停在原地等一个不存在的收尾）。
                 if (string.IsNullOrEmpty(emptyLine)) return false;
 
+                StoreClient target = CurrentBlueprint();
                 _emptyLeavePending = true;
                 var d = BuildFarewell(set.Name, emptyLine, () =>
                 {
+                    if (target != null && !ReferenceEquals(CurrentBlueprint(), target)) return;
                     PlayerStore store = DspHost.Store;
                     if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
                 });
@@ -399,9 +438,11 @@ namespace DeepSpacePawn
                     return false;       // 已经说过，直接放行原版遣散
                 }
 
+                StoreClient target = CurrentBlueprint();
                 _emptyLeavePending = true;
                 var d = BuildFarewell(set.Name, dealLine, () =>
                 {
+                    if (target != null && !ReferenceEquals(CurrentBlueprint(), target)) return;
                     PlayerStore store = DspHost.Store;
                     if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
                 });
@@ -522,12 +563,9 @@ namespace DeepSpacePawn
     /// </summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(StoreUIManager), "Shoot")]
+    [HarmonyPatch(typeof(StoreUIManager), "Shoot", new Type[0])]
     internal static class DspExpressionShootReloadPatch
     {
-        // __runOriginal：本模组自己的 DspShotgunShootBlockPatch（芙蕾雅在柜台时禁止开枪）
-        // 或别的模组的 Prefix 把这一枪拦下来时，原版方法体没跑 —— 这一枪不存在，
-        // 不能记"被打死的人"，否则会把活人当成尸体。
         private static void Postfix(bool __runOriginal)
         {
             if (!__runOriginal) return;
@@ -536,14 +574,9 @@ namespace DeepSpacePawn
         }
     }
 
-    /// <summary>
-    /// 被枪指着 → 害怕。用"进入/退出射击模式"作为判据：
-    /// 玩家端起霰弹枪就对她是威胁，收起来就恢复。
-    /// 与具体角色无关，只对注册过表情集的客户生效。
-    /// </summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(StoreUIManager), "EnterShootingMode")]
+    [HarmonyPatch(typeof(StoreUIManager), "EnterShootingMode", new Type[0])]
     internal static class DspExpressionEnterShootingPatch
     {
         private static void Postfix()
@@ -553,11 +586,6 @@ namespace DeepSpacePawn
                 DspExpressionSet set = DspExpressions.FindCurrent();
                 if (set == null) return;
                 DspExpressions.ApplyToCurrent(DspExpression.Afraid);
-
-                // 这里**只切表情，不播台词**。
-                // 台词交给原版的拔枪反应（客户工厂里设的 unholsterDialogue）去播：
-                // 那个时机由游戏自己掌握，不会跟"开枪引来治安人员"这类事件抢同一个对话框。
-                // 真机踩过：两边都 StartDialogue(forcedStart) 会让立绘与对话框一起串位。
             }
             catch (Exception e) { DspLog.Error("expression enter shooting failed", e); }
         }
@@ -565,57 +593,44 @@ namespace DeepSpacePawn
 
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(StoreUIManager), "ExitShootingMode")]
+    [HarmonyPatch(typeof(StoreUIManager), "ExitShootingMode", new Type[0])]
     internal static class DspExpressionExitShootingPatch
     {
         private static void Postfix()
         {
-            try { DspExpressions.ApplyToCurrent(DspExpression.Neutral); }
+            try
+            {
+                DspExpression restore = DspExpressions.CurrentDealt ? DspExpression.Happy : DspExpression.Neutral;
+                DspExpressions.ApplyToCurrent(restore);
+            }
             catch (Exception e) { DspLog.Error("expression exit shooting failed", e); }
         }
     }
 
-    /// <summary>
-    /// 「打发 / 驱散」的台词与表情。
-    ///
-    /// 原版行为核对过：点「打发」直接调 DismissCurrentClient，**不播任何对话**；
-    /// 而 allDoneDialogue 只在"成交且客户需求全满足"时才由 OnDealAccepted 播。
-    /// 所以"什么都没买就把人赶走"这条路原本是静默的 —— 这里补一句失落台词再放她走。
-    ///
-    /// 做法：Prefix 拦下这一次遣散 → 切失落表情 + 播台词 → 延时 1.8 秒再真正遣散。
-    /// 只拦一次（_emptyLeavePending 标记），第二次进来的就是我们自己发起的，直接放行。
-    /// 关店流程（EndAndClose）里状态已不是 OPEN，也直接放行，免得打烊时突然冒一句台词。
-    /// </summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(PlayerStore), "DismissCurrentClient")]
+    [HarmonyPatch(typeof(PlayerStore), "DismissCurrentClient", new Type[] { typeof(bool), typeof(bool), typeof(bool) })]
     internal static class DspExpressionDismissPatch
     {
         private static bool Prefix(bool callNextWhenPossible, bool right, bool interruptDialog)
         {
             try
             {
-                // 我们自己发起的那次遣散：清掉标记后放行。
                 if (DspExpressions.EmptyLeavePending)
                 {
                     DspExpressions.ClearEmptyLeavePending();
                     return true;
                 }
-                // 被霰弹枪打死 / 正被治安带走：不补台词也不切表情，交给原版收尾
                 if (DspExpressions.IsClientShotDead()) return true;
 
                 DspExpressionSet set = DspExpressions.FindCurrent();
-                // 只处理已注册差分表情集的角色（伞萝萝、塞壬）；绝不拦截原版客户与芙蕾雅剧情线
                 if (set == null) return true;
-                // allDoneDialogue 已经把再见说过了（成交且需求全满足时的正常收尾），
-                // 这里再补一句就会变成"成交 + 空手走"两句连着播。直接放行。
                 if (DspExpressions.LeaveLineShown) return true;
                 PlayerStore ps = DspHost.Store;
                 if (ps == null || ps.storeState != PlayerStore.StoreState.OPEN) return true;
 
                 if (DspExpressions.CurrentDealt)
                 {
-                    // 成交过：补一句成交离开台词（若原版 allDone 已经在播同一句，内部会跳过）
                     if (!DspExpressions.BeginDealLeave(set, callNextWhenPossible, right, interruptDialog)) return true;
                 }
                 else
@@ -623,8 +638,6 @@ namespace DeepSpacePawn
                     if (!DspExpressions.BeginEmptyLeave(set, callNextWhenPossible, right, interruptDialog)) return true;
                 }
 
-                // 遣散已经挂在刚才那句台词的 endAction 上（BuildFarewell），
-                // 这里只需要挡掉这一次原生遣散，别再自己排协程。
                 return false;
             }
             catch (Exception e)
@@ -636,7 +649,9 @@ namespace DeepSpacePawn
     }
 
     /// <summary>每帧心跳：负责"高兴几秒后回微笑"的定时回退。</summary>
-    [HarmonyPatch(typeof(StoreUIManager), "Update")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
+    [HarmonyPatch(typeof(StoreUIManager), "Update", new Type[0])]
     internal static class DspExpressionTickPatch
     {
         private static void Postfix()

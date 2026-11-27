@@ -106,6 +106,10 @@ namespace DeepSpacePawn
 
         // ------------------------------------------------------------ 日历
 
+        private static int _queuedDay = -1;
+
+        internal static void ResetRuntime() { _queuedDay = -1; }
+
         /// <summary>
         /// 每天客户生成时调一次。返回 true 表示今天已经有她的剧情出场，
         /// 调用方应当跳过当天的每周货场/派单，避免一天挤三个客户。
@@ -114,6 +118,7 @@ namespace DeepSpacePawn
         {
             if (manager == null || DspHost.Store == null) return false;
             if (day < FirstDay) return false;
+            if (_queuedDay == day) return false;
 
             Migrate(day);
 
@@ -164,11 +169,28 @@ namespace DeepSpacePawn
                 return false;
             }
 
+            int capturedStep = step;
+            int capturedDay = day;
+            string capturedBeat = beat;
+            bool[] advanced = { false };
+            Action commitBeat = () =>
+            {
+                if (advanced[0]) return;
+                advanced[0] = true;
+                MarkIntroduced();
+                DspState.SetValue(KeyLastBeat, capturedDay);
+                if (Step == capturedStep)
+                {
+                    WriteStep(capturedStep + 1, capturedDay);
+                    DspLog.Info("story beat " + capturedBeat + " completed at day " + capturedDay + " -> step " + (capturedStep + 1));
+                }
+            };
+            // 只在客户真正离店结算（OnDismiss）时推进剧情步数：若仅早间入队但玩家提前打烊未见到，次日自动补演，绝不永久丢失孤品。
+            client.OnDismiss = (Action)Delegate.Combine(client.OnDismiss, commitBeat);
+
             manager.AddClient(client);
-            MarkIntroduced();
-            DspState.SetValue(KeyLastBeat, day);
-            WriteStep(step + 1, day);
-            DspLog.Info("story beat " + beat + " queued at day " + day + " -> step " + (step + 1));
+            _queuedDay = day;
+            DspLog.Info("story beat " + beat + " queued at day " + day + " (step=" + step + ", advances on dismiss)");
             return true;
         }
 
@@ -522,7 +544,7 @@ namespace DeepSpacePawn
                 "当年离开上层研发中心时，我把一块实验用的义眼核心留在了右眼里。",
                 "东西好用，就是一高负荷就发烫。老上司刚借着报废的名义，帮我从冷库偷调了套散热零件。",
                 "这批零件还挂着公司的资产编号，直接寄去我工坊，查账的马上就找上门。",
-                "我想把假单子和铅封箱先寄存在你这儿避两天风头，等我把运单记录抹掉就来取，定金现在给。");
+                "我想把假单子和铅封箱先寄存在你这儿避两天审查，等我把运单记录抹掉就来取，定金现在给。");
 
             AddChoiceRoute(c, last, "[帮她藏几天（收下 300₵ 定金）]", () =>
             {

@@ -37,6 +37,31 @@ namespace DeepSpacePawn
         private const int CooldownDays = FreyaDef.PhoneCooldownDays;
 
         private const string Name = FreyaDef.ShortName;   // 电话里就用名，和通讯录一致
+        private const string KeyPhoneCooldown = "freya_phone_cd";
+        private static StorePhoneClient _detachedForSave;
+
+        internal static void DetachForSave()
+        {
+            _detachedForSave = null;
+            PlayerStore store = DspHost.Store;
+            if (store == null || store.PhoneClientDict == null) return;
+            StorePhoneClient client;
+            if (store.PhoneClientDict.TryGetValue(Number, out client) && client != null)
+            {
+                DspState.SetValue(KeyPhoneCooldown, client.currentCooldown);
+                _detachedForSave = client;
+                store.PhoneClientDict.Remove(Number);
+            }
+        }
+
+        internal static void RestoreAfterSave()
+        {
+            if (_detachedForSave == null) return;
+            PlayerStore store = DspHost.Store;
+            if (store != null && store.PhoneClientDict != null)
+                store.PhoneClientDict[Number] = _detachedForSave;
+            _detachedForSave = null;
+        }
 
         internal static void EnsureRegistered()
         {
@@ -53,6 +78,7 @@ namespace DeepSpacePawn
                 StorePhoneClient client;
                 if (!store.PhoneClientDict.TryGetValue(Number, out client) || client == null)
                 {
+                    int savedCd = Math.Max(0, DspState.GetValue(KeyPhoneCooldown, 0));
                     client = new StorePhoneClient
                     {
                         displayName = Name,
@@ -60,13 +86,13 @@ namespace DeepSpacePawn
                         dialogFuncId = DialogFuncId,
                         phoneClientType = StorePhoneClient.PhoneClientType.Supplier,
                         cooldownDuration = CooldownDays,
-                        currentCooldown = 0,
+                        currentCooldown = savedCd,
                         // 见类注释 1：不改这两项，号码永远不会出现在电话簿里
-                        phoneState = StorePhoneClient.PhoneState.Regular,
+                        phoneState = savedCd > 0 ? StorePhoneClient.PhoneState.Cooldown : StorePhoneClient.PhoneState.Regular,
                         dialedBefore = true,
                     };
                     store.PhoneClientDict[Number] = client;
-                    DspLog.Info("phone client registered: " + Number + " (" + DialogFuncId + ")");
+                    DspLog.Info("phone client registered: " + Number + " (" + DialogFuncId + ", cd=" + savedCd + ")");
                 }
                 else
                 {
@@ -118,7 +144,7 @@ namespace DeepSpacePawn
                 // ---- 分支一：枪械许可证被治安部冻结，货先扣在仓里不发
                 if (!DspCore.IsGateOpen())
                 {
-                    return SingleLine("治安部把你军火许可冻了吧？风头过去前货先存我仓里，解冻了再打给我。");
+                    return SingleLine("治安部把你军火许可冻了吧？解禁审查通过前货先存我仓里，解冻了再打给我。");
                 }
 
                 // ---- 分支二：上一批还在排产备料（Service UseService 之后进入 Cooldown）

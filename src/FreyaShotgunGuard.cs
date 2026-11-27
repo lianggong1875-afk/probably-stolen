@@ -30,7 +30,8 @@ namespace DeepSpacePawn
     }
 
     /// <summary>她挡在柜台前时，霰弹枪拿不起来。</summary>
-    [HarmonyPatch(typeof(Shotgun), "CanPickup")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(Shotgun), "CanPickup", new Type[0])]
     internal static class DspShotgunCanPickupPatch
     {
         private static bool Prefix(ref bool __result)
@@ -64,7 +65,7 @@ namespace DeepSpacePawn
     /// </summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(StoreUIManager), "Shoot")]
+    [HarmonyPatch(typeof(StoreUIManager), "Shoot", new Type[0])]
     internal static class DspShotgunShootBlockPatch
     {
         private static bool Prefix()

@@ -114,15 +114,16 @@ namespace DeepSpacePawn
             RegisterEntries(directory);
         }
 
-        /// <summary>支持热重载或游戏启动后动态补注册进已激活的 ModItemDirectory。</summary>
+        internal static void EnsureRegisteredInLiveDirectory()
+        {
+            RegisterIntoLiveDirectory();
+        }
+
+        /// <summary>支持热重载或读档后动态补注册进已激活的 ModItemDirectory（避开 Unity 假 null）。</summary>
         private static void RegisterIntoLiveDirectory()
         {
-            ModItemDirectory dir = _liveDir;
-            if (dir == null)
-            {
-                dir = UnityEngine.Object.FindObjectOfType<ModItemDirectory>();
-                if (dir != null) _liveDir = dir;
-            }
+            ModItemDirectory dir = _liveDir != null ? _liveDir : UnityEngine.Object.FindObjectOfType<ModItemDirectory>();
+            if (dir != null) _liveDir = dir;
             if (dir != null && dir.factoryDictionary != null)
             {
                 RegisterEntries(dir);

@@ -14,7 +14,7 @@ internal static class Entry
 
     private static readonly string[] ForbiddenWords =
     {
-        "上秤", "压柜", "收执", "风头", "掌眼", "告辞", "品质模组", "稀有度"
+        "上秤", "压柜", "收执", "风头", "掌眼", "告辞", "收摊", "品质模组", "稀有度"
     };
 
     private static void Check(bool cond, string name, string detail = null)
@@ -130,6 +130,41 @@ internal static class Entry
                 Check(declared, "portraitDecl.literal." + sk);
             }
         }
+
+        // 5. 全源码对话/文案红线检查（剥离注释后仅扫中文字符串字面量，禁止出现古风当铺词与游戏化词）
+        string srcDir = Path.Combine(projectDir, "src");
+        var badWords = new List<string>();
+        int patchTotal = 0, patchMissingTypes = 0;
+        var blockComment = new Regex(@"/\*.*?\*/", RegexOptions.Singleline);
+        var lineComment = new Regex(@"//[^\n]*");
+        var strLit = new Regex("\"([^\"\\\\]|\\\\.)*\"");
+        var patchRe = new Regex(@"\[HarmonyPatch\s*\(((?:[^()\[\]]|\([^()]*\)|\[[^\]]*\]){1,400}?)\)\s*\]", RegexOptions.Singleline);
+        foreach (string cs in Directory.GetFiles(srcDir, "*.cs"))
+        {
+            string fname = Path.GetFileName(cs);
+            string raw = File.ReadAllText(cs, Encoding.UTF8);
+            string code = lineComment.Replace(blockComment.Replace(raw, ""), "");
+
+            foreach (Match m in strLit.Matches(code))
+            {
+                string val = m.Value.Substring(1, m.Value.Length - 2);
+                bool hasZh = false;
+                for (int i = 0; i < val.Length; i++) if (val[i] >= 0x4E00 && val[i] <= 0x9FFF) { hasZh = true; break; }
+                if (!hasZh) continue;
+                foreach (string w in ForbiddenWords)
+                    if (val.Contains(w)) badWords.Add(fname + ":" + w);
+            }
+
+            foreach (Match pm in patchRe.Matches(code))
+            {
+                patchTotal++;
+                string body = pm.Groups[1].Value;
+                if (!body.Contains("new Type")) patchMissingTypes++;
+            }
+        }
+        Check(badWords.Count == 0, "src.noForbiddenWords", string.Join(" ", badWords.ToArray()));
+        Check(patchTotal >= 35, "src.harmonyPatchCount", "count=" + patchTotal);
+        Check(patchMissingTypes == 0, "src.harmonyAllExplicitTypeArgs", "missing=" + patchMissingTypes);
 
         Console.WriteLine("PASS=" + _pass + " FAIL=" + _fail);
         return _fail == 0 ? 0 : 1;

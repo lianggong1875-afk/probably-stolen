@@ -74,6 +74,10 @@ namespace DeepSpacePawn
                     ModHook.OnHandlingNightlyServicesEarly -= OnHandlingNightlyServicesEarly;
                     _hooked = false;
                 }
+                _registered = false;
+                DspExpressions.ResetSessionState();
+                FreyaStory.ResetRuntime();
+                DspPortrait.Invalidate();
                 FreyaWeapons.Unregister();
                 DspLocalization.Unpatch();
                 DspLog.Info("OnDisable");
@@ -112,6 +116,8 @@ namespace DeepSpacePawn
                     _hooked = false;
                 }
                 _registered = false;
+                DspExpressions.ResetSessionState();
+                FreyaStory.ResetRuntime();
                 FreyaWeapons.Unregister();
                 DspPortrait.Invalidate();
                 DspLocalization.Unpatch();
@@ -148,6 +154,9 @@ namespace DeepSpacePawn
         {
             try
             {
+                DspExpressions.ResetSessionState();
+                FreyaStory.ResetRuntime();
+                FreyaWeapons.EnsureRegisteredInLiveDirectory();
                 // 原版 HealIntroducedAfterLoad 只补它自己那 4 条服务，自定义 id 得自己补
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
@@ -161,6 +170,9 @@ namespace DeepSpacePawn
             try
             {
                 DspLog.Info("new game started, scenario=" + (scenarioId ?? "?"));
+                DspExpressions.ResetSessionState();
+                FreyaStory.ResetRuntime();
+                FreyaWeapons.EnsureRegisteredInLiveDirectory();
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
                 ReportGate("new game");

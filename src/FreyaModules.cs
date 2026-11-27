@@ -56,7 +56,7 @@ namespace DeepSpacePawn
             Spec s = Specs[index];
             try
             {
-                GameItem m = DirectoryMaster.Item(s.BaseId);
+                GameItem m = DspHost.TrySpawnItem(s.BaseId);
                 if (m == null)
                 {
                     DspLog.Warn("module template missing: " + s.BaseId);

@@ -69,7 +69,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(LocHelper), "GetLocalizedUI")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(LocHelper), "GetLocalizedUI", new Type[] { typeof(string), typeof(object[]) })]
     internal static class LocHelperGetLocalizedUIPatch
     {
         private static bool Prefix(string key, ref string __result)
@@ -90,14 +91,9 @@ namespace DeepSpacePawn
         }
     }
 
-    /// <summary>
-    /// 电话簿里的名字：StorePhoneClient.GetLocalizedDisplayName() 走
-    /// LocHelper.GetLocalizedClientName(locID)，而 ClientName 表模组写不进，
-    /// 所以按自己的 locID 接管。不命中就放行，不影响原版联系人。
-    /// </summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(LocHelper), "GetLocalizedClientName")]
+    [HarmonyPatch(typeof(LocHelper), "GetLocalizedClientName", new Type[] { typeof(string) })]
     internal static class LocHelperGetLocalizedClientNamePatch
     {
         private static bool Prefix(string key, ref string __result)
@@ -106,7 +102,6 @@ namespace DeepSpacePawn
             {
                 if (key == FreyaPhone.LocId)
                 {
-                    // 通讯录里只显示名，不带姓——和原版联系人（Dale / Caulson / Ashish）一样简短
                     __result = "芙蕾雅";
                     return false;
                 }
@@ -119,17 +114,8 @@ namespace DeepSpacePawn
         }
     }
 
-    /// <summary>
-    /// 关掉「对话记录」里自动打的那行来源标注。
-    ///
-    /// 原版 ModSourceHelper.RecordClientSource 会在每段模组客户的对话前插一行
-    /// `ui_recorder_from_mod` → "来自&lt;模组名&gt;："。模组名一长（例如"深空当铺 · 可能是群友"），
-    /// 录音里就会变成一长串来源标签，把"谁在说话"这件事盖住。
-    ///
-    /// 这里只对本模组的客户返回 null（＝不标注），原版角色与其他模组客户完全不受影响。
-    /// 玩家若想全局关掉这个功能，游戏设置里也有「显示模组来源」开关。
-    /// </summary>
-    [HarmonyPatch(typeof(ModSourceHelper), "GetClientModName")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(ModSourceHelper), "GetClientModName", new Type[] { typeof(StoreClient) })]
     internal static class DspHideClientModSourcePatch
     {
         private static void Postfix(StoreClient client, ref string __result)
@@ -143,19 +129,8 @@ namespace DeepSpacePawn
         }
     }
 
-    /// <summary>
-    /// 芙蕾雅的定制单交付后，原版会先调 StoreClientListGun.CreateDeliveryFollowUp：
-    /// 按概率把她转成 BUY 买家，索要弹药 / 近战武器 / 爆炸物，并在台词里报出预算数字。
-    /// 那既不符合她的人设（中间人不会当场加购近战武器），也会直接跳过我们的验收台词。
-    ///
-    /// 这里对她的单子直接返回 null。NegociationUIManager 的 GUNSMITH 分支是：
-    ///   Dialogue dialogue = CreateDeliveryFollowUp(...);
-    ///   if (dialogue != null) StartDialogue(dialogue);
-    ///   else { storeClient.CompleteBusiness(); StartDialogue(storeClient.acceptDealDialogue); }
-    /// 所以返回 null 就会走 else —— 完美播放"各项指标都达标了，做工很稳。尾款我直接结给你。"，
-    /// 然后由 allDoneDialogue 优雅离开。原版雇佣兵的单子照旧走原逻辑。
-    /// </summary>
-    [HarmonyPatch(typeof(StoreClientListGun), "CreateDeliveryFollowUp")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(StoreClientListGun), "CreateDeliveryFollowUp", new Type[] { typeof(StoreClient), typeof(GameItem) })]
     internal static class StoreClientListGunCreateDeliveryFollowUpPatch
     {
         private static bool Prefix(StoreClient storeClient, ref Dialogue __result)
@@ -173,6 +148,44 @@ namespace DeepSpacePawn
                 DspLog.Error("CreateDeliveryFollowUp prefix failed", e);
             }
             return true;
+        }
+    }
+
+    /// <summary>
+    /// 存档无污染写盘剥离：SaveGame / InitialSave 执行期间临时摘除自定义 StoreService 与 PhoneClient，
+    /// 把易失状态写进 DspState 私有键，Finalizer 100% 恢复内存态 —— 保证玩家卸载本模组后零幽灵扣款、零损坏电话簿。
+    /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(PlayerStore), "SaveGame", new Type[0])]
+    internal static class DspSaveGameStripPatch
+    {
+        private static void Prefix()
+        {
+            try { FreyaNightly.DetachForSave(); FreyaPhone.DetachForSave(); }
+            catch (Exception e) { DspLog.Error("SaveGame detach failed", e); }
+        }
+
+        private static void Finalizer()
+        {
+            try { FreyaNightly.RestoreAfterSave(); FreyaPhone.RestoreAfterSave(); }
+            catch (Exception e) { DspLog.Error("SaveGame restore failed", e); }
+        }
+    }
+
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(PlayerStore), "InitialSave", new Type[0])]
+    internal static class DspInitialSaveStripPatch
+    {
+        private static void Prefix()
+        {
+            try { FreyaNightly.DetachForSave(); FreyaPhone.DetachForSave(); }
+            catch (Exception e) { DspLog.Error("InitialSave detach failed", e); }
+        }
+
+        private static void Finalizer()
+        {
+            try { FreyaNightly.RestoreAfterSave(); FreyaPhone.RestoreAfterSave(); }
+            catch (Exception e) { DspLog.Error("InitialSave restore failed", e); }
         }
     }
 }

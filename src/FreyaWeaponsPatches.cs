@@ -13,7 +13,8 @@ namespace DeepSpacePawn
     /// <summary>
     /// 解锁原版锁死白名单的配件，使孤品真品与制式左轮可以合法安装加长枪管、前握把、枪托、短枪托与快慢机。
     /// </summary>
-    [HarmonyPatch(typeof(GunModHelper), "AllowOnlyWeapon")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModHelper), "AllowOnlyWeapon", new Type[] { typeof(string[]), typeof(GameItem) })]
     internal static class GunModHelperAllowOnlyWeaponPatch
     {
         private static void Prefix(ref string[] weaponIds, GameItem item)
@@ -52,7 +53,8 @@ namespace DeepSpacePawn
 
     // ---- 顶导轨瞄具（不改变背包占格，仅叠加像素精灵） ------------------------
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetRDSMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetRDSMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetRDSModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -73,7 +75,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetMakeshiftRDSMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetMakeshiftRDSMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetMakeshiftRDSModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -96,7 +99,8 @@ namespace DeepSpacePawn
 
     // ---- 枪口配件（向右扩展格子 + 精确对齐 y=9..16 枪口轴线） ----------------
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerModShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerModShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetSilencerModShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -117,7 +121,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetSilencerModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -138,7 +143,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerAdvShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerAdvShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetSilencerAdvShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -159,7 +165,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerAdvMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerAdvMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetSilencerAdvModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -180,7 +187,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerMakeshiftShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerMakeshiftShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetSilencerMakeshiftShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -201,7 +209,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerMakeshiftMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetSilencerMakeshiftMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetSilencerMakeshiftModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -222,7 +231,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetCompensatorShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetCompensatorShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetCompensatorShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -243,7 +253,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetCompensatorMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetCompensatorMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetCompensatorModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -264,7 +275,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetBarrelShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetBarrelShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetBarrelShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -285,7 +297,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetBarrelMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetBarrelMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetBarrelModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -308,7 +321,8 @@ namespace DeepSpacePawn
 
     // ---- 下导轨配件（激光指示器 & 垂直前握把） ------------------------------
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetLaserMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetLaserMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetLaserModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -329,7 +343,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetLaser2Mod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetLaser2Mod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetLaser2ModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -350,7 +365,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetLaserToyMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetLaserToyMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetLaserToyModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -371,7 +387,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetGripShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetGripShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetGripShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -393,7 +410,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetGripMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetGripMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetGripModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -416,7 +434,8 @@ namespace DeepSpacePawn
 
     // ---- 枪托配件（向左扩展格子 + priority -1 置于握把后层自然衔接） ---------
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetStockShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetStockShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetStockShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -437,7 +456,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetStockMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetStockMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetStockModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -458,7 +478,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetShortStockShape")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetShortStockShape", new Type[] { typeof(GameItem), typeof(GameItem) })]
     internal static class VerdictSetShortStockShapePatch
     {
         private static void Postfix(GameItem parent, GameItem item, ref GridShapeBuilder __result)
@@ -479,7 +500,8 @@ namespace DeepSpacePawn
         }
     }
 
-    [HarmonyPatch(typeof(GunModDirectory), "SetShortStockMod")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunModDirectory), "SetShortStockMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
     internal static class VerdictSetShortStockModPatch
     {
         private static void Postfix(GameItem parent, List<ItemSpriteModifier> list)
@@ -502,7 +524,8 @@ namespace DeepSpacePawn
 
     // ---- 拆解返还零件（防止玩家在枪匠台误拆孤品/制式左轮时零产出吞没） ----------
 
-    [HarmonyPatch(typeof(GunHelper), "DisassembleWeapon")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(GunHelper), "DisassembleWeapon", new Type[] { typeof(GameItem) })]
     internal static class VerdictDisassembleWeaponPatch
     {
         private static void Prefix(GameItem targetItem, out GameInventory __state)
@@ -534,7 +557,8 @@ namespace DeepSpacePawn
                 int parts = targetItem.IsID(FreyaWeapons.IdVerdict) ? 6 : 5;
                 for (int i = 0; i < parts; i++)
                 {
-                    GraphUtils.EmporiumTryAdd(__state, DirectoryMaster.Item("gun_part"));
+                    GameItem part = DspHost.TrySpawnItem("gun_part");
+                    if (part != null) GraphUtils.EmporiumTryAdd(__state, part);
                 }
             }
             catch (Exception e)
@@ -553,7 +577,8 @@ namespace DeepSpacePawn
     /// 真品：权重 75 吸引「防务采购专员」 + 权重 60 吸引原版「私人安保承包商」。
     /// 制式左轮：权重 35 吸引原版「私人安保承包商」。
     /// </summary>
-    [HarmonyPatch(typeof(ShowcaseHelper), "GetDisplayCasePrediction")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(ShowcaseHelper), "GetDisplayCasePrediction", new Type[0])]
     internal static class ShowcaseHelperGetDisplayCasePredictionPatch
     {
         private static void Postfix(ref List<(string, int, string)> __result)
@@ -601,7 +626,8 @@ namespace DeepSpacePawn
     /// 当“裁决”孤品真品陈列于展示柜时，直接提升店铺吸引力；制式左轮则提供小幅加成。
     /// 真品 +120 点，制式左轮 +45 点（仅当无真品时），让每日总客流量也实打实增加。
     /// </summary>
-    [HarmonyPatch(typeof(PlayerStore), "GetCurrentStoreAttractiveness")]
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyPatch(typeof(PlayerStore), "GetCurrentStoreAttractiveness", new Type[0])]
     internal static class PlayerStoreGetCurrentStoreAttractivenessPatch
     {
         private static void Postfix(ref int __result)

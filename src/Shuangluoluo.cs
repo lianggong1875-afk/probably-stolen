@@ -223,12 +223,19 @@ namespace DeepSpacePawn
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
             c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
-            // 拒收台词：玩家把不在她采购类别里的东西放上台时念一句
+            // 拒收台词：玩家把违禁品或不在她采购类别里的东西放上台时念一句
             c.onItemAddedToWeighted = (GameItem targetItem) =>
             {
                 try
                 {
                     if (targetItem == null) return;
+                    if (ContrabandHelper.IsContraband(targetItem))
+                    {
+                        if (DialogUIManager.Instance != null)
+                            DialogUIManager.Instance.StartDialogue(
+                                new Dialogue().SetText(DisplayName, "哎呀，这个味道好奇怪，我不要违规的东西啦！"), forcedStart: true);
+                        return;
+                    }
                     bool wanted = targetItem.IsTag("TREAT") || targetItem.IsTag("SEED") || targetItem.IsTag("BREVAGE")
                                   || targetItem.IsGameItemType("TREAT") || targetItem.IsGameItemType("SEED")
                                   || targetItem.IsGameItemType("BREVAGE");

@@ -62,6 +62,18 @@ namespace DeepSpacePawn
             return -1;
         }
 
+        /// <summary>安全生成物品：先查 DirectoryMaster.Has&lt;GameItem&gt;，缺失时返回 null 而不抛异常。</summary>
+        internal static GameItem TrySpawnItem(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (!DirectoryMaster.Has<GameItem>(id))
+            {
+                DspLog.Warn("spawn skipped: item id not registered (" + id + ")");
+                return null;
+            }
+            return DirectoryMaster.Item(id);
+        }
+
         /// <summary>写入散客上次到访天数。</summary>
         internal static void WriteLastVisitDay(string stateKey, int day)
         {

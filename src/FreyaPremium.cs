@@ -141,7 +141,7 @@ namespace DeepSpacePawn
         private static GameItem SafeItem(string id)
         {
             if (string.IsNullOrEmpty(id) || !DirectoryMaster.Has<GameItem>(id)) return null;
-            return DirectoryMaster.Item(id);
+            return DspHost.TrySpawnItem(id);
         }
     }
 }

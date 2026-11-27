@@ -54,10 +54,6 @@ namespace DeepSpacePawn
                     return;
                 }
 
-                // 注意返回值语义：GraphUtils.TryAcceptAll 返回的是
-                //   amount - placed  →  **剩余没放进去的数量**
-                // 不是"放进去的数量"。0 才代表全部放进去了。
-                // （源码：int num = 0; ...; num += num2; return amount - num;）
                 var frontInv = EmporiumEntry.Instance.frontInvinvElement;
                 int remaining = GraphUtils.TryAcceptAll(frontInv, item);
                 if (remaining <= 0 && item.parentInventory == frontInv)
@@ -70,12 +66,29 @@ namespace DeepSpacePawn
                     DspLog.Info("stock: counter accepted partially, remaining=" + remaining + " (" + what + ")");
                 }
 
-                // 确实放不进去，才走原版溢出链（背包 → 后仓 → 货架 → 展示柜 → 前台）
+                if (!owned)
+                {
+                    // 未付款待售商品（owned == false）严禁走 EmporiumTryAdd 掉进玩家背包/展柜：
+                    // 只允许回退到客户侧的 backInvinvElement（离店时引擎会自动清理），放不下则销毁并记日志。
+                    var backInv = EmporiumEntry.Instance.backInvinvElement;
+                    if (backInv != null && GraphUtils.TryAcceptAll(backInv, item) <= 0 && item.parentInventory == backInv)
+                    {
+                        Overflowed++;
+                        DspLog.Info("stock: front counter full, placed unsold item on back counter (" + what + ")");
+                        return;
+                    }
+                    Lost++;
+                    DspLog.Warn("stock: front & back counters full, dropping unsold item (" + what + ")");
+                    item.Destroy();
+                    return;
+                }
+
+                // 赠送物品（owned == true）放不下柜台才走原版溢出链（背包 → 后仓 → 货架 → 展示柜）
                 GraphUtils.EmporiumTryAdd(item);
                 if (item.parentInventory != null)
                 {
                     Overflowed++;
-                    DspLog.Info("stock: counter full, overflowed " + what);
+                    DspLog.Info("stock: counter full, overflowed gift " + what);
                 }
                 else
                 {

@@ -42,6 +42,35 @@ namespace DeepSpacePawn
         /// 老存档、或热重载前由旧版本创建的条目，可能缺 tooltip（于是没有 info 感叹号）、
         /// cost 不对、或多个字段是默认值。仅判断"存在就跳过"会把这些残缺永久留在存档里。
         /// </summary>
+        private const string KeyServiceUsing = "freya_service_using";
+        private static StoreService _detachedForSave;
+
+        internal static void DetachForSave()
+        {
+            _detachedForSave = null;
+            PlayerStore store = DspHost.Store;
+            if (store == null || store.storeService == null) return;
+            for (int i = store.storeService.Count - 1; i >= 0; i--)
+            {
+                StoreService s = store.storeService[i];
+                if (s != null && s.id == ServiceId)
+                {
+                    DspState.SetValue(KeyServiceUsing, s.isUsing ? 1 : 0);
+                    _detachedForSave = s;
+                    store.storeService.RemoveAt(i);
+                }
+            }
+        }
+
+        internal static void RestoreAfterSave()
+        {
+            if (_detachedForSave == null) return;
+            PlayerStore store = DspHost.Store;
+            if (store != null && store.storeService != null && !store.storeService.Contains(_detachedForSave))
+                store.storeService.Add(_detachedForSave);
+            _detachedForSave = null;
+        }
+
         internal static void EnsureService()
         {
             try
@@ -52,6 +81,7 @@ namespace DeepSpacePawn
                 StoreService s = FindService();
                 if (s == null)
                 {
+                    bool savedUsing = DspState.GetValue(KeyServiceUsing, 0) != 0;
                     s = new StoreService
                     {
                         id = ServiceId,
@@ -60,16 +90,14 @@ namespace DeepSpacePawn
                         cost = ServiceCost,
                         unlocked = false,
                         introduced = true,
-                        isUsing = false,
+                        isUsing = savedUsing,
                         totalCooldown = 0,      // 0 = 每晚可用，不做冷却
                         currentCooldown = 0,
                         isMandatory = false,
-                        // 非空才会画 info 感叹号；这个 key 由 DspLocalization 的
-                        // LocHelper.GetLocalizedUI Prefix 接管，不会去查 StringTable。
                         tooltip = DspLocalization.TooltipKey,
                     };
                     store.storeService.Add(s);
-                    DspLog.Info("nightly service registered: " + ServiceId + " cost=" + ServiceCost);
+                    DspLog.Info("nightly service registered: " + ServiceId + " cost=" + ServiceCost + " using=" + savedUsing);
                 }
                 else
                 {

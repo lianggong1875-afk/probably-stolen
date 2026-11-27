@@ -135,8 +135,9 @@ namespace DeepSpacePawn
                     }));
 
                     GeneralHelper.SetItemOwned(serviceGun, own: false);
-                    if (EmporiumEntry.Instance != null
-                        && GraphUtils.TryAcceptAllMid(EmporiumEntry.Instance.frontInvinvElement, serviceGun) <= 0)
+                    // TryAcceptAllMid 返回剩余未放入数量：<= 0 为全部放入成功，> 0 才需退到加权台
+                    if (EmporiumEntry.Instance == null
+                        || GraphUtils.TryAcceptAllMid(EmporiumEntry.Instance.frontInvinvElement, serviceGun) > 0)
                     {
                         DspHost.Store?.AddDirectToWeightedTable(serviceGun);
                     }
