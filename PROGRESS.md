@@ -8,6 +8,18 @@
 - 迁移不改源码或游戏内容。[清理后重建的 DLL](build/migration-final/DeepSpacePawn.dll) 由 22 个源文件独立编译，SHA256 `5FAE5F9DBBA6EBEFF5D40B7C75F7E7044538A2D23A6237071E1FF5AFF3FC8EEB`，与 [已安装 DLL](<D:/steam/steamapps/common/Probably Stolen/Mods/DeepSpacePawn/DeepSpacePawn.dll>) 相同。只证明产物相同，不声称当前已加载或 v0.7.0 已验收。
 - 写作资料在 `writing/`： [芙蕾雅角色底稿](writing/CHARACTER-BRIEF-FILLED.docx)、[塞壬角色底稿](writing/SIREN-BRIEF-FILLED.docx)、[文案原件](writing/TEXTS-FULL.docx)、[历史重写版](writing/TEXTS-FULL-重写版.docx) 和 [可检索文案](writing/TEXTS-FULL.md)。历史草稿和底稿不自动回写游戏。工程建模见 [芙蕾雅设计](docs/DESIGN-FREYA.md)、[剧情路线](docs/STORYLINE-FREYA.md)、[角色扩展](docs/EXTENDING.md)。
 
+### 本轮改动（2026-11-27，跨模组兼容加固，尚未真机复验）
+
+工坊蒸馏（55 个模组）后按证据做的改动，**只影响补丁顺序与立绘兜底，不改任何台词与玩法逻辑**：
+
+| 项 | 改动 | 新 SHA-256 |
+| --- | --- | --- |
+| 开发版 `build\latest` | 7 个 Patch 类加 `[HarmonyPriority(Priority.Normal)]` + `[HarmonyAfter("mod.deepspace_arcade")]`；`SpriteDict.GetSprite` 增加 `HarmonyAfter(..., "Lune.ProbablyExtendFramework")` 与一个 `Priority.Low` 的兜底 Postfix | `ED10F188A377CD58A678B5BB5EFF97EBE058C3180C48826D1C1CB2ABB77E74B1` |
+| 正式候选 `build\public` | 同上（`ModScanner` 复核 `Refused: False`、空能力；产物与开发版同哈希） | `ED10F188A377CD58A678B5BB5EFF97EBE058C3180C48826D1C1CB2ABB77E74B1` |
+
+依据与踩坑见 `共享开发\模组制作经验库\07-踩坑台账.md`；立绘规格见 `08-立绘接入与PortraitStudio.md` §7。
+**未做真机复验**（本轮只跑了编译 + 零能力扫描 + `appraisal` 142 / `texts` 28 离线测试全绿）。
+
 ## 继承经验与验证边界
 
 - [入口](src/FreyaModCore.cs#L25-L94)先注册角色/资产，再挂来客、读档等生命周期；记得成对解绑，不重复执行 loader 已处理的 `PatchAll`。判断冷启和热更分别走哪条 [生命周期](src/FreyaModCore.cs#L101-L130)；报热重载成功也不能替代冷启动。
