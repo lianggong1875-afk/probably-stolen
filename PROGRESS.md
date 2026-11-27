@@ -10,12 +10,13 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（26 源文件，`.csproj`） | `886ED75C6D5972019CAB4A28CA49DE20215A7AC1589A44C63BB8FFCC4B077BA0` | 0 警告 0 错误；`freya-integrity`(96) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `886ED75C6D5972019CAB4A28CA49DE20215A7AC1589A44C63BB8FFCC4B077BA0` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
+| **最新开发版** | `build\latest`（27 源文件，`.csproj`） | `8168B53EF1A2C68C447EEF441A7A9F42AA79CFF60D3EE44432598C923D4AAB3C` | 0 警告 0 错误；`freya-integrity`(96) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `8168B53EF1A2C68C447EEF441A7A9F42AA79CFF60D3EE44432598C923D4AAB3C` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
 | **最新工坊线上版** | v0.7.5（r4，`3846263756`，2026-11-27） | `ED10F188...`（见归档） | Slot 1 真机立绘清晰度 + 塞壬验水 + 剧情离场实测通过 |
 
-## 1. 本轮改动（2026-11-28，阶段 3–4 已收口，尚未真机复验）
+## 1. 本轮改动（2026-11-28，阶段 3–6 已全部收口，尚未真机复验）
 
+- **阶段 6（`feat/kb-shared-templates-and-interop`）**：新增 `src/DspInterop.cs`（`ModHelper.Expose("freya_cornell", "api.v1", ...)` + `freya_cornell.portrait.override.v1` 消息通道），零引用零反射允许第三方美化包安全覆盖角色立绘与查询角色档案；同步沉淀 3 份零能力黄金模板至 `工具库/templates/mod-patterns/`（16/16 通过实测）。
 - **阶段 4（`feat/freya-character-extension-api`）**：
   - `FreyaCharacter.cs` 升级为 `DspCharacterProfile` 声明式自注册单一事实源，自动驱动 `IsOurs` / `IsOursPhone` / `IsOursService` / `IsPortraitKey` / `TextureKeyFor` 与 `DispatchRandomVisitors`；
   - 新增深模块 `src/DspVisitorKit.cs`（140 行）收拢散客每日抽签、卖家去重加权发池、基础对话与离场留白收尾，`Shuangluoluo.cs` 与 `Siren.cs` 净删 180+ 行重复样板；

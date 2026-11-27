@@ -79,6 +79,7 @@ namespace DeepSpacePawn
                 FreyaStory.ResetRuntime();
                 DspPortrait.Invalidate();
                 FreyaWeapons.Unregister();
+                DspInterop.Unregister();
                 DspLocalization.Unpatch();
                 DspLog.Info("OnDisable");
             }
@@ -94,6 +95,7 @@ namespace DeepSpacePawn
             Siren.Register();
             FreyaClients.Register();
             DspExpressions.RegisterSprites();
+            DspInterop.Register();
             _registered = true;
         }
 
