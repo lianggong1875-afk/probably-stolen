@@ -77,32 +77,31 @@ namespace DeepSpacePawn
         internal const string Id = "shuangluoluo";
         internal const string DisplayName = "伞萝萝";
         internal const string ShortName = "伞萝萝";
-
-        /// <summary>默认表情立绘（贴图同名）。</summary>
         internal const string SpriteKey = "shuangluoluo_portrait";
-
-        /// <summary>她自己的状态键——与芙蕾雅的 `__freya_state__` 完全隔离。</summary>
         internal const string StateKey = "__shuangluoluo_state__";
-
+        internal const long PhoneNumber = 7721L;
+        internal const string PhoneLocId = "shuangluoluo_phone";
+        internal const string PhoneDialogFuncId = "dsp_shuangluoluo_phone";
+        internal const int PhoneCooldownDays = 7;
+        /// <summary>主动上门与展示柜吸引所需的最低店铺吸引力（避免前期买不起她的清仓货）。</summary>
+        internal const int MinAttractiveness = 300;
         internal static readonly string[] ClientIds = { "shuangluoluo_buy", "shuangluoluo_sell" };
     }
 
     /// <summary>
-    /// 第三个角色：塞壬 · 上层区高级水商（随机上门的散客）。
-    /// 参数集中在这里，业务实现见 Siren.cs。
+    /// 第三个角色：塞壬 · 人鱼族净水商（独立周池额外角色：首见给名片+电话与全套净水货，后续每周固定买家，电话7734约次日进货 7天CD）。
     /// </summary>
     internal static class SirenDef
     {
         internal const string Id = "siren";
         internal const string DisplayName = "塞壬";
         internal const string ShortName = "塞壬";
-
-        /// <summary>默认表情立绘（贴图同名）。</summary>
         internal const string SpriteKey = "siren_portrait";
-
-        /// <summary>她自己的状态键，与另外两位完全隔离。</summary>
         internal const string StateKey = "__siren_state__";
-
+        internal const long PhoneNumber = 7734L;
+        internal const string PhoneLocId = "siren_phone";
+        internal const string PhoneDialogFuncId = "dsp_siren_phone";
+        internal const int PhoneCooldownDays = 7;
         internal static readonly string[] ClientIds = { "siren_buy", "siren_sell" };
     }
 
@@ -172,6 +171,7 @@ namespace DeepSpacePawn
                 DisplayName = ShuangluoluoDef.DisplayName,
                 ShortName = ShuangluoluoDef.ShortName,
                 StateKey = ShuangluoluoDef.StateKey,
+                PhoneNumber = ShuangluoluoDef.PhoneNumber,
                 ClientIds = ShuangluoluoDef.ClientIds,
                 PortraitTextures = SameNamePortraits("shuangluoluo_portrait", "shuangluoluo_happy", "shuangluoluo_sad", "shuangluoluo_afraid"),
             });
@@ -182,6 +182,7 @@ namespace DeepSpacePawn
                 DisplayName = SirenDef.DisplayName,
                 ShortName = SirenDef.ShortName,
                 StateKey = SirenDef.StateKey,
+                PhoneNumber = SirenDef.PhoneNumber,
                 ClientIds = SirenDef.ClientIds,
                 PortraitTextures = SameNamePortraits("siren_portrait", "siren_happy", "siren_sad", "siren_afraid"),
             });

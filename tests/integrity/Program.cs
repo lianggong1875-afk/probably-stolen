@@ -49,7 +49,11 @@ internal static class Entry
         Check(DspCharacters.IsOurs("shuangluoluo_buy") && DspCharacters.IsOurs("shuangluoluo_sell"), "characters.shuangluoluo.isOurs");
         Check(DspCharacters.IsOurs("siren_buy") && DspCharacters.IsOurs("siren_sell"), "characters.siren.isOurs");
         Check(!DspCharacters.IsOurs("vanilla_customer"), "characters.vanilla.notOurs");
-        Check(DspCharacters.IsOursPhone(FreyaDef.PhoneNumber), "characters.phone.ours");
+        Check(DspCharacters.IsOursPhone(FreyaDef.PhoneNumber), "characters.phone.freya");
+        Check(DspCharacters.IsOursPhone(ShuangluoluoDef.PhoneNumber), "characters.phone.shuangluoluo");
+        Check(DspCharacters.IsOursPhone(SirenDef.PhoneNumber), "characters.phone.siren");
+        Check(ShuangluoluoDef.PhoneNumber != FreyaDef.PhoneNumber && SirenDef.PhoneNumber != FreyaDef.PhoneNumber && ShuangluoluoDef.PhoneNumber != SirenDef.PhoneNumber, "characters.phone.distinct");
+        Check(ShuangluoluoDef.MinAttractiveness >= 200, "characters.shuangluoluo.minAttractiveness");
         Check(!DspCharacters.IsOursPhone(7699L), "characters.phone.notArcade");
         Check(DspCharacters.IsOursService(FreyaDef.ServiceId), "characters.service.ours");
         Check(DspCharacters.IsPortraitKey(FreyaDef.SpriteKey), "characters.portrait.freya");
@@ -103,7 +107,7 @@ internal static class Entry
 
         // 3. Books/*.json 合法 JSON、无 BOM、无违禁词
         string booksDir = Path.Combine(projectDir, "Books");
-        string[] expectedBooks = { "business_card.json", "zeus_briefing.json" };
+        string[] expectedBooks = { "business_card.json", "zeus_briefing.json", "shuangluoluo_card.json", "siren_card.json" };
         foreach (string bf in expectedBooks)
         {
             string bp = Path.Combine(booksDir, bf);

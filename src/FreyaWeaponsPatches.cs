@@ -578,6 +578,7 @@ namespace DeepSpacePawn
     /// 制式左轮：权重 35 吸引原版「私人安保承包商」。
     /// </summary>
     [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(ShowcaseHelper), "GetDisplayCasePrediction", new Type[0])]
     internal static class ShowcaseHelperGetDisplayCasePredictionPatch
     {
@@ -587,32 +588,46 @@ namespace DeepSpacePawn
             {
                 if (__result == null) __result = new List<(string, int, string)>();
 
-                // 玩家必须满足持枪/枪匠条件，否则不触发特殊吸引
-                if (!FreyaWeapons.PlayerMeetsGunCondition()) return;
-
-                if (FreyaWeapons.ShowcaseContains(FreyaWeapons.IdVerdict))
+                // 1. 芙蕾雅武器展柜吸客（须满足枪械条件）
+                if (FreyaWeapons.PlayerMeetsGunCondition())
                 {
-                    // 添加「防务采购专员」
-                    if (!__result.Exists(x => x.Item1 == FreyaWeapons.IdArmsConnoisseur))
+                    if (FreyaWeapons.ShowcaseContains(FreyaWeapons.IdVerdict))
                     {
-                        __result.Add((FreyaWeapons.IdArmsConnoisseur,
-                            FreyaWeapons.VerdictConnoisseurWeight, FreyaWeapons.IdVerdict));
+                        if (!__result.Exists(x => x.Item1 == FreyaWeapons.IdArmsConnoisseur))
+                        {
+                            __result.Add((FreyaWeapons.IdArmsConnoisseur,
+                                FreyaWeapons.VerdictConnoisseurWeight, FreyaWeapons.IdVerdict));
+                        }
+                        if (!__result.Exists(x => x.Item1 == "privateSecurityContractor"))
+                        {
+                            __result.Add(("privateSecurityContractor",
+                                FreyaWeapons.VerdictSecurityWeight, FreyaWeapons.IdVerdict));
+                        }
                     }
-                    // 添加原版私人安保承包商
-                    if (!__result.Exists(x => x.Item1 == "privateSecurityContractor"))
+                    else if (FreyaWeapons.ShowcaseContains(FreyaWeapons.IdReplica))
                     {
-                        __result.Add(("privateSecurityContractor",
-                            FreyaWeapons.VerdictSecurityWeight, FreyaWeapons.IdVerdict));
+                        if (!__result.Exists(x => x.Item1 == "privateSecurityContractor"))
+                        {
+                            __result.Add(("privateSecurityContractor",
+                                FreyaWeapons.ReplicaSecurityWeight, FreyaWeapons.IdReplica));
+                        }
                     }
                 }
-                else if (FreyaWeapons.ShowcaseContains(FreyaWeapons.IdReplica))
+
+                // 2. 塞壬展柜吸客：陈列纯水/优质水/瓶装优质水时，以 35% 概率吸引塞壬买家上门
+                string sirenItem;
+                if (Siren.TryFindShowcaseAttractionItem(out sirenItem)
+                    && !__result.Exists(x => x.Item1 == Siren.BuyClientId))
                 {
-                    // 制式左轮提供温和吸客加成
-                    if (!__result.Exists(x => x.Item1 == "privateSecurityContractor"))
-                    {
-                        __result.Add(("privateSecurityContractor",
-                            FreyaWeapons.ReplicaSecurityWeight, FreyaWeapons.IdReplica));
-                    }
+                    __result.Add((Siren.BuyClientId, Siren.ShowcaseAttractChance, sirenItem));
+                }
+
+                // 3. 伞萝萝展柜吸客：店铺吸引力达标且陈列点心/种子/饮料时，以 35% 概率吸引伞萝萝买家上门
+                string slItem;
+                if (Shuangluoluo.TryFindShowcaseAttractionItem(out slItem)
+                    && !__result.Exists(x => x.Item1 == Shuangluoluo.BuyClientId))
+                {
+                    __result.Add((Shuangluoluo.BuyClientId, Shuangluoluo.ShowcaseAttractChance, slItem));
                 }
             }
             catch (Exception e)

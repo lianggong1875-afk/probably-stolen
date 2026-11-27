@@ -10,20 +10,20 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（27 源文件，`.csproj`） | `8168B53EF1A2C68C447EEF441A7A9F42AA79CFF60D3EE44432598C923D4AAB3C` | 0 警告 0 错误；`freya-integrity`(96) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `8168B53EF1A2C68C447EEF441A7A9F42AA79CFF60D3EE44432598C923D4AAB3C` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
+| **最新开发版** | `build\latest`（28 源文件，`.csproj`） | `0A854481F7DCE5E6278B0CCC5D6CEABFE21C579E01326590D6EB7D89A8D5624B` | 0 警告 0 错误；`freya-integrity`(124) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `0A854481F7DCE5E6278B0CCC5D6CEABFE21C579E01326590D6EB7D89A8D5624B` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
 | **最新工坊线上版** | v0.7.5（r4，`3846263756`，2026-11-27） | `ED10F188...`（见归档） | Slot 1 真机立绘清晰度 + 塞壬验水 + 剧情离场实测通过 |
 
-## 1. 本轮改动（2026-11-28，阶段 3–6 已全部收口，尚未真机复验）
+## 1. 本轮改动（2026-11-28，尚未真机复验）
 
-- **阶段 6（`feat/kb-shared-templates-and-interop`）**：新增 `src/DspInterop.cs`（`ModHelper.Expose("freya_cornell", "api.v1", ...)` + `freya_cornell.portrait.override.v1` 消息通道），零引用零反射允许第三方美化包安全覆盖角色立绘与查询角色档案；同步沉淀 3 份零能力黄金模板至 `工具库/templates/mod-patterns/`（16/16 通过实测）。
-- **阶段 4（`feat/freya-character-extension-api`）**：
-  - `FreyaCharacter.cs` 升级为 `DspCharacterProfile` 声明式自注册单一事实源，自动驱动 `IsOurs` / `IsOursPhone` / `IsOursService` / `IsPortraitKey` / `TextureKeyFor` 与 `DispatchRandomVisitors`；
-  - 新增深模块 `src/DspVisitorKit.cs`（140 行）收拢散客每日抽签、卖家去重加权发池、基础对话与离场留白收尾，`Shuangluoluo.cs` 与 `Siren.cs` 净删 180+ 行重复样板；
-  - `FreyaState.cs` 新增多角色 `stateKey` 隔离重载与零宿主依赖纯编解码帮手；
-  - `FreyaPortrait.cs` 与 `FreyaModCore.cs` 完全委托 `DspCharacters`，新角色接入无需再手改立绘自愈前缀与排客入口；同步重写 [docs/EXTENDING.md](docs/EXTENDING.md)。
-- **阶段 3（`fix/freya-p0-audit-fixes`）**：清零 7 项 P0 缺陷、全部 38 处 Patch 显式 `Type[]` 与优先级、`SaveGame`/`InitialSave` 写盘剥离卸载安全、立绘 `_spriteCache` + 旧纹理销毁、归档 v0.7.0–v0.7.5 历史。
-- 踩坑沉淀见 [07-踩坑台账.md](../共享开发/模组制作经验库/07-踩坑台账.md)；**未做真机复验**（门禁 1–4 离线全绿）。
+- **额外角色出场、名片/电话、货池与展示柜吸引重做（`feat/freya-visitors-weekly-phone-showcase`）**：
+  - **独立周日程池**：伞萝萝与塞壬移出随机日抛，改为独立周日程（参考 Sakurazaki 熟客范式 + 插位防压底），每周固定只来 1 次、周内随机日期；
+  - **首见发名片+电话+卖货，后续常规固定买家**：首次出场固定为卖家形态，并赠送专属 PaperUI 名片（`Books/shuangluoluo_card.json` / `Books/siren_card.json` 及配套图标与正反底图）并解锁私人号码（伞萝萝 `7721`、塞壬 `7734`）；后续每周主动上门固定为买家形态；
+  - **后续贩卖仅靠电话约次日（7 天 CD）**：新增 `src/DspVisitorPhones.cs`，拨通 `7721` / `7734` 可预约明天带货上门，冷却 7 天，并完整接入 `SaveGame`/`InitialSave` 写盘剥离与 `LocHelper` 名字查表（卸载零污染）；
+  - **伞萝萝门槛与价格梯度**：新增店铺吸引力门槛 `MinAttractiveness = 300`，常规货池改为亲民材料/药品/工具/化学品 + 常见护肤品，昂贵稀有奢侈品仅在吸引力 `>= 450` 时限量小概率追加；
+  - **塞壬货池对齐原版退休水商**：`StockWaterMerchantPack` 改为「常规滤水器 ×2~3 + 高级滤水器 + 便携净水器 + 整盒净水试纸/整盒药片 + 特色滤芯/检测仪 + 储水/净水设备」组合；
+  - **展示柜定向吸引**：`ShowcaseHelper.GetDisplayCasePrediction` 接入塞壬（展柜有纯水/优质水/饮品 35% 吸引买家）与伞萝萝（达吸引力门槛且展柜有点心/种子/饮料 35% 吸引买家），在原版展柜预测 UI 与派客双生效。
+- **阶段 3–6 基础重构与生态接口**：已完成全部 7 项 P0 止血、`DspCharacterProfile`/`DspVisitorKit` 扩展架构、多角色 `DspState` 与零能力 `DspInterop`（`api.v1`）。
 
 ## 2. 工坊发布索引
 

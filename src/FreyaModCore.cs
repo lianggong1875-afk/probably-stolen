@@ -144,6 +144,7 @@ namespace DeepSpacePawn
                 DspPortrait.ForceReload();
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
+                DspVisitorPhones.EnsureAllRegistered();
                 ReportGate("hot reload");
                 DspLog.Info("HotReloadActivate done");
             }
@@ -162,6 +163,7 @@ namespace DeepSpacePawn
                 // 原版 HealIntroducedAfterLoad 只补它自己那 4 条服务，自定义 id 得自己补
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
+                DspVisitorPhones.EnsureAllRegistered();
                 ReportGate("save loaded");
             }
             catch (Exception e) { DspLog.Error("OnGameLoadedNormal failed", e); }
@@ -177,6 +179,7 @@ namespace DeepSpacePawn
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();
                 FreyaNightly.EnsureService();
                 FreyaPhone.EnsureRegistered();
+                DspVisitorPhones.EnsureAllRegistered();
                 ReportGate("new game");
             }
             catch (Exception e) { DspLog.Error("OnNewGameStarted failed", e); }

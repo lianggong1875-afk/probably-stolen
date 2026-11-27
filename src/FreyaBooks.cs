@@ -14,6 +14,8 @@ namespace DeepSpacePawn
     {
         internal const string BusinessCard = "freya_cornell:business_card";
         internal const string ZeusBriefing = "freya_cornell:zeus_briefing";
+        internal const string ShuangluoluoCard = "freya_cornell:shuangluoluo_card";
+        internal const string SirenCard = "freya_cornell:siren_card";
 
         internal static GameItem Spawn(string bookId)
         {

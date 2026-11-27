@@ -105,6 +105,12 @@ namespace DeepSpacePawn
                     __result = "芙蕾雅";
                     return false;
                 }
+                string visitorName;
+                if (DspVisitorPhones.TryGetLocalizedName(key, out visitorName))
+                {
+                    __result = visitorName;
+                    return false;
+                }
             }
             catch (Exception e)
             {
@@ -161,13 +167,13 @@ namespace DeepSpacePawn
     {
         private static void Prefix()
         {
-            try { FreyaNightly.DetachForSave(); FreyaPhone.DetachForSave(); }
+            try { FreyaNightly.DetachForSave(); FreyaPhone.DetachForSave(); DspVisitorPhones.DetachForSave(); }
             catch (Exception e) { DspLog.Error("SaveGame detach failed", e); }
         }
 
         private static void Finalizer()
         {
-            try { FreyaNightly.RestoreAfterSave(); FreyaPhone.RestoreAfterSave(); }
+            try { FreyaNightly.RestoreAfterSave(); FreyaPhone.RestoreAfterSave(); DspVisitorPhones.RestoreAfterSave(); }
             catch (Exception e) { DspLog.Error("SaveGame restore failed", e); }
         }
     }
@@ -178,13 +184,13 @@ namespace DeepSpacePawn
     {
         private static void Prefix()
         {
-            try { FreyaNightly.DetachForSave(); FreyaPhone.DetachForSave(); }
+            try { FreyaNightly.DetachForSave(); FreyaPhone.DetachForSave(); DspVisitorPhones.DetachForSave(); }
             catch (Exception e) { DspLog.Error("InitialSave detach failed", e); }
         }
 
         private static void Finalizer()
         {
-            try { FreyaNightly.RestoreAfterSave(); FreyaPhone.RestoreAfterSave(); }
+            try { FreyaNightly.RestoreAfterSave(); FreyaPhone.RestoreAfterSave(); DspVisitorPhones.RestoreAfterSave(); }
             catch (Exception e) { DspLog.Error("InitialSave restore failed", e); }
         }
     }

@@ -5,15 +5,22 @@ using UnityEngine;
 namespace DeepSpacePawn
 {
     /// <summary>
-    /// 散客角色通用脚手架（深模块）：
-    /// 收拢随机上门访客（伞萝萝 / 塞壬 / 未来新群友角色）的公共骨架——
-    ///   · 每日防重入 + 随机到访抽签（TryRandomVisit）
-    ///   · 卖家去重加权抽池 + 防丢货上柜台（StockFromPools + BindStockOnce）
-    ///   · 买卖形态统一收尾（AddBasicDialog 后安全覆写成交/告别台词与离场留白 + AttachClient）
-    /// 各角色文件只需专注人设台词、专属选货/拒收规则与商品池。
+    /// 额外角色独立周池与散客脚手架（深模块，参考 Sakurazaki 熟客独立池范式）：
+    ///   · 独立周日程池（TryWeeklyVisit）：不进 generalPool，每周严格只来 1 次、周内随机日期；
+    ///     - 首次出场：满足天数与店铺吸引力门槛后以「首见卖家」形态上门（给名片 + 个人电话 + 固定贩卖货）；
+    ///     - 后续周常：每周固定 1 次随机日期以「买家」形态上门；
+    ///     - 后续贩卖：仅由拨打个人电话预约次日上门（CD = 7 天）。
+    ///   · 队列防重入与插位：入队前按 clientStack 去重，并插到靠前位次避免被普通客压掉。
+    ///   · 卖家去重加权发池 + 防丢货上柜台（StockFromPools + BindStockOnce）。
+    ///   · 统一收尾（AddBasicDialog 后安全覆写成交/告别台词与离场留白 + AttachClient）。
     /// </summary>
     internal static class DspVisitorKit
     {
+        internal const string FlagMet = "met";
+        private const string VarWeekId = "week_id";
+        private const string VarWeekDay = "week_day";
+        private const string VarWeekDone = "week_done";
+
         internal static string Pick(string[] lines)
         {
             if (lines == null || lines.Length == 0) return null;
@@ -30,7 +37,6 @@ namespace DeepSpacePawn
             return sets[i];
         }
 
-        /// <summary>将多句开场白串成 mainDialogue 链，返回最后一个节点。</summary>
         internal static Dialogue AppendIntroLines(StoreClient c, string speaker, string[] lines)
         {
             if (lines == null || lines.Length == 0) return c.mainDialogue.SetText(speaker, "……");
@@ -40,10 +46,6 @@ namespace DeepSpacePawn
             return cur;
         }
 
-        /// <summary>
-        /// 在 AddBasicDialog() 之后统一覆写成交/收尾台词、补回自动离场 EndAction 与留白，
-        /// 再执行 CompleteClientCreation + DspExpressions.AttachClient。
-        /// </summary>
         internal static void FinalizeVisitor(
             StoreClient c, string speaker, string dealLine, string emptyLeaveLine)
         {
@@ -60,7 +62,6 @@ namespace DeepSpacePawn
             DspExpressions.AttachClient(c);
         }
 
-        /// <summary>把一次性的卖家上货动作挂在进店/开场/末句三个保险时机上。</summary>
         internal static void BindStockOnce(StoreClient c, Dialogue lastIntro, Action stockAction)
         {
             if (c == null || stockAction == null) return;
@@ -77,7 +78,41 @@ namespace DeepSpacePawn
                 lastIntro.endAction = (Action)Delegate.Combine(lastIntro.endAction, guarded);
         }
 
-        /// <summary>从多档物品池中去重随机抽 min..max 件，按未付款待售（owned: false）摆上柜台。</summary>
+        /// <summary>首见交付名片与解锁私人电话（挂在进店/末句的一次性回调上，保证提前打烊不丢名片）。</summary>
+        internal static void BindFirstMeetCardOnce(
+            StoreClient c,
+            Dialogue lastIntro,
+            string stateKey,
+            string bookId,
+            string fallbackTitle,
+            string fallbackAuthor,
+            string fallbackBody,
+            Action unlockPhoneAction,
+            string logTag)
+        {
+            if (c == null) return;
+            OnceGate gate = new OnceGate();
+            Action grant = () =>
+            {
+                if (!gate.TryEnter()) return;
+                if (DspState.Has(stateKey, FlagMet)) return;
+                try
+                {
+                    DspState.Set(stateKey, FlagMet);
+                    GameItem card = DspBooks.Spawn(bookId);
+                    if (card == null)
+                        card = PreBuiltItemHelper.CreateHandnote(fallbackBody, fallbackTitle, fallbackAuthor, 0);
+                    DspStock.Place(card, logTag + " business card", owned: true);
+                    unlockPhoneAction?.Invoke();
+                    DspLog.Info(logTag + ": first-meet card granted & phone unlocked");
+                }
+                catch (Exception e) { DspLog.Error(logTag + " first-meet card grant failed", e); }
+            };
+            if (lastIntro != null)
+                lastIntro.endAction = (Action)Delegate.Combine(lastIntro.endAction, grant);
+            c.OnDismiss = (Action)Delegate.Combine(c.OnDismiss, grant);
+        }
+
         internal static void StockFromPools(
             string tag, string[][] pools, int minCount, int maxCount)
         {
@@ -113,41 +148,100 @@ namespace DeepSpacePawn
             return null;
         }
 
-        /// <summary>统一散客随机上门调度：第 minDay 天起、每日最多一次、掷到访概率与买卖形态。</summary>
-        internal static bool TryRandomVisit(
+        /// <summary>检查当前队列是否已排入该角色的任意形态（防电话预约与周常/展示柜重复叠客）。</summary>
+        internal static bool IsAlreadyQueued(StoreClientManager manager, string buyId, string sellId)
+        {
+            if (manager == null || manager.clientStack == null) return false;
+            for (int i = 0; i < manager.clientStack.Count; i++)
+            {
+                StoreClient sc = manager.clientStack[i];
+                if (sc == null) continue;
+                if (sc.identifier == buyId || sc.identifier == sellId) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 独立周日程池调度器（纯规则 + 持久化，每周严格只来 1 次、周内随机日期）：
+        ///   · 未达 minDay 或店铺吸引力 &lt; minAttractiveness：不排期；
+        ///   · 当天队列里已有该角色（例如电话约了今天卖货或展柜已吸客）：不重复叠加；
+        ///   · 首次出场（未 met）：排入 sellClientId（固定贩卖 + 给名片电话）；
+        ///   · 后续每周（已 met）：排入 buyClientId（固定为买家）；
+        ///   · 完成标记在客户真正离店（OnDismiss）时写入，提前关店未见到则次日自动补见。
+        /// </summary>
+        internal static bool TryWeeklyVisit(
             StoreClientManager manager,
             int day,
             string stateKey,
             int minDay,
-            int visitChancePercent,
-            int sellerChancePercent,
+            int minAttractiveness,
             string buyClientId,
             string sellClientId,
             string logName)
         {
             try
             {
-                if (manager == null) return false;
-                if (day < minDay) return false;
-                if (DspHost.ReadLastVisitDay(stateKey) == day) return false;
-                if (!RNG.Roll(visitChancePercent)) return false;
+                if (manager == null || day < minDay) return false;
 
-                bool asSeller = RNG.Roll(sellerChancePercent);
-                string id = asSeller ? sellClientId : buyClientId;
+                PlayerStore store = DspHost.Store;
+                if (store == null) return false;
+                if (minAttractiveness > 0 && store.GetCurrentStoreAttractiveness() < minAttractiveness)
+                    return false;
+
+                // 今天队列里已经有她（如电话约的卖家或展柜吸来的买家）就不重复排
+                if (IsAlreadyQueued(manager, buyClientId, sellClientId)) return false;
+
+                int week = (day - 1) / 7;
+                if (DspState.GetValue(stateKey, VarWeekDone, -1) == week) return false;
+
+                int plannedWeek = DspState.GetValue(stateKey, VarWeekId, -1);
+                int plannedDay = DspState.GetValue(stateKey, VarWeekDay, -1);
+                int weekEnd = (week + 1) * 7;
+
+                if (plannedWeek != week || plannedDay < day || plannedDay > weekEnd)
+                {
+                    int start = Math.Max(day, week * 7 + 1);
+                    plannedDay = start >= weekEnd ? start : RNG.GetRandomInt(start, weekEnd);
+                    DspState.SetValue(stateKey, VarWeekId, week);
+                    DspState.SetValue(stateKey, VarWeekDay, plannedDay);
+                    DspLog.Info(logName + " weekly schedule rolled: week=" + week + " targetDay=" + plannedDay + " (today=" + day + ")");
+                }
+
+                if (day < plannedDay) return false;
+
+                bool firstMeet = !DspState.Has(stateKey, FlagMet);
+                string id = firstMeet ? sellClientId : buyClientId;
                 StoreClient c = StoreClientListDict.CreateStoreClient(id);
                 if (c == null)
                 {
                     DspLog.Warn(logName + " factory returned null: " + id);
                     return false;
                 }
+
+                int capturedWeek = week;
+                bool[] marked = { false };
+                c.OnDismiss = (Action)Delegate.Combine(c.OnDismiss, (Action)(() =>
+                {
+                    if (marked[0]) return;
+                    marked[0] = true;
+                    DspState.SetValue(stateKey, VarWeekDone, capturedWeek);
+                }));
+
+                // 熟客独立池插位：先 AddClient 再插到第 1~3 位，避免被大量普通客压到打烊后
                 manager.AddClient(c);
-                DspHost.WriteLastVisitDay(stateKey, day);
-                DspLog.Info(logName + " visiting day " + day + " as " + (asSeller ? "seller" : "buyer"));
+                if (manager.clientStack != null && manager.clientStack.Remove(c))
+                {
+                    int idx = Math.Min(manager.clientStack.Count, RNG.GetRandomInt(1, 3));
+                    manager.clientStack.Insert(idx, c);
+                }
+
+                DspLog.Info(logName + " weekly visit queued: day=" + day + " week=" + week
+                    + " mode=" + (firstMeet ? "first_meet_seller" : "weekly_buyer"));
                 return true;
             }
             catch (Exception e)
             {
-                DspLog.Error(logName + " TryRandomVisit failed", e);
+                DspLog.Error(logName + " TryWeeklyVisit failed", e);
                 return false;
             }
         }

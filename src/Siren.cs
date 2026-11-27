@@ -35,19 +35,23 @@ namespace DeepSpacePawn
         internal const string SpriteAfraid = "siren_afraid";
 
         // ---- 出场与交易参数 ----
-        /// <summary>每天开店时来一次的百分比概率（表里留空，取默认）。</summary>
-        internal const int VisitChancePercent = 22;
+        /// <summary>展示柜吸引概率（摆出纯水/优质水时）。</summary>
+        internal const int ShowcaseAttractChance = 35;
         /// <summary>买家预算：与上层区屯水客同级（原版 500 + rand100 + day），略留余量给她收饮料。</summary>
         internal const int BuyBudgetBase = 520;
         internal const int BuyBudgetRandom = 120;
         internal const int BuyBudgetPerDay = 1;
         /// <summary>卖家形态的批发折扣（表里填 33）。</summary>
         internal const int SellWholesaleDiscount = 33;
-        /// <summary>卖家形态一次带几件（整批换代下来的净水设备，量比普通散客大一点）。</summary>
-        internal const int SellItemMin = 4;
-        internal const int SellItemMax = 6;
 
         private const string StateKey = SirenDef.StateKey;
+
+        private static readonly string[] FirstMeetIntro =
+        {
+            "这层空气干得要命。不过听说你这儿肯收放正经净水货，我先带了一批常用滤水器、净水耗材和几件换下来的净水设备过来。",
+            "全套照六七折出给你，省得我自己拎回上层去。",
+            "这张名片你收好，上面是我的个人频道 7734。平时我每周会抽一天过来收纯水和优质水；要是店里缺滤水器或净水器材，直接拨 7734 约我第二天带货上门就行，七天能约一次。",
+        };
 
         // ================================================================ 买家台词
         // 前三组是"通用"开场，第四组是"买水专用"——四组一起随机抽。
@@ -103,15 +107,15 @@ namespace DeepSpacePawn
         {
             new[]
             {
-                "家里换了套新的净水设备，旧的堆着碍眼。",
-                "虽然我用腻了，在下层区应该还算稀罕货。",
-                "全要的话给你打六七折，省得我一件件算。",
+                "按你约的，常规滤水器、高级滤芯、整盒试纸药片和几件净水器材都带齐了。",
+                "这些在下层区可比零散淘货省心多了。",
+                "整批六七折，看看要留哪些吧。",
             },
             new[]
             {
-                "我这儿多出一批净水用品和机器。",
+                "我这儿刚调出一批滤水器、净水耗材和家用净水装置。",
                 "你们这层的水质实在惨不忍睹，留给你们比在我这儿吃灰有用。",
-                "整批收下就给你六七折，我可懒得再拎回去。",
+                "整批收下给你六七折，我可懒得再拎回去。",
             },
         };
 
@@ -137,18 +141,10 @@ namespace DeepSpacePawn
         // 收下合格货时的反应：需求表没给这一项，留空即不出声（她本来也不夸人）
         private const string AcceptLine = "";
 
-        // ================================================================ 卖家物品池
-        // 她说的是"家里换了套新的净水设备，旧的堆着碍眼，在下层区应该还算稀罕货"——
-        // 所以她带的是**成型的设备**，不是药片、试纸这类几块钱的耗材。
-        // 下面这些全部是原版既有物品，基础价值 20~350，折后单件约 13~235。
-        private static readonly string[] PurifierPool =
+        // 特色滤芯/水质检测仪补充池（随常规水商组合随机附带 1 件）
+        private static readonly string[] SpecialtyWaterParts =
         {
-            "water_filter_adv",          // 350  高级净水器（原版奢侈品级）
-            "portable_water_purifier",   // 325  便携净水器
-            "aquascan",                  // 200  水质扫描仪，人鱼族验水用的就是这类家伙
-            "uv_filter",                 // 150  紫外滤芯
-            "water_filter",              //  25  基础滤水器
-            "hydroreed_filter",          //  20  水草滤芯
+            "aquascan", "uv_filter", "hydroreed_filter",
         };
 
         // ================================================================ 注册
@@ -163,9 +159,10 @@ namespace DeepSpacePawn
                     DisplayName = DisplayName,
                     ShortName = SirenDef.ShortName,
                     StateKey = StateKey,
+                    PhoneNumber = SirenDef.PhoneNumber,
                     ClientIds = new[] { BuyClientId, SellClientId },
                     PortraitTextures = DspCharacters.SameNamePortraits(SpriteNeutral, SpriteHappy, SpriteSad, SpriteAfraid),
-                    RandomVisitDispatcher = (mgr, day) => TryRandomVisit(mgr as StoreClientManager, day),
+                    RandomVisitDispatcher = (mgr, day) => TryWeeklyVisit(mgr as StoreClientManager, day),
                 });
                 // 买家一套台词
                 DspExpressions.Register(new DspExpressionSet
@@ -195,7 +192,7 @@ namespace DeepSpacePawn
                 });
                 EnsureSprites();
                 DspLog.Info("siren registered (" + IdentityLine + "): buy=" + BuyClientId
-                    + " sell=" + SellClientId + " chance=" + VisitChancePercent + "%");
+                    + " sell=" + SellClientId + " phone=" + SirenDef.PhoneNumber);
             }
             catch (Exception e) { DspLog.Error("siren register failed", e); }
         }
@@ -368,20 +365,101 @@ namespace DeepSpacePawn
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
-            Dialogue last = DspVisitorKit.AppendIntroLines(c, DisplayName, DspVisitorKit.PickSet(SellIntroSets));
-            DspVisitorKit.BindStockOnce(c, last, () =>
-                DspVisitorKit.StockFromPools("siren purifier", new[] { PurifierPool }, SellItemMin, SellItemMax));
+            bool firstMeet = !DspState.Has(StateKey, DspVisitorKit.FlagMet);
+            Dialogue last = firstMeet
+                ? DspVisitorKit.AppendIntroLines(c, DisplayName, FirstMeetIntro)
+                : DspVisitorKit.AppendIntroLines(c, DisplayName, DspVisitorKit.PickSet(SellIntroSets));
+
+            DspVisitorKit.BindStockOnce(c, last, () => StockWaterMerchantPack(firstMeet));
+            if (firstMeet)
+            {
+                DspVisitorKit.BindFirstMeetCardOnce(
+                    c, last, StateKey, DspBooks.SirenCard,
+                    "塞壬的名片", DisplayName,
+                    "塞壬 // 个人频道：7734\n平时每周抽一天上门收购纯水、优质水与饮料。\n需采购滤水器、试纸药片与净水器材请直拨 7734（一周一次）。",
+                    () => DspVisitorPhones.UnlockFor(SirenDef.PhoneNumber),
+                    "siren");
+            }
             DspVisitorKit.FinalizeVisitor(c, DisplayName, Pick(SellDealLines), Pick(SellEmptyLeaveLines));
             return c;
         }
 
-        // ================================================================ 随机出场
-
-        internal static bool TryRandomVisit(StoreClientManager manager, int day)
+        /// <summary>
+        /// 对齐原版退休水商（StoreClientListSpec.CreateRetiredWaterMerchant）的完整水商组合：
+        /// 常规滤水器 ×2~3 + 高级滤水器 + 便携净水器 + 整盒试纸/整盒药片 + 1~2 件净水/储水装置。
+        /// </summary>
+        private static void StockWaterMerchantPack(bool firstMeet)
         {
-            return DspVisitorKit.TryRandomVisit(
+            DspStock.ResetCounters();
+            try
+            {
+                // 1. 常规滤水器（必带 2 个，50% 加第 3 个）
+                PlaceSafe(PreBuiltItemHelper.WaterFilter(), "siren water_filter #1");
+                PlaceSafe(PreBuiltItemHelper.WaterFilter(), "siren water_filter #2");
+                if (RNG.Roll(50)) PlaceSafe(PreBuiltItemHelper.WaterFilter(), "siren water_filter #3");
+
+                // 2. 高级滤水器（首次必带 1 个，日常 65% 带 1 个）+ 便携净水器 1 个
+                if (firstMeet || RNG.Roll(65))
+                    PlaceSafe(DspHost.TrySpawnItem("water_filter_adv"), "siren water_filter_adv");
+                PlaceSafe(DspHost.TrySpawnItem("portable_water_purifier"), "siren portable_water_purifier");
+
+                // 3. 净水用品（整盒试纸 & 整盒净水药片，跟退休水商同款整盒装）
+                PlaceSafe(PreBuiltItemHelper.FullWaterTestStripBox(), "siren test_strip_box #1");
+                if (RNG.Roll(50)) PlaceSafe(PreBuiltItemHelper.FullWaterTestStripBox(), "siren test_strip_box #2");
+                PlaceSafe(PreBuiltItemHelper.FullWaterPurificationTabletBox(), "siren tablet_box #1");
+                if (RNG.Roll(50)) PlaceSafe(PreBuiltItemHelper.FullWaterPurificationTabletBox(), "siren tablet_box #2");
+
+                // 4. 储水器具 + 特色滤芯/扫描仪（随机 1 件）+ 净水设备（1 件，不再清一色全是机器）
+                string vesselId = RNG.Roll(50) ? "water_tank" : "water_pitcher";
+                PlaceSafe(DspHost.TrySpawnItem(vesselId), "siren " + vesselId);
+
+                string partId = SpecialtyWaterParts[RNG.GetRandomInt(0, SpecialtyWaterParts.Length - 1)];
+                PlaceSafe(DspHost.TrySpawnItem(partId), "siren specialty " + partId);
+
+                int machineRoll = RNG.GetRandomInt(0, 2);
+                GameItem machine = machineRoll == 0 ? PreBuiltItemHelper.CreateWaterPurifier()
+                                 : machineRoll == 1 ? PreBuiltItemHelper.CreateMoistureFarm()
+                                                    : PreBuiltItemHelper.CreateEvaporator();
+                PlaceSafe(machine, "siren water_machine");
+
+                DspLog.Info("siren water merchant pack stocked -> " + DspStock.Summary());
+            }
+            catch (Exception e) { DspLog.Error("siren StockWaterMerchantPack failed", e); }
+        }
+
+        private static void PlaceSafe(GameItem item, string tag)
+        {
+            if (item != null) DspStock.Place(item, tag, owned: false);
+        }
+
+        // ================================================================ 展示柜吸引判定
+
+        /// <summary>展示柜中是否陈列着塞壬认可的纯水/优质水/饮品（直接复用经实测的 Accepts 严格验水逻辑）。</summary>
+        internal static bool TryFindShowcaseAttractionItem(out string itemId)
+        {
+            itemId = null;
+            if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.showcaseElement == null) return false;
+            List<GameItem> items = EmporiumEntry.Instance.showcaseElement.childItems;
+            if (items == null) return false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                GameItem it = items[i];
+                if (it != null && Accepts(it))
+                {
+                    itemId = it.identifier;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ================================================================ 独立周日程出场
+
+        internal static bool TryWeeklyVisit(StoreClientManager manager, int day)
+        {
+            return DspVisitorKit.TryWeeklyVisit(
                 manager, day, StateKey, minDay: 2,
-                visitChancePercent: VisitChancePercent, sellerChancePercent: 45,
+                minAttractiveness: 0,
                 buyClientId: BuyClientId, sellClientId: SellClientId, logName: "siren");
         }
 

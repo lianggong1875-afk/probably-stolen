@@ -37,19 +37,27 @@ namespace DeepSpacePawn
         internal const string SpriteAfraid = "shuangluoluo_afraid";
 
         // ---- 出场与交易参数 ----
-        /// <summary>每天开店时来一次的百分比概率（需求表留空 → 默认 28）。</summary>
-        internal const int VisitChancePercent = 28;
+        internal const int MinAttractiveness = ShuangluoluoDef.MinAttractiveness;
+        internal const int HighAttractivenessForRare = 450;
         /// <summary>买家预算：需求表填「中」—— 比防务买手低一档，但比普通路人高。</summary>
         internal const int BuyBudgetBase = 430;
         internal const int BuyBudgetRandom = 200;
         internal const int BuyBudgetPerDay = 2;
         /// <summary>卖家形态的批发折扣（33%）。</summary>
         internal const int SellWholesaleDiscount = 33;
-        /// <summary>卖家形态一次带几件（她背着背包来清货，量比普通散客大）。</summary>
+        /// <summary>卖家形态一次带几件（中前期买得起，兼顾清仓感）。</summary>
         internal const int SellItemMin = 5;
-        internal const int SellItemMax = 8;
+        internal const int SellItemMax = 7;
 
-        private const string StateKey = "__shuangluoluo_state__";
+        private const string StateKey = ShuangluoluoDef.StateKey;
+        internal const int ShowcaseAttractChance = 35;
+
+        private static readonly string[] FirstMeetIntro =
+        {
+            "老板你好呀！窝刚听说下层区开了家口碑不错的当铺，特地下来看看！OwO",
+            "正好背包格子都快塞爆辣，这次先背了一批材料、药品和小件特货过来清清仓，给你打六七折哦！",
+            "对了，这是窝的随身联络卡，私人号码是 7721。平时每周我会抽一天来淘点心和饮料，要是还想让我背货清仓，直接打 7721 约第二天就好啦（攒满一周就能约一次）！OvO",
+        };
 
         // ================================================================ 台词
         // 卖方开场（2 组）
@@ -136,12 +144,14 @@ namespace DeepSpacePawn
             "wire_cutter", "screwdriver", "metal_scanner", "water_test_strip",
         };
 
-        // 同一档池子重复出现 = 提高抽中概率。奢侈品占 4/8，其余各 1/8。
-        private static readonly string[][] SellPools =
+        // 常规池：中前期买得起的材料/药品/化学品/工具 + 适量常见护肤品/香水（不再每次刷出上千块的高价奢侈品）
+        private static readonly string[][] RegularSellPools =
         {
-            CommonLuxuryPool, CommonLuxuryPool, CommonLuxuryPool,
-            RareLuxuryPool,
-            MedicalPool, ChemicalPool, MaterialPool, ToolPool,
+            CommonLuxuryPool,
+            MedicalPool, MedicalPool,
+            ChemicalPool,
+            MaterialPool, MaterialPool,
+            ToolPool,
         };
 
         // ================================================================ 注册
@@ -156,9 +166,10 @@ namespace DeepSpacePawn
                     DisplayName = DisplayName,
                     ShortName = ShuangluoluoDef.ShortName,
                     StateKey = StateKey,
+                    PhoneNumber = ShuangluoluoDef.PhoneNumber,
                     ClientIds = new[] { BuyClientId, SellClientId },
                     PortraitTextures = DspCharacters.SameNamePortraits(SpriteNeutral, SpriteHappy, SpriteSad, SpriteAfraid),
-                    RandomVisitDispatcher = (mgr, day) => TryRandomVisit(mgr as StoreClientManager, day),
+                    RandomVisitDispatcher = (mgr, day) => TryWeeklyVisit(mgr as StoreClientManager, day),
                 });
                 DspExpressions.Register(new DspExpressionSet
                 {
@@ -174,7 +185,7 @@ namespace DeepSpacePawn
                 });
                 EnsureSprites();
                 DspLog.Info("shuangluoluo registered (" + IdentityLine + "): buy=" + BuyClientId
-                    + " sell=" + SellClientId + " chance=" + VisitChancePercent + "%");
+                    + " sell=" + SellClientId + " minAtt=" + MinAttractiveness + " phone=" + ShuangluoluoDef.PhoneNumber);
             }
             catch (Exception e) { DspLog.Error("shuangluoluo register failed", e); }
         }
@@ -282,11 +293,62 @@ namespace DeepSpacePawn
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, ThreatLine);
 
-            Dialogue last = SayIntro(c, SellIntroSets);
-            DspVisitorKit.BindStockOnce(c, last, () =>
-                DspVisitorKit.StockFromPools("shuangluoluo junk", SellPools, SellItemMin, SellItemMax));
+            bool firstMeet = !DspState.Has(StateKey, DspVisitorKit.FlagMet);
+            Dialogue last = firstMeet
+                ? DspVisitorKit.AppendIntroLines(c, DisplayName, FirstMeetIntro)
+                : SayIntro(c, SellIntroSets);
+
+            DspVisitorKit.BindStockOnce(c, last, StockSellerItems);
+            if (firstMeet)
+            {
+                DspVisitorKit.BindFirstMeetCardOnce(
+                    c, last, StateKey, DspBooks.ShuangluoluoCard,
+                    "伞萝萝的名片", DisplayName,
+                    "伞萝萝 // 私人通讯号：7721\n平时每周抽一天上门淘点心、饮料和种子。\n想约我第二天带货清仓请直拨 7721（一周一次）。",
+                    () => DspVisitorPhones.UnlockFor(ShuangluoluoDef.PhoneNumber),
+                    "shuangluoluo");
+            }
             DspVisitorKit.FinalizeVisitor(c, DisplayName, DealLine, EmptyLeaveLine);
             return c;
+        }
+
+        private static void StockSellerItems()
+        {
+            DspVisitorKit.StockFromPools("shuangluoluo junk", RegularSellPools, SellItemMin, SellItemMax);
+            // 仅在店铺吸引力达到较高档位（>= 450）时，才小概率追加 1 件高价稀有奢侈品，避免中前期买不起
+            PlayerStore store = DspHost.Store;
+            if (store != null && store.GetCurrentStoreAttractiveness() >= HighAttractivenessForRare && RNG.Roll(35))
+            {
+                GameItem rare = DspHost.TrySpawnItem(RareLuxuryPool[0]);
+                if (rare != null) DspStock.Place(rare, "shuangluoluo rare luxury", owned: false);
+            }
+        }
+
+        // ================================================================ 展示柜吸引判定
+
+        /// <summary>展示柜中是否存在伞萝萝想买的点心/种子/饮料（且店铺吸引力已达标）。</summary>
+        internal static bool TryFindShowcaseAttractionItem(out string itemId)
+        {
+            itemId = null;
+            PlayerStore store = DspHost.Store;
+            if (store == null || store.GetCurrentStoreAttractiveness() < MinAttractiveness) return false;
+            if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.showcaseElement == null) return false;
+            List<GameItem> items = EmporiumEntry.Instance.showcaseElement.childItems;
+            if (items == null) return false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                GameItem it = items[i];
+                if (it == null || ContrabandHelper.IsContraband(it)) continue;
+                bool wanted = it.IsTag("TREAT") || it.IsTag("SEED") || it.IsTag("BREVAGE")
+                              || it.IsGameItemType("TREAT") || it.IsGameItemType("SEED")
+                              || it.IsGameItemType("BREVAGE");
+                if (wanted)
+                {
+                    itemId = it.identifier;
+                    return true;
+                }
+            }
+            return false;
         }
 
         // ================================================================ 开场白
@@ -299,13 +361,13 @@ namespace DeepSpacePawn
             return DspVisitorKit.AppendIntroLines(c, DisplayName, DspVisitorKit.PickSet(pool.ToArray()));
         }
 
-        // ================================================================ 随机出场
+        // ================================================================ 独立周日程出场
 
-        internal static bool TryRandomVisit(StoreClientManager manager, int day)
+        internal static bool TryWeeklyVisit(StoreClientManager manager, int day)
         {
-            return DspVisitorKit.TryRandomVisit(
+            return DspVisitorKit.TryWeeklyVisit(
                 manager, day, StateKey, minDay: 2,
-                visitChancePercent: VisitChancePercent, sellerChancePercent: 40,
+                minAttractiveness: MinAttractiveness,
                 buyClientId: BuyClientId, sellClientId: SellClientId, logName: "shuangluoluo");
         }
     }
