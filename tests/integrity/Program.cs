@@ -144,6 +144,7 @@ internal static class Entry
             "freya_portrait",
             "shuangluoluo_portrait", "shuangluoluo_happy", "shuangluoluo_sad", "shuangluoluo_afraid",
             "siren_portrait", "siren_happy", "siren_sad", "siren_afraid",
+            "star_portrait", "star_happy", "star_sad", "star_afraid",
         };
         foreach (string key in expectedPortraits)
         {
@@ -215,7 +216,7 @@ internal static class Entry
 
         // 4d. 立绘口型/眨眼动画图集：每个 spec 的源图集和目标基准立绘必须存在，且所有 PatchRect 严格不越界
         var animSpecs = DspPortraitAnimAtlas.Specs;
-        Check(animSpecs.Length == 9, "portraitAnim.specCount9", "count=" + animSpecs.Length);
+        Check(animSpecs.Length == 13, "portraitAnim.specCount13", "count=" + animSpecs.Length);
         foreach (var spec in animSpecs)
         {
             string atlasPath = Path.Combine(texDir, spec.AtlasKey + ".png");
@@ -258,6 +259,7 @@ internal static class Entry
                 FreyaDef.SpriteKey,
                 "shuangluoluo_portrait", "shuangluoluo_happy", "shuangluoluo_sad", "shuangluoluo_afraid",
                 "siren_portrait", "siren_happy", "siren_sad", "siren_afraid",
+                "star_portrait", "star_happy", "star_sad", "star_afraid",
             };
             foreach (string sk in expectedSpriteKeys)
             {

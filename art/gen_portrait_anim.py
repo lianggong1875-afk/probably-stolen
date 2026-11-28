@@ -704,6 +704,211 @@ def build_siren():
 
 
 # =========================================================================
+# 第四个角色：斯塔（star）—— 像素风，4x4 逻辑像素（探测：p=4 off=(0,0) pct_pure=1.0）
+# =========================================================================
+# 与前面三位（高清手绘）走不同分支：星是 AI 生成的像素风立绘，796x840 = 199x210 逻辑格，
+# 每一格严格 4x4 纯色。所以闭眼与口型都在**逻辑格**上逐格绘制，再 4x4 最近邻放大，
+# 颗粒度和原画 100% 同源（绝不在屏幕 1px 上画）。
+
+STAR_CELL = 4
+# 逻辑格矩形 (gx, gy, gw, gh)；乘 4 即原图像素
+STAR_EYE_GRECT = (74, 76, 51, 14)     # 原像素 (296, 304, 204, 56)
+STAR_MOUTH_GRECT = (94, 95, 14, 9)    # 原像素 (376, 380, 56, 36)
+# 每只眼的清洗区 (x0..x1, y0..y1)，左右对称，脸中心 gx=100
+STAR_EYES = [(76, 96, 77, 88), (103, 123, 77, 88)]
+
+# 取自 star_portrait / star_afraid 原画的真实调色板
+STAR_SKIN = (252, 225, 216)
+STAR_SKIN_WARM = (255, 238, 230)
+STAR_SKIN_SHADE = (238, 203, 194)
+STAR_LASH_DARK = (33, 25, 34)
+STAR_LASH_MID = (58, 44, 52)
+STAR_LASH_SOFT = (96, 78, 86)
+STAR_LIP_DARK = (136, 86, 83)
+STAR_LIP_SOFT = (183, 134, 124)
+STAR_CAVITY = (120, 66, 72)
+STAR_TONGUE = (226, 124, 141)
+STAR_LIP_HI = (240, 200, 192)
+
+# 13 列 x 9 行逻辑格口型表（列 0..12 中心 6；行 0..8，原嘴线落在 row 3）
+# '.' = 该图嘴周真实肤色（无缝），'#' = 唇线，'s' = 唇角柔边，'d' = 口腔深色，
+# 'o' = 舌/口腔亮色，'_' = 下唇高光
+STAR_MOUTH_PATTERNS = {
+    "m1": [
+        "..............",
+        "..............",
+        "..............",
+        "....s###s.....",
+        "....#####.....",
+        "....s###s.....",
+        "..............",
+        "..............",
+        "..............",
+    ],
+    "m2": [
+        "..............",
+        "..............",
+        "....#####.....",
+        "...#ddddd#....",
+        "...#ooooo#....",
+        "....#####.....",
+        ".....###......",
+        "..............",
+        "..............",
+    ],
+    "m3": [
+        "..............",
+        "....#####.....",
+        "...#######....",
+        "..#ddddddd#...",
+        "..#doooood#...",
+        "...#ooooo#....",
+        "....#####.....",
+        ".....###......",
+        "..............",
+    ],
+    # 张嘴原画的"抿嘴"档：afraid 原图是张口，说话起始要能回到闭口
+    "m0_afraid": [
+        "..............",
+        "..............",
+        "..............",
+        "....#####.....",
+        ".....___......",
+        "..............",
+        "..............",
+        "..............",
+        "..............",
+    ],
+}
+
+
+def star_grid(arr):
+    """取每个 4x4 块中心 → 逻辑网格（块内纯色已由 probe_grid 证明）。"""
+    return arr[2::STAR_CELL, 2::STAR_CELL, :].copy()
+
+
+def star_expand(g_sub):
+    """逻辑网格 -> 4x4 最近邻放大的原图块。"""
+    return np.repeat(np.repeat(g_sub, STAR_CELL, axis=0), STAR_CELL, axis=1)
+
+
+def build_star_blink(g_expr, style):
+    """原画四张里没有闭眼表情，按逻辑格逐格合成闭眼补丁。
+
+    做法（技能步骤 10）：清洗眼球区为肤色 → 眼皮亮一档 → 沿眼睑走势画 **1 格** 主睫毛
+    （像素风里 1 格 = 4px，画 2 格会变成两条黑杠）→ 下眼睑加 1 格柔影 → 两端收细。
+    眼上方的刘海（原黑线）一律保留，闭眼从刘海后面合上。
+    """
+    gx0, gy0, gw, gh = STAR_EYE_GRECT
+    out = g_expr[gy0:gy0 + gh, gx0:gx0 + gw].copy()
+
+    for (ex0, ex1, ey0, ey1) in STAR_EYES:
+        for gy in range(ey0, ey1 + 1):
+            for gx in range(ex0, ex1 + 1):
+                lx, ly = gx - gx0, gy - gy0
+                if out[ly, lx, 3] == 0:
+                    continue
+                # 眼球区整体恢复肤色：眼线/睫毛由下面的弧线重画，残留原轮廓会变成一团黑块
+                out[ly, lx, :3] = STAR_SKIN
+
+    for idx, (ex0, ex1, ey0, ey1) in enumerate(STAR_EYES):
+        span = float(ex1 - ex0)
+        is_left = idx == 0
+        for gx in range(ex0, ex1 + 1):
+            t = ((gx - ex0) / span) if is_left else ((ex1 - gx) / span)
+            s = math.sin(math.pi * t)
+            if style == "happy":
+                cy = ey0 + 3.0 - 0.85 * s          # 笑眼：中间向上拱
+            elif style == "afraid":
+                cy = ey0 + 3.2 - 0.25 * s          # 受惊：略平、外眼角抬高
+            elif style == "sad":
+                cy = ey0 + 3.4 + 0.45 * (1.0 - t)  # 垂眼：外眼角下垂
+            else:
+                cy = ey0 + 3.1 + 0.75 * s          # 中性：平缓下弧
+            ly = int(round(cy)) - gy0
+            lx = gx - gx0
+            if not (0 <= ly < gh):
+                continue
+            if t < 0.10 or t > 0.90:
+                out[ly, lx, :3] = STAR_LASH_SOFT
+                continue
+            out[ly, lx, :3] = STAR_LASH_DARK
+            if ly + 1 < gh and 0.22 <= t <= 0.78:
+                out[ly + 1, lx, :3] = STAR_SKIN_SHADE
+            if ly + 2 < gh and 0.34 <= t <= 0.66:
+                out[ly + 2, lx, :3] = STAR_SKIN_WARM
+
+    return star_expand(out)
+
+
+def build_star_mouth(g_expr, pattern):
+    """按 ASCII 表在逻辑格上重画嘴（'.' 取补丁顶行的真实局部肤色，零色差）。"""
+    gx0, gy0, gw, gh = STAR_MOUTH_GRECT
+    out = g_expr[gy0:gy0 + gh, gx0:gx0 + gw].copy()
+    # 局部肤色取"补丁里最亮的那批像素"的中位数：张嘴原画的第 0 行可能整行都是口腔深红，
+    # 直接取第 0 行会把整个补丁填成深红块。
+    flat = out.reshape(-1, out.shape[2])
+    lum = flat[:, 0].astype(np.int32) * 3 + flat[:, 1].astype(np.int32) * 6 + flat[:, 2].astype(np.int32)
+    keep = max(24, int(len(lum) * 0.25))
+    top = flat[np.argsort(lum)[-keep:]]
+    local_skin = tuple(int(v) for v in np.median(top[:, :3], axis=0))
+    cmap = {
+        ".": local_skin,
+        "#": STAR_LIP_DARK,
+        "s": STAR_LIP_SOFT,
+        "d": STAR_CAVITY,
+        "o": STAR_TONGUE,
+        "_": STAR_LIP_HI,
+    }
+    assert len(pattern) == gh, "star mouth pattern rows %d != %d" % (len(pattern), gh)
+    for ly, row in enumerate(pattern):
+        assert len(row) == gw, "star mouth pattern row %d cols %d != %d" % (ly, len(row), gw)
+        for lx, ch in enumerate(row):
+            if ch == " ":
+                continue
+            out[ly, lx, :3] = cmap[ch]
+    return star_expand(out)
+
+
+def build_star():
+    """斯塔 4 张表情的闭眼 + 口型补丁（像素风 4x4 逻辑网格）。"""
+    specs = {}
+    for key, fname, style, has_blink, base_open in [
+        ("star_portrait", "star_portrait.png", "neutral", True,  False),
+        ("star_happy",    "star_happy.png",    "happy",   True,  False),
+        ("star_sad",      "star_sad.png",      "sad",     True,  False),
+        ("star_afraid",   "star_afraid.png",   "afraid",  True,  True),
+    ]:
+        arr = load_rgba(fname)
+        g = star_grid(arr)
+        blk = build_star_blink(g, style)
+        if base_open:
+            m0 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m0_afraid"])
+            m1 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m1"])
+            m2 = None
+            m3 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m3"])
+        else:
+            m0 = None
+            m1 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m1"])
+            m2 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m2"])
+            m3 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m3"])
+
+        specs[key] = {
+            "src_file": fname,
+            "base_size": (arr.shape[1], arr.shape[0]),
+            "eye_rect": (STAR_EYE_GRECT[0] * STAR_CELL, STAR_EYE_GRECT[1] * STAR_CELL,
+                         STAR_EYE_GRECT[2] * STAR_CELL, STAR_EYE_GRECT[3] * STAR_CELL),
+            "mouth_rect": (STAR_MOUTH_GRECT[0] * STAR_CELL, STAR_MOUTH_GRECT[1] * STAR_CELL,
+                           STAR_MOUTH_GRECT[2] * STAR_CELL, STAR_MOUTH_GRECT[3] * STAR_CELL),
+            "base_mouth_open": base_open,
+            "blink": blk,
+            "m0": m0, "m1": m1, "m2": m2, "m3": m3,
+            "preview_crop": (280, 270, 500, 420),
+        }
+    return specs
+
+
+# =========================================================================
 # 打包图集 + 预览拼图 + C# 坐标表自动生成
 # =========================================================================
 
@@ -865,6 +1070,7 @@ def main():
         ("freya", "anim_freya", build_freya(), 2),
         ("sll",   "anim_sll",   build_sll(),   2),
         ("siren", "anim_siren", build_siren(), 3),
+        ("star",  "anim_star",  build_star(),  2),
     ]
 
     cs_groups = []

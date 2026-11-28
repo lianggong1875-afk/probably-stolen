@@ -45,6 +45,10 @@ namespace DeepSpacePawn
             new PortraitAnimSpec("siren_happy", "anim_siren", 656, 599, 216, 361, default(PatchRect), 286, 321, true, new PatchRect(674, 80, 52, 42), new PatchRect(2, 2, 52, 42), new PatchRect(56, 2, 52, 42), default(PatchRect)),
             new PortraitAnimSpec("siren_sad", "anim_siren", 656, 599, 216, 361, new PatchRect(342, 46, 168, 76), 286, 321, false, default(PatchRect), new PatchRect(272, 2, 52, 42), new PatchRect(326, 2, 52, 42), new PatchRect(380, 2, 52, 42)),
             new PortraitAnimSpec("siren_afraid", "anim_siren", 656, 599, 216, 361, new PatchRect(2, 46, 168, 76), 286, 321, true, new PatchRect(512, 80, 52, 42), new PatchRect(566, 80, 52, 42), default(PatchRect), new PatchRect(620, 80, 52, 42)),
+            new PortraitAnimSpec("star_portrait", "anim_star", 796, 840, 296, 480, new PatchRect(414, 98, 204, 56), 376, 424, false, default(PatchRect), new PatchRect(556, 60, 56, 36), new PatchRect(614, 60, 56, 36), new PatchRect(672, 60, 56, 36)),
+            new PortraitAnimSpec("star_happy", "anim_star", 796, 840, 296, 480, new PatchRect(208, 98, 204, 56), 376, 424, false, default(PatchRect), new PatchRect(382, 60, 56, 36), new PatchRect(440, 60, 56, 36), new PatchRect(498, 60, 56, 36)),
+            new PortraitAnimSpec("star_sad", "anim_star", 796, 840, 296, 480, new PatchRect(2, 40, 204, 56), 376, 424, false, default(PatchRect), new PatchRect(2, 2, 56, 36), new PatchRect(60, 2, 56, 36), new PatchRect(118, 2, 56, 36)),
+            new PortraitAnimSpec("star_afraid", "anim_star", 796, 840, 296, 480, new PatchRect(2, 98, 204, 56), 376, 424, true, new PatchRect(208, 60, 56, 36), new PatchRect(266, 60, 56, 36), default(PatchRect), new PatchRect(324, 60, 56, 36)),
         };
     }
 }

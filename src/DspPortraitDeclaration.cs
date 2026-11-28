@@ -27,6 +27,12 @@ namespace DeepSpacePawn
             client.spriteName = "siren_happy";
             client.spriteName = "siren_sad";
             client.spriteName = "siren_afraid";
+
+            // 斯塔（常态 + 三表情差分）
+            client.spriteName = "star_portrait";
+            client.spriteName = "star_happy";
+            client.spriteName = "star_sad";
+            client.spriteName = "star_afraid";
         }
     }
 }

@@ -106,6 +106,25 @@ namespace DeepSpacePawn
     }
 
     /// <summary>
+    /// 第四个角色：斯塔 · 外星间谍（下层区伪装身份，每周三/日固定上门；四幕剧情线）。
+    /// 参数集中在这里，业务实现见 Star.cs。
+    /// </summary>
+    internal static class StarDef
+    {
+        internal const string Id = "star";
+        internal const string DisplayName = "斯塔";
+        internal const string ShortName = "斯塔";
+        internal const string SpriteKey = "star_portrait";
+        internal const string StateKey = "__star_state__";
+        internal static readonly string[] ClientIds =
+        {
+            "star_buy", "star_sell",
+            "star_story_1", "star_story_2", "star_story_3", "star_story_4",
+            "star_rev_trader",
+        };
+    }
+
+    /// <summary>
     /// 单个角色的声明式扩展档案（单一事实源）。
     /// 新增角色时只需在角色文件内注册一份 DspCharacterProfile，
     /// 归属判断、立绘自愈映射、电话/服务识别与随机访客调度全部自动接通。

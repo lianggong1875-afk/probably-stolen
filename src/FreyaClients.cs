@@ -101,6 +101,15 @@ namespace DeepSpacePawn
                 StoreClientListDict.storeClientDict[Siren.BuyClientId] = Siren.CreateBuyer;
                 StoreClientListDict.storeClientDict[Siren.SellClientId] = Siren.CreateSeller;
 
+                // 第四个角色：斯塔（下层区伪装的外星间谍；每周两拍固定出场 + 四幕剧情）
+                StoreClientListDict.storeClientDict[Star.BuyClientId] = Star.CreateBuyer;
+                StoreClientListDict.storeClientDict[Star.SellClientId] = Star.CreateSeller;
+                StoreClientListDict.storeClientDict[Star.RevTraderClientId] = Star.CreateRevTrader;
+                StoreClientListDict.storeClientDict[Star.IdStory1] = () => Star.CreateStory(Star.IdStory1);
+                StoreClientListDict.storeClientDict[Star.IdStory2] = () => Star.CreateStory(Star.IdStory2);
+                StoreClientListDict.storeClientDict[Star.IdStory3] = () => Star.CreateStory(Star.IdStory3);
+                StoreClientListDict.storeClientDict[Star.IdStory4] = () => Star.CreateStory(Star.IdStory4);
+
                 FreyaStory.Register();
 
                 // 展示柜预测 UI 会缓存客户的 displayName；热重载或改名后必须清一次，
