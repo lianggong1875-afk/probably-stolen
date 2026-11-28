@@ -46,6 +46,54 @@ namespace DeepSpacePawn
             return cur;
         }
 
+        internal static void ApplyFixedNpcSlots(
+            StoreClient c,
+            string speaker,
+            string repeatLine = null,
+            string glasseLine = null,
+            string interogationLine = null,
+            string arrestLine = null,
+            string wrongItemLine = null,
+            string rightItemLine = null)
+        {
+            if (c == null) return;
+            if (!string.IsNullOrEmpty(repeatLine))
+                c.repeatDialogue = new Dialogue().SetText(speaker, repeatLine);
+            if (!string.IsNullOrEmpty(glasseLine))
+                c.glasseDialogue = new Dialogue().SetText(speaker, glasseLine);
+            if (!string.IsNullOrEmpty(interogationLine))
+                c.interogationDialogue = new Dialogue().SetText(speaker, interogationLine);
+            if (!string.IsNullOrEmpty(arrestLine))
+                c.customOnArrestDialogue = new Dialogue().SetText(speaker, arrestLine);
+            if (!string.IsNullOrEmpty(wrongItemLine))
+                c.placedWrongItemWhenSellingToDialogue = new Dialogue().SetText(speaker, wrongItemLine);
+            if (!string.IsNullOrEmpty(rightItemLine))
+                c.placeRightItemWhenSellingToDialogue = new Dialogue().SetText(speaker, rightItemLine);
+        }
+
+        internal static void RemoveFromFutureQueue(PlayerStore store, string clientId)
+        {
+            if (store == null || string.IsNullOrEmpty(clientId)) return;
+            if (store.futurStoreClientIdQueue == null || store.futurStoreClientDayQueue == null) return;
+            for (int i = store.futurStoreClientIdQueue.Count - 1; i >= 0; i--)
+            {
+                if (store.futurStoreClientIdQueue[i] == clientId)
+                {
+                    store.futurStoreClientIdQueue.RemoveAt(i);
+                    if (i < store.futurStoreClientDayQueue.Count)
+                        store.futurStoreClientDayQueue.RemoveAt(i);
+                }
+            }
+        }
+
+        internal static bool IsAtCounter(string clientId)
+        {
+            PlayerStore store = DspHost.Store;
+            if (store == null || store.currentClientInstance == null) return false;
+            StoreClient bp = store.currentClientInstance.GetClientBlueprint();
+            return bp != null && bp.identifier == clientId;
+        }
+
         internal static void FinalizeVisitor(
             StoreClient c, string speaker, string dealLine, string emptyLeaveLine)
         {

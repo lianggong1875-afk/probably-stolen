@@ -184,6 +184,35 @@ internal static class Entry
             Check(ok, "texture.item.gridAligned." + key, ok ? null : "missing or not 16px grid-aligned");
         }
 
+        // 4c. 伞萝萝 4 款清仓箱：密封态与开箱态贴图必须均为 48x32 (3x2 格) 且视觉显著区分（字节不同）
+        string[] crateBaseKeys =
+        {
+            "shuangluoluo_crate_sec", "shuangluoluo_crate_eng",
+            "shuangluoluo_crate_med", "shuangluoluo_crate_ser",
+        };
+        foreach (string ck in crateBaseKeys)
+        {
+            string sealedPng = Path.Combine(itemsDir, ck + ".png");
+            string unlockedPng = Path.Combine(itemsDir, ck + "_u.png");
+            bool szOk = TryReadPngSize(sealedPng, out int sw, out int sh) && sw == 48 && sh == 32
+                        && TryReadPngSize(unlockedPng, out int uw, out int uh) && uw == 48 && uh == 32;
+            Check(szOk, "texture.crate.size48x32." + ck);
+            if (szOk)
+            {
+                byte[] sb = File.ReadAllBytes(sealedPng);
+                byte[] ub = File.ReadAllBytes(unlockedPng);
+                bool diff = sb.Length != ub.Length;
+                if (!diff)
+                {
+                    for (int bi = 0; bi < sb.Length; bi++)
+                    {
+                        if (sb[bi] != ub[bi]) { diff = true; break; }
+                    }
+                }
+                Check(diff, "texture.crate.unlockedDistinct." + ck);
+            }
+        }
+
         string declPath = Path.Combine(projectDir, "src", "DspPortraitDeclaration.cs");
         Check(File.Exists(declPath), "portraitDecl.exists");
         if (File.Exists(declPath))

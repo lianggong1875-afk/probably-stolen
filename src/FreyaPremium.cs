@@ -44,6 +44,41 @@ namespace DeepSpacePawn
             "pheromone_perfume",
         };
 
+        private static readonly string[][] IntroSets =
+        {
+            new[]
+            {
+                "工坊这周清出一批多余的好货，顺路带过来给你挑挑。",
+                "有上层流出来的药和日用品，还有几颗我自己调出来的模组。",
+                "全都试过没毛病，不玩虚标参数那套，看上哪件直接拿。",
+            },
+            new[]
+            {
+                "周三例行清库存，挑了几件成色稳当的枪械、上层药品和工坊自调模组带过来。",
+                "按九折走内部渠道价，有合用的直接收下就行。",
+            },
+            new[]
+            {
+                "工坊刚做完一批设备校准，顺手把多出来的现货和定制模组打包带到你柜台上了。",
+                "检具都过了一遍，没暗病，慢慢挑。",
+            },
+        };
+
+        private static readonly string[] DealLines =
+        {
+            "钱到账了，东西拿好。",
+            "结清了，拿回去直接上架或者装机都省心。",
+            "痛快，合作愉快。",
+        };
+
+        private static readonly string[] AllDoneLines =
+        {
+            "剩下的我带回工坊了，下周见。",
+            "这批先清到这儿，下周三我再带新货过来。",
+        };
+
+        private const string RepeatLine = "枪械、上层药剂、日用品和工坊自调模组都在台面上，九折老规矩，选完叫我。";
+
         internal static StoreClient Create()
         {
             StoreClient c = new StoreClient();
@@ -53,10 +88,7 @@ namespace DeepSpacePawn
             FreyaClients.ApplyFreya(c);
             DspStock.ResetCounters();
 
-            Dialogue last = FreyaClients.SayMain(c,
-                "工坊这周清出一批多余的好货，顺路带过来给你挑挑。",
-                "有上层流出来的药和日用品，还有几颗我自己调出来的模组。",
-                "全都试过没毛病，不玩虚标参数那套，看上哪件直接拿。");
+            Dialogue last = FreyaClients.SayMain(c, DspVisitorKit.PickSet(IntroSets));
 
             OnceGate stockGate = new OnceGate();
             Action stock = () => StockUp(stockGate);
@@ -71,11 +103,12 @@ namespace DeepSpacePawn
             c.AddBasicDialog();
 
             c.acceptDealDialogue = new Dialogue()
-                .SetText(DisplayName, "钱到账了，东西拿好。");
+                .SetText(DisplayName, DspVisitorKit.Pick(DealLines));
             c.allDoneDialogue = new Dialogue()
-                .SetText(DisplayName, "剩下的我带回工坊了，下周见。")
+                .SetText(DisplayName, DspVisitorKit.Pick(AllDoneLines))
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
             c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
+            c.repeatDialogue = new Dialogue().SetText(DisplayName, RepeatLine);
 
             c.CompleteClientCreation();
             return c;

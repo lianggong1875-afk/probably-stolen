@@ -83,17 +83,34 @@ namespace DeepSpacePawn
             },
         };
 
+        // 买家 · 展示柜吸引专用开场（2 组）
+        private static readonly string[][] ShowcaseBuyIntroSets =
+        {
+            new[]
+            {
+                "路过橱窗的时候，隔着玻璃就看见你展示柜里摆着清澈的纯水了。",
+                "这层少见这么干净的水源，拿出来验过成色我就直接收。",
+            },
+            new[]
+            {
+                "你展示柜里那瓶水光色很正，不像管网里循环出来的铁锈水。",
+                "省得我再跑别家了，摆上台面谈个价吧。",
+            },
+        };
+
         // 买家成交
         private static readonly string[] BuyDealLines =
         {
             "嗯，还算顺眼，我要了。",
             "行吧，比我预想的像样点。",
+            "水色干净，价钱也公道，收下了。",
         };
         // 买家成交后离开
         private static readonly string[] BuyDealLeaveLines =
         {
             "东西收下了。我得回去泡会儿水，回头见。",
             "交易还算愉快，希望下次你这儿能湿润点。",
+            "这批水我带回上层了，再收到纯水或优质水记得摆展示柜里。",
         };
         // 买家空手离开
         private static readonly string[] BuyEmptyLeaveLines =
@@ -103,6 +120,28 @@ namespace DeepSpacePawn
         };
 
         // ================================================================ 卖家台词
+        // 电话预约上门带货（3 组，提及海渊潮汐分子滤芯、螯合净水片与全套净水设备）
+        private static readonly string[][] PhoneBookedSellIntroSets =
+        {
+            new[]
+            {
+                "按你在 7734 约的，常规滤水器、海渊潮汐分子滤芯、螯合净水片和成套净水设备都带齐了。",
+                "分子滤芯能直接截留重金属微粒，螯合药片丢进受污染的储水桶里就能定向沉降重金属。",
+                "整批照六七折算，看看要留哪些吧。",
+            },
+            new[]
+            {
+                "昨天电话里排的单子我今天一早就送过来了，滤芯、试纸、药片和净水器材都在台面上。",
+                "下层区管网的重金属和微生物问题只会越来越重，备齐这些比临时到处找水靠谱得多。",
+                "还是老规矩六七折，挑完我就回上层了。",
+            },
+            new[]
+            {
+                "频道 7734 的预约货到了。这趟顺便多配了两盒海渊螯合净水片和一根潮汐分子滤芯。",
+                "全都是上层深海精滤工坊检验合格的正规货，看上哪件直接拿下吧。",
+            },
+        };
+
         private static readonly string[][] SellIntroSets =
         {
             new[]
@@ -119,16 +158,30 @@ namespace DeepSpacePawn
             },
         };
 
-        private static readonly string[] SellDealLines = { "还算识货，这些归你了。" };
-        private static readonly string[] SellDealLeaveLines = { "钱收下了。有了这些，你这儿的水总算能喝了吧。" };
-        private static readonly string[] SellEmptyLeaveLines = { "连净水的家伙都不要？行吧，随便你。" };
+        private static readonly string[] SellDealLines =
+        {
+            "还算识货，这些归你了。",
+            "账清了。分子滤芯和螯合药片省着点用，能滤出不少好水。",
+            "合作愉快，有这套器材，你这儿的水质总算能看过去了。",
+        };
+        private static readonly string[] SellDealLeaveLines =
+        {
+            "钱收下了。有了这些，你这儿的水总算能喝了吧。",
+            "货交清了。下周如果缺滤芯或螯合净水片，再拨 7734 找我。",
+        };
+        private static readonly string[] SellEmptyLeaveLines =
+        {
+            "连净水的家伙都不要？行吧，随便你。",
+            "既然店里不缺设备，那我原样带回上层了。",
+        };
 
-        // ================================================================ 共用台词
+        // ================================================================ 共用与固定 NPC 交互槽位台词
         // 被枪指着
         private static readonly string[] ThreatLines =
         {
             "喂，把那玩意儿拿远点……你想把这儿弄脏吗？",
             "收起来吧，我可不值你浪费一颗子弹。",
+            "拿枪对着你的净水供货商？想清楚这层以后还有没有别人给你送分子滤芯。",
         };
         // 拒收 · 通用
         private static readonly string[] RejectLines =
@@ -137,9 +190,42 @@ namespace DeepSpacePawn
             "这种粗糙玩意儿，你自己留着吧。",
         };
         // 拒收 · 水质不达标专用
-        private static readonly string[] RejectWaterLines = { "这水浑成这样你也敢拿出来？我要的是纯水或优质水。" };
-        // 收下合格货时的反应：需求表没给这一项，留空即不出声（她本来也不夸人）
-        private const string AcceptLine = "";
+        private static readonly string[] RejectWaterLines =
+        {
+            "这水浑成这样你也敢拿出来？我要的是纯水或优质水。",
+            "里面的铁锈和重金属味隔着瓶子我都闻得到，别拿劣质水糊弄人鱼。",
+        };
+        // 放上合格货时的简洁反应（保留清冷克制的人设）
+        private static readonly string[] BuyRightItemLines =
+        {
+            "嗯，水色清亮，没有杂味。开个价吧。",
+            "这瓶够格，比这层常见那些浑水强多了。",
+        };
+        private static readonly string[] BuyRepeatLines =
+        {
+            "标准很明确：我只收纯水、优质水和正规饮料。掺杂质的水别摆上来。",
+            "把干净的水或者饮料放上台，我验完没问题就直接付信用点。",
+        };
+        private static readonly string[] SellRepeatLines =
+        {
+            "台面上的滤水器、海渊分子滤芯、螯合净水片和净水设备全按六七折出，挑你要的就行。",
+            "需要针对重金属的滤芯或药片都在这一批里了，选完喊我一声。",
+        };
+        private static readonly string[] GlasseLines =
+        {
+            "……你拿放大镜盯着我干什么？真想验货就去照瓶子里的水，少照我的鳞片。",
+            "收起你的镜片。我不是柜台上的二手零件，没必要贴这么近看。",
+        };
+        private static readonly string[] InterogationLines =
+        {
+            "我的净水器材全从上层区合规水务工坊调货，每批都有质检记录。你还有什么想盘问的？",
+            "一个靠卖净水设备顺便收纯水的人鱼罢了。少打听上层的事，专心做交易。",
+        };
+        private static readonly string[] ArrestLines =
+        {
+            "报警抓一个连违禁品都不碰的水商？等治安部核完我的上层通行证，你这店怕是不太好交代。",
+            "……真有意思。等会儿水务局那边来保我的时候，希望你还笑得出来。",
+        };
 
         // 特色滤芯/水质检测仪补充池（随常规水商组合随机附带 1 件）
         private static readonly string[] SpecialtyWaterParts =
@@ -236,11 +322,12 @@ namespace DeepSpacePawn
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
-            Dialogue cur = null;
-            string[] intro = Pick(BuyIntroSets);
-            cur = c.mainDialogue.SetText(DisplayName, intro[0]);
-            for (int i = 1; i < intro.Length; i++)
-                cur = cur.NextDialogue().SetText(DisplayName, intro[i]);
+            string showcaseHit;
+            bool hasShowcaseHit = TryFindShowcaseAttractionItem(out showcaseHit);
+            string[] intro = (hasShowcaseHit && RNG.Roll(55))
+                ? Pick(ShowcaseBuyIntroSets)
+                : Pick(BuyIntroSets);
+            DspVisitorKit.AppendIntroLines(c, DisplayName, intro);
 
             c.AddBasicCheck();
             c.AddBasicDialog();
@@ -254,6 +341,15 @@ namespace DeepSpacePawn
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
             c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
 
+            DspVisitorKit.ApplyFixedNpcSlots(
+                c, DisplayName,
+                repeatLine: Pick(BuyRepeatLines),
+                glasseLine: Pick(GlasseLines),
+                interogationLine: Pick(InterogationLines),
+                arrestLine: Pick(ArrestLines),
+                wrongItemLine: Pick(RejectLines),
+                rightItemLine: Pick(BuyRightItemLines));
+
             // 收货标准：饮料全收；水只收纯水/优质水（人鱼本体验水，不看标签）
             c.willAcceptItem = (GameItem it) =>
             {
@@ -261,7 +357,7 @@ namespace DeepSpacePawn
                 catch (Exception e) { DspLog.Error("siren willAcceptItem failed", e); return false; }
             };
 
-            // 放下货时的反馈：合格就沉默（她不夸人），不合格当场退回并点明标准
+            // 放下货时的反馈：合格简洁认可，不合格当场退回并点明标准
             c.onItemAddedToWeighted = (GameItem it) =>
             {
                 try
@@ -269,9 +365,8 @@ namespace DeepSpacePawn
                     if (it == null || DialogUIManager.Instance == null) return;
                     if (Accepts(it))
                     {
-                        if (string.IsNullOrEmpty(AcceptLine)) return;
                         DialogUIManager.Instance.StartDialogue(
-                            new Dialogue().SetText(DisplayName, AcceptLine), forcedStart: true);
+                            new Dialogue().SetText(DisplayName, Pick(BuyRightItemLines)), forcedStart: false);
                         return;
                     }
                     // 水没达标时说专门那句，其它货说通用那句
@@ -366,9 +461,11 @@ namespace DeepSpacePawn
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
             bool firstMeet = !DspState.Has(StateKey, DspVisitorKit.FlagMet);
+            bool phoneBooked = !firstMeet && DspVisitorPhones.IsPhoneBookedSellPending(StateKey);
             Dialogue last = firstMeet
                 ? DspVisitorKit.AppendIntroLines(c, DisplayName, FirstMeetIntro)
-                : DspVisitorKit.AppendIntroLines(c, DisplayName, DspVisitorKit.PickSet(SellIntroSets));
+                : DspVisitorKit.AppendIntroLines(c, DisplayName,
+                    Pick(phoneBooked ? PhoneBookedSellIntroSets : SellIntroSets));
 
             DspVisitorKit.BindStockOnce(c, last, () => StockWaterMerchantPack(firstMeet));
             if (firstMeet)
@@ -380,6 +477,12 @@ namespace DeepSpacePawn
                     () => DspVisitorPhones.UnlockFor(SirenDef.PhoneNumber),
                     "siren");
             }
+            DspVisitorKit.ApplyFixedNpcSlots(
+                c, DisplayName,
+                repeatLine: Pick(SellRepeatLines),
+                glasseLine: Pick(GlasseLines),
+                interogationLine: Pick(InterogationLines),
+                arrestLine: Pick(ArrestLines));
             DspVisitorKit.FinalizeVisitor(c, DisplayName, Pick(SellDealLines), Pick(SellEmptyLeaveLines));
             return c;
         }
@@ -390,6 +493,7 @@ namespace DeepSpacePawn
         /// </summary>
         private static void StockWaterMerchantPack(bool firstMeet)
         {
+            DspVisitorPhones.MarkBookedSellArrived(StateKey);
             DspStock.ResetCounters();
             try
             {

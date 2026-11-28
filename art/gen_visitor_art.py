@@ -592,102 +592,177 @@ def build_shuangluoluo_crates():
             img = Image.new("RGBA", (48, 32), (0, 0, 0, 0))
             px = img.load()
 
-            # 金属军工箱底体（x=2..45, y=3..29；确保全部 6 个 16x16 格心均不透明）
-            for y in range(3, 30):
-                for x in range(2, 46):
-                    if (x in (2, 45) and y in (3, 29)):
-                        continue
-                    is_border = (y in (3, 29) or x in (2, 45))
-                    if is_border:
-                        px[x, y] = (32, 20, 48, 255)
-                    elif y < 10:
-                        # 箱盖区（高光象牙白+浅紫金属）
-                        if unlocked and y in (4, 5, 6):
-                            # 开箱态：箱盖微抬露出柔和金紫内部微光
-                            px[x, y] = (242, 224, 252, 255) if y == 4 else (196, 162, 226, 255)
-                        else:
+            if not unlocked:
+                # === 密封态：完整箱盖 + 中央星猫封签 + 洋红锁灯 ===
+                for y in range(3, 30):
+                    for x in range(2, 46):
+                        if (x in (2, 45) and y in (3, 29)):
+                            continue
+                        is_border = (y in (3, 29) or x in (2, 45))
+                        if is_border:
+                            px[x, y] = (32, 20, 48, 255)
+                        elif y < 10:
                             px[x, y] = blend((236, 226, 248, 255), (192, 168, 218, 255), (y - 4) / 6.0)
-                    elif y == 10:
-                        # 盖体缝隙
-                        if unlocked:
-                            px[x, y] = (255, 232, 146, 255) if (6 < x < 41) else (46, 26, 68, 255)
-                        else:
+                        elif y == 10:
                             px[x, y] = (46, 26, 68, 255)
-                    elif y == 11 and unlocked and (6 < x < 41):
-                        px[x, y] = (142, 218, 248, 255) if x % 2 == 0 else (242, 188, 236, 255)
-                    else:
-                        # 箱体主面：深星穹紫金属板 + 两侧立体阴影
-                        base = blend((104, 68, 146, 255), (72, 44, 108, 255), (y - 11) / 18.0)
-                        if x in (3, 4) or x in (43, 44):
-                            base = (56, 34, 84, 255)
-                        elif y == 28:
-                            base = (48, 28, 74, 255)
-                        px[x, y] = base
+                        else:
+                            base = blend((104, 68, 146, 255), (72, 44, 108, 255), (y - 11) / 18.0)
+                            if x in (3, 4) or x in (43, 44):
+                                base = (56, 34, 84, 255)
+                            elif y == 28:
+                                base = (48, 28, 74, 255)
+                            px[x, y] = base
 
-            # 顶部把手（x=18..29, y=1..3）
-            for x in range(18, 30):
-                px[x, 1] = (42, 26, 64, 255)
-                px[x, 2] = (182, 152, 212, 255) if x not in (18, 29) else (42, 26, 64, 255)
+                # 顶部把手（x=18..29, y=1..3）
+                for x in range(18, 30):
+                    px[x, 1] = (42, 26, 64, 255)
+                    px[x, 2] = (182, 152, 212, 255) if x not in (18, 29) else (42, 26, 64, 255)
 
-            # 四角护甲加固角铁（珍珠白银）
-            corners = [(3, 4), (4, 4), (3, 5), (43, 4), (44, 4), (44, 5),
-                       (3, 27), (3, 28), (4, 28), (44, 27), (43, 28), (44, 28)]
-            for (cx, cy) in corners:
-                px[cx, cy] = (218, 206, 234, 255)
+                # 四角护甲加固角铁（珍珠白银）
+                corners = [(3, 4), (4, 4), (3, 5), (43, 4), (44, 4), (44, 5),
+                           (3, 27), (3, 28), (4, 28), (44, 27), (43, 28), (44, 28)]
+                for (cx, cy) in corners:
+                    px[cx, cy] = (218, 206, 234, 255)
 
-            # 部门识别色条（左右双条 + 顶部斜标，一眼区分对应哪张原版钥匙卡！）
-            for y in range(13, 27):
-                for x in (6, 7, 8, 39, 40, 41):
-                    px[x, y] = stripe_hi if x in (6, 39) else stripe_col
-            for x in range(11, 17):
-                px[x, 6] = stripe_col
-                px[x, 7] = stripe_hi
-            for x in range(31, 37):
-                px[x, 6] = stripe_col
-                px[x, 7] = stripe_hi
+                # 部门识别色条（左右双条 + 顶部斜标）
+                for y in range(13, 27):
+                    for x in (6, 7, 8, 39, 40, 41):
+                        px[x, y] = stripe_hi if x in (6, 39) else stripe_col
+                for x in range(11, 17):
+                    px[x, 6] = stripe_col
+                    px[x, 7] = stripe_hi
+                for x in range(31, 37):
+                    px[x, 6] = stripe_col
+                    px[x, 7] = stripe_hi
 
-            # 箱体加强肋条（凹槽立体感）
-            for x in range(10, 38):
-                px[x, 26] = (54, 32, 82, 255)
-                px[x, 27] = (132, 92, 174, 255)
+                # 箱体加强肋条
+                for x in range(10, 38):
+                    px[x, 26] = (54, 32, 82, 255)
+                    px[x, 27] = (132, 92, 174, 255)
 
-            # 中央徽章牌（x=16..31, y=13..24）：深紫镶白框 + 伞萝萝猫咪标志
-            for y in range(13, 25):
-                for x in range(16, 32):
-                    if y in (13, 24) or x in (16, 31):
-                        px[x, y] = (224, 198, 246, 255)
-                    else:
-                        px[x, y] = (46, 26, 72, 255)
-            # 徽章内 12x8 可爱像素猫头（绝对对称于 x=18..29, y=15..22）
-            crate_cat = [
-                ".X........X.",
-                ".XP......PX.",
-                ".XXX....XXX.",
-                ".XXXXXXXXXX.",
-                "XXXEXXXXEXXX",
-                "XXCXXNNXXCXX",
-                ".XXXXXXXXXX.",
-                "..XXXXXXXX..",
-            ]
-            blit_pixel_pattern(px, 18, 15, crate_cat, {
-                "X": (252, 244, 255, 255),
-                "P": (244, 146, 204, 255),
-                "E": (54, 26, 88, 255),
-                "C": (248, 178, 220, 255),
-                "N": (236, 104, 168, 255),
-            })
+                # 中央徽章牌（x=16..31, y=13..24）：深紫镶白框 + 伞萝萝猫咪标志
+                for y in range(13, 25):
+                    for x in range(16, 32):
+                        if y in (13, 24) or x in (16, 31):
+                            px[x, y] = (224, 198, 246, 255)
+                        else:
+                            px[x, y] = (46, 26, 72, 255)
+                crate_cat = [
+                    ".X........X.",
+                    ".XP......PX.",
+                    ".XXX....XXX.",
+                    ".XXXXXXXXXX.",
+                    "XXXEXXXXEXXX",
+                    "XXCXXNNXXCXX",
+                    ".XXXXXXXXXX.",
+                    "..XXXXXXXX..",
+                ]
+                blit_pixel_pattern(px, 18, 15, crate_cat, {
+                    "X": (252, 244, 255, 255),
+                    "P": (244, 146, 204, 255),
+                    "E": (54, 26, 88, 255),
+                    "C": (248, 178, 220, 255),
+                    "N": (236, 104, 168, 255),
+                })
 
-            # 中央电子锁扣（位于箱盖缝 y=8..13, x=21..26）
-            for y in range(8, 13):
+                # 中央电子锁扣（封锁=洋红粉亮灯）
+                for y in range(8, 13):
+                    for x in range(21, 27):
+                        if y in (8, 12) or x in (21, 26):
+                            px[x, y] = (36, 22, 54, 255)
+                        else:
+                            px[x, y] = (186, 178, 204, 255)
+                px[23, 10] = (246, 98, 168, 255)
+                px[24, 10] = (246, 98, 168, 255)
+            else:
+                # === 已开箱态：对齐原版开盖箱视觉 —— 顶盖后翻、箱口大面积敞开露出深邃空腔，一目了然已开箱 ===
+                # 1. 后翻打开的箱盖背板（顶部 y=1..6, x=4..43）
+                for y in range(1, 7):
+                    for x in range(4, 44):
+                        if y == 1 or x in (4, 43):
+                            px[x, y] = (32, 20, 48, 255)
+                        elif y == 2:
+                            px[x, y] = (232, 222, 246, 255)
+                        elif y <= 4:
+                            px[x, y] = blend((196, 178, 222, 255), (146, 118, 182, 255), (y - 3) / 2.0)
+                        else:
+                            px[x, y] = (72, 48, 104, 255)
+                # 箱盖上的左右部门色标
+                for x in range(10, 16):
+                    px[x, 3] = stripe_col
+                    px[x, 4] = stripe_hi
+                for x in range(32, 38):
+                    px[x, 3] = stripe_col
+                    px[x, 4] = stripe_hi
+
+                # 2. 箱体外壳（x=2..45, y=6..29；全部 6 个 16x16 格心均不透明）
+                for y in range(6, 30):
+                    for x in range(2, 46):
+                        if (x in (2, 45) and y in (6, 29)):
+                            continue
+                        is_border = (y in (6, 29) or x in (2, 45))
+                        if is_border:
+                            px[x, y] = (32, 20, 48, 255)
+                        elif 7 <= y <= 19 and 5 <= x <= 42:
+                            # 敞开的深色箱内空腔（上深下微亮，呈现立体盒槽）
+                            if y == 7 or x in (5, 42):
+                                px[x, y] = (20, 12, 30, 255)
+                            elif y == 19:
+                                px[x, y] = (182, 164, 208, 255)  # 前口沿亮边
+                            elif y >= 17:
+                                px[x, y] = (46, 30, 66, 255)
+                            else:
+                                px[x, y] = blend((28, 18, 42, 255), (38, 24, 56, 255), (y - 8) / 9.0)
+                        elif y < 20:
+                            # 左右箱壁亮框
+                            px[x, y] = (212, 198, 234, 255) if x in (3, 44) else (138, 108, 174, 255)
+                        else:
+                            # 前面板（y=20..28）
+                            base = blend((104, 68, 146, 255), (68, 42, 104, 255), (y - 20) / 8.0)
+                            if x in (3, 4) or x in (43, 44):
+                                base = (54, 32, 80, 255)
+                            elif y == 28:
+                                base = (44, 26, 68, 255)
+                            px[x, y] = base
+
+                # 腔内两条细微隔板暗线，增强“空置储物箱”质感
+                for y in range(9, 18):
+                    px[17, y] = (22, 14, 34, 255)
+                    px[30, y] = (22, 14, 34, 255)
+
+                # 前面板左右部门识别色条（y=21..27）
+                for y in range(21, 28):
+                    for x in (6, 7, 8, 39, 40, 41):
+                        px[x, y] = stripe_hi if x in (6, 39) else stripe_col
+
+                # 前面板底部加强边 + 解锁翠绿指示灯（x=22..25, y=21..22）
                 for x in range(21, 27):
-                    if y in (8, 12) or x in (21, 26):
-                        px[x, y] = (36, 22, 54, 255)
-                    else:
-                        px[x, y] = (186, 178, 204, 255)
-            # 锁状态灯：封锁=洋红粉亮灯，开锁=清澈翠绿亮灯
-            led = (86, 242, 162, 255) if unlocked else (246, 98, 168, 255)
-            px[23, 10] = led
-            px[24, 10] = led
+                    px[x, 20] = (36, 22, 54, 255)
+                    px[x, 23] = (36, 22, 54, 255)
+                for y in (21, 22):
+                    px[21, y] = (36, 22, 54, 255)
+                    px[26, y] = (36, 22, 54, 255)
+                    for x in range(22, 26):
+                        px[x, y] = (86, 242, 162, 255)
+
+                # 前面板可爱迷你猫头标记（x=12..18, y=22..26）+ 右侧对应星点
+                mini_cat = [
+                    "X...X",
+                    "XXXXX",
+                    "XEXEX",
+                    ".XXX.",
+                ]
+                blit_pixel_pattern(px, 12, 22, mini_cat, {
+                    "X": (248, 238, 255, 255),
+                    "E": (54, 26, 88, 255),
+                })
+                px[33, 24] = (248, 224, 255, 255)
+                px[34, 24] = stripe_hi
+                px[35, 24] = (248, 224, 255, 255)
+
+                # 底部护甲角铁
+                for (cx, cy) in [(3, 27), (3, 28), (4, 28), (44, 27), (43, 28), (44, 28)]:
+                    px[cx, cy] = (218, 206, 234, 255)
 
             out_name = f"{key}_u.png" if unlocked else f"{key}.png"
             img.save(os.path.join(ITEMS_DIR, out_name))

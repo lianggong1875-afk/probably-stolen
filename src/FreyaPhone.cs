@@ -229,8 +229,14 @@ namespace DeepSpacePawn
                 }
 
                 if (client != null) client.UseService();
-                DspHost.Store?.QueueFuturClient(FreyaCourier.ClientId, 1);
-                FreyaCourier.SetPending(payload);
+                PlayerStore store = DspHost.Store;
+                if (store != null)
+                {
+                    int delayDays = store.storeState == PlayerStore.StoreState.MORNING ? 0 : 1;
+                    DspVisitorKit.RemoveFromFutureQueue(store, FreyaCourier.ClientId);
+                    store.QueueFuturClient(FreyaCourier.ClientId, delayDays);
+                }
+                FreyaCourier.SetPending(payload, DspHost.Day(0) + 1);
                 host.NextDialogue().SetText(Name, successLine).SetEndAction(HangUp);
             }
             catch (Exception e)

@@ -200,6 +200,13 @@ namespace DeepSpacePawn
 
                 int day = DspHost.Day(-1);
 
+                // 电话预约待送货优先补排（伞萝萝 7721 / 塞壬 7734 / 芙蕾雅工坊派送 7712）：
+                // 防止压在普通客队尾因提前打烊被清掉而丢失
+                try { DspVisitorPhones.EnsurePendingDeliveries(manager, day); }
+                catch (Exception e) { DspLog.Error("DspVisitorPhones.EnsurePendingDeliveries failed", e); }
+                try { FreyaCourier.EnsurePendingQueued(manager, day); }
+                catch (Exception e) { DspLog.Error("FreyaCourier.EnsurePendingQueued failed", e); }
+
                 // 统一调度所有在 DspCharacters 注册了随机来访回调的散客角色（伞萝萝 / 塞壬 / 未来新角色）
                 try { DspCharacters.DispatchRandomVisitors(manager, day); }
                 catch (Exception e) { DspLog.Error("DspCharacters.DispatchRandomVisitors failed", e); }

@@ -24,12 +24,12 @@ namespace DeepSpacePawn
             internal string StateKey;
             internal string SellClientId;
             internal int CooldownDays;
-            internal string GreetingLine;
+            internal string[] GreetingLines;
             internal string OptionLabel;
-            internal string ConfirmLine;
-            internal string CooldownLine;
-            internal string AlreadyBookedLine;
-            internal string HangupLine;
+            internal string[] ConfirmLines;
+            internal string[] CooldownLines;
+            internal string[] AlreadyBookedLines;
+            internal string[] HangupLines;
         }
 
         private static readonly PhoneSpec[] Specs =
@@ -43,12 +43,33 @@ namespace DeepSpacePawn
                 StateKey = ShuangluoluoDef.StateKey,
                 SellClientId = Shuangluoluo.SellClientId,
                 CooldownDays = ShuangluoluoDef.PhoneCooldownDays,
-                GreetingLine = "喂喂，老板好呀！找窝是想让窝带背包里攒的货过去清仓吗？OwO",
+                GreetingLines = new[]
+                {
+                    "喂喂，老板好呀！找窝是想让窝带背包里攒的货过去清仓吗？OwO",
+                    "滴——接通辣！老板今天是不是又把货架清空啦，需要窝明天背着星猫清仓箱过去补货吗？OvO",
+                    "哈喽老板！窝刚刚又在上层区收了一波杂货和清仓箱，要约窝明天过去给你挑挑看吗？=v=",
+                },
                 OptionLabel = "[约她明天带货上门清仓]",
-                ConfirmLine = "好耶！那我今晚把材料、药品和上层杂货打包好，明天一早就背过去找老板估价辣！",
-                CooldownLine = "呜……窝刚清完一轮背包，现在里面空空如也呢！等我再攒满一周货再来找老板玩叭 QAQ",
-                AlreadyBookedLine = "已经约好明天过去清仓啦！老板记得把柜台腾点空位出来哦 OvO",
-                HangupLine = "那回头见辣，老板拜拜！",
+                ConfirmLines = new[]
+                {
+                    "好耶！那我今晚把材料、药品还有贴好猫咪封签的合规清仓箱打包好，明天一早就背过去找老板估价辣！",
+                    "收到收到！窝马上把刚挑干净的清仓箱和万能卡装进大背包，明天准时到你柜台报道！OwO",
+                },
+                CooldownLines = new[]
+                {
+                    "呜……窝刚清完一轮背包，现在里面空空如也呢！等我再攒满一周货再来找老板玩叭 QAQ",
+                    "背包才刚倒空没几天呀，上层区清仓箱也要一周才能凑齐一批，下周再打给窝好不好？QvQ",
+                },
+                AlreadyBookedLines = new[]
+                {
+                    "已经约好明天过去清仓啦！老板记得把柜台腾点空位出来放清仓箱哦 OvO",
+                    "别急别急，行李都已经打包在门口了，明天开门窝就背过去！",
+                },
+                HangupLines = new[]
+                {
+                    "那回头见辣，老板拜拜！",
+                    "好哒，想看清仓货随时再打 7721 找窝哦，拜拜 OwO",
+                },
             },
             new PhoneSpec
             {
@@ -59,12 +80,33 @@ namespace DeepSpacePawn
                 StateKey = SirenDef.StateKey,
                 SellClientId = Siren.SellClientId,
                 CooldownDays = SirenDef.PhoneCooldownDays,
-                GreetingLine = "塞壬。有话直说，需要我调一批净水设备和耗材过去吗？",
+                GreetingLines = new[]
+                {
+                    "塞壬。有话直说，需要我调一批净水设备和耗材过去吗？",
+                    "频道已接通。我这边刚整理出一批海渊潮汐分子滤芯、螯合净水片和滤水器，要我明天带过去？",
+                    "塞壬。下层区的水质最近又变差了吧，需要我明天送一趟净水器材吗？",
+                },
                 OptionLabel = "[约她明天带净水货品上门]",
-                ConfirmLine = "行，滤水器、试纸、药片和净水设备我都配齐，明天带去你店里。六七折老规矩。",
-                CooldownLine = "这批刚清完，下一轮净水器材和耗材的调配要等满七天，下周再打吧。",
-                AlreadyBookedLine = "货单已经排在明天了，不用重复确认。明天柜台见。",
-                HangupLine = "没事我就先挂了。",
+                ConfirmLines = new[]
+                {
+                    "行，分子滤芯、螯合净水片、试纸和净水设备我都配齐，明天带去你店里。六七折老规矩。",
+                    "记下了。这批货我今晚装箱，明天开门就送过去，柜台留够空位。",
+                },
+                CooldownLines = new[]
+                {
+                    "这批刚清完，下一轮净水器材和分子滤芯的调配要等满七天，下周再打吧。",
+                    "货源还在上层区周转，凑齐整套净水货要等满一周，过几天再联系。",
+                },
+                AlreadyBookedLines = new[]
+                {
+                    "货单已经排在明天了，不用重复确认。明天柜台见。",
+                    "滤芯和净水设备已经在装箱了，明天开门准时送到。",
+                },
+                HangupLines = new[]
+                {
+                    "没事我就先挂了。",
+                    "需要净水货再拨这个频道，先这样。",
+                },
             },
         };
 
@@ -177,26 +219,72 @@ namespace DeepSpacePawn
             _detachedForSave.Clear();
         }
 
+        /// <summary>该访客当前是否挂着一笔已到约定日的电话预约卖货单（用于区分电话预约台词与首见台词）。</summary>
+        internal static bool IsPhoneBookedSellPending(string stateKey)
+        {
+            int bookedDay = DspState.GetValue(stateKey, KeyPendingSellDay, -1);
+            return bookedDay > 0;
+        }
+
+        /// <summary>访客卖家真正上柜台交货后清除预约待单标记。</summary>
+        internal static void MarkBookedSellArrived(string stateKey)
+        {
+            if (DspState.GetValue(stateKey, KeyPendingSellDay, -1) > 0)
+            {
+                DspState.SetValue(stateKey, KeyPendingSellDay, -1);
+            }
+        }
+
+        /// <summary>
+        /// 每日开店兜底：若昨天预约的次日卖货到了约定日（day >= bookedDay）却尚未入队
+        /// （例如前一日压在队尾被提前打烊清掉），直接优先插位补排，防止白耗 7 天冷却却不见人。
+        /// </summary>
+        internal static void EnsurePendingDeliveries(StoreClientManager manager, int day)
+        {
+            if (manager == null || day < 1) return;
+            PlayerStore store = DspHost.Store;
+            for (int i = 0; i < Specs.Length; i++)
+            {
+                PhoneSpec spec = Specs[i];
+                int bookedDay = DspState.GetValue(spec.StateKey, KeyPendingSellDay, -1);
+                if (bookedDay <= 0 || day < bookedDay) continue;
+
+                DspVisitorKit.RemoveFromFutureQueue(store, spec.SellClientId);
+                if (DspVisitorKit.IsAtCounter(spec.SellClientId)
+                    || DspVisitorKit.IsAlreadyQueued(manager, spec.SellClientId, spec.SellClientId))
+                {
+                    continue;
+                }
+
+                StoreClient seller = StoreClientListDict.CreateStoreClient(spec.SellClientId);
+                if (seller == null) continue;
+                manager.AddNextClient(seller);
+                DspLog.Info("visitor phone booked seller prioritized at front: " + spec.SellClientId + " (day=" + day + ", booked=" + bookedDay + ")");
+            }
+        }
+
         private static Dialogue CreateDialog(PhoneSpec spec, StorePhoneClient client)
         {
             try
             {
                 int today = DspHost.Day(0);
                 int bookedDay = DspState.GetValue(spec.StateKey, KeyPendingSellDay, -1);
-                if (bookedDay > today)
-                    return SingleLine(spec.DisplayName, spec.AlreadyBookedLine);
+                if (bookedDay > 0 && bookedDay >= today)
+                    return SingleLine(spec.DisplayName, DspVisitorKit.Pick(spec.AlreadyBookedLines));
 
                 if (client != null
                     && (client.phoneState == StorePhoneClient.PhoneState.Cooldown || client.currentCooldown > 0))
                 {
-                    return SingleLine(spec.DisplayName, spec.CooldownLine);
+                    return SingleLine(spec.DisplayName, DspVisitorKit.Pick(spec.CooldownLines));
                 }
 
-                Dialogue hub = new Dialogue().SetText(spec.DisplayName, spec.GreetingLine);
+                Dialogue hub = new Dialogue().SetText(spec.DisplayName, DspVisitorKit.Pick(spec.GreetingLines));
                 Dialogue optBook = new Dialogue().SetText("PLAYER", spec.OptionLabel);
-                optBook.SetNextDialogue(new Dialogue().SetText(spec.DisplayName, spec.ConfirmLine));
+                optBook.SetNextDialogue(
+                    new Dialogue().SetText(spec.DisplayName, DspVisitorKit.Pick(spec.ConfirmLines)).SetEndAction(HangUp));
                 Dialogue optQuit = new Dialogue().SetText("PLAYER", "[挂断电话]");
-                optQuit.SetNextDialogue(new Dialogue().SetText(spec.DisplayName, spec.HangupLine));
+                optQuit.SetNextDialogue(
+                    new Dialogue().SetText(spec.DisplayName, DspVisitorKit.Pick(spec.HangupLines)).SetEndAction(HangUp));
 
                 hub.AddChoice(DirectoryMaster.Item("$"), "", "", optBook, () =>
                 {
@@ -204,11 +292,15 @@ namespace DeepSpacePawn
                     {
                         PlayerStore store = DspHost.Store;
                         if (store != null)
-                            store.QueueFuturClient(spec.SellClientId, 1);
+                        {
+                            int delayDays = store.storeState == PlayerStore.StoreState.MORNING ? 0 : 1;
+                            DspVisitorKit.RemoveFromFutureQueue(store, spec.SellClientId);
+                            store.QueueFuturClient(spec.SellClientId, delayDays);
+                        }
                         DspState.SetValue(spec.StateKey, KeyPendingSellDay, today + 1);
                         if (client != null) client.UseService();
                         DspState.SetValue(spec.StateKey, KeyPhoneCooldown, spec.CooldownDays);
-                        DspLog.Info("visitor phone booked tomorrow seller: " + spec.SellClientId + " (cd=" + spec.CooldownDays + "d)");
+                        DspLog.Info("visitor phone booked tomorrow seller: " + spec.SellClientId + " (due=" + (today + 1) + ", cd=" + spec.CooldownDays + "d)");
                     }
                     catch (Exception e) { DspLog.Error("visitor phone booking failed (" + spec.Number + ")", e); }
                 });
@@ -218,13 +310,22 @@ namespace DeepSpacePawn
             catch (Exception e)
             {
                 DspLog.Error("visitor phone dialog failed (" + spec.Number + ")", e);
-                return SingleLine(spec.DisplayName, spec.HangupLine);
+                return SingleLine(spec.DisplayName, DspVisitorKit.Pick(spec.HangupLines));
             }
         }
 
         private static Dialogue SingleLine(string speaker, string text)
         {
-            return new Dialogue().SetText(speaker, text);
+            return new Dialogue().SetText(speaker, text).SetEndAction(HangUp);
+        }
+
+        private static void HangUp()
+        {
+            try
+            {
+                if (PhoneUIManager.Instance != null) PhoneUIManager.Instance.OnPhoneDialogEnd();
+            }
+            catch (Exception e) { DspLog.Error("DspVisitorPhones.HangUp failed", e); }
         }
     }
 }

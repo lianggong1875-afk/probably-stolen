@@ -274,6 +274,7 @@ namespace DeepSpacePawn
                 {
                     if (unlocked == null) return;
                     ApplyModSprite(unlocked, spriteKey + "_u", Shape3x2, 3);
+                    RefreshSpriteNow(unlocked);
                 }
                 catch (Exception e)
                 {
@@ -291,7 +292,12 @@ namespace DeepSpacePawn
             return SpawnFilledShuangluoluoCrate(id);
         }
 
-        /// <summary>生成指定 ID 的伞萝萝特色清仓箱：装填合法高价值货品并落锁。</summary>
+        /// <summary>
+        /// 生成指定 ID 的伞萝萝特色清仓箱：装填合法高价值货品并落锁。
+        /// 必须先以 isOwned=true 创建箱壳再塞入 isOwned=true 货品（与原版 PreBuiltItemHelper.CreateLootCrate 一致）：
+        /// 原版 GeneralHelper.MayOwnershipAcceptItem 会拒绝把 owned 物品塞进非 owned 容器，
+        /// 售卖时再由 DspStock.Place 仅将外层箱体标为 owned=false。
+        /// </summary>
         internal static GameItem SpawnFilledShuangluoluoCrate(string crateId)
         {
             EnsureRegisteredInLiveDirectory();
@@ -301,8 +307,25 @@ namespace DeepSpacePawn
                 return null;
             }
 
-            GameItem crate = DirectoryMaster.Item(crateId, false);
+            GameItem crate = DirectoryMaster.Item(crateId, true);
             if (crate == null) return null;
+
+            int actualCount = FillCrateById(crate, crateId);
+            LockHelper.LockUpContainer(crate);
+            DspLog.Info("shuangluoluo crate spawned & locked: " + crateId + " items=" + actualCount);
+            return crate;
+        }
+
+        /// <summary>按箱子 ID 装填合法非违禁高价值货品（新建与旧档未开锁空箱自愈共用）。</summary>
+        internal static int FillCrateById(GameItem crate, string crateId)
+        {
+            if (crate == null) return 0;
+
+            bool wasOwned = GeneralHelper.IsItemOwned(crate);
+            if (!wasOwned) GeneralHelper.SetItemOwned(crate, true);
+
+            GameInventory inv = crate.contentWindow != null ? crate.contentWindow.child as GameInventory : null;
+            if (inv != null) inv.mayInventoryAddItemFunc = null;
 
             int added = 0;
             if (crateId == IdCrateSec) added = FillSecCrate(crate);
@@ -318,8 +341,14 @@ namespace DeepSpacePawn
                 if (added < 3 && TryAddNonContrabandById(crate, "common_electronic")) added++;
             }
 
-            LockHelper.LockUpContainer(crate);
-            return crate;
+            if (!wasOwned) GeneralHelper.SetItemOwned(crate, false);
+
+            int actualCount = (inv != null && inv.childItems != null) ? inv.childItems.Count : added;
+            if (actualCount <= 0)
+            {
+                DspLog.Warn("FillCrateById ended with 0 items: " + crateId);
+            }
+            return actualCount;
         }
 
         private static int FillSecCrate(GameItem crate)
@@ -508,10 +537,27 @@ namespace DeepSpacePawn
             ContainerHelper.AllowOnlyTaggedItemOwn(inv, box, TagChelationTablet);
             AudioHelper.InitPlasticVial(box);
             AudioHelper.InitPlasticContainer(box);
+            // 自愈旧档：若玩家已买下整盒但盒内药片仍带旧版 owned=false，读档时自动对齐为 owned=true
+            box.onLoaded = (Action<GameItem>)Delegate.Combine(box.onLoaded, (Action<GameItem>)((GameItem loaded) =>
+            {
+                if (loaded == null || !GeneralHelper.IsItemOwned(loaded)) return;
+                GameInventory loadedInv = loaded.contentWindow != null ? loaded.contentWindow.child as GameInventory : null;
+                if (loadedInv == null || loadedInv.childItems == null) return;
+                for (int i = 0; i < loadedInv.childItems.Count; i++)
+                {
+                    GameItem child = loadedInv.childItems[i];
+                    if (child != null && !GeneralHelper.IsItemOwned(child))
+                        GeneralHelper.SetItemOwned(child, true);
+                }
+            }));
             return box;
         }
 
-        /// <summary>生成装满 9 枚海渊螯合净水片的整盒装（与原版 FullWaterPurificationTabletBox 同构）。</summary>
+        /// <summary>
+        /// 生成装满 9 枚海渊螯合净水片的整盒装（与原版 FullWaterPurificationTabletBox 同构：
+        /// 盒与片均以 owned=true 装配，售卖时由 DspStock.Place 仅把外盒设为 owned=false，
+        /// 玩家买下后外盒恢复 owned=true，盒内药片直接可用）。
+        /// </summary>
         internal static GameItem SpawnFullChelationTabletBox()
         {
             EnsureRegisteredInLiveDirectory();
@@ -520,11 +566,11 @@ namespace DeepSpacePawn
                 DspLog.Warn("SpawnFullChelationTabletBox: tablet or box not registered");
                 return null;
             }
-            GameItem box = DirectoryMaster.Item(IdChelationTabletBox, false);
+            GameItem box = DirectoryMaster.Item(IdChelationTabletBox, true);
             if (box == null) return null;
             for (int i = 0; i < 9; i++)
             {
-                GameItem tab = DirectoryMaster.Item(IdChelationTablet, false);
+                GameItem tab = DirectoryMaster.Item(IdChelationTablet, true);
                 if (tab != null && GraphUtils.TryAcceptAll(box, tab) > 0)
                 {
                     tab.Destroy();
@@ -537,12 +583,32 @@ namespace DeepSpacePawn
         // 工具方法
         // =====================================================================
 
-        private static void ApplyModSprite(GameItem item, string spriteKey, byte[] fallbackShape, int fallbackWidth)
+        internal static void ApplyModSprite(GameItem item, string spriteKey, byte[] fallbackShape, int fallbackWidth)
         {
             item.SetSpriteAndShapeFromMod(DspCore.ModId, spriteKey);
             if (!item.useSpriteFromMod)
             {
                 item.SetShape(new GridShapeBuilder().SetData(fallbackShape, fallbackWidth));
+            }
+        }
+
+        internal static void EnsureUnlockedCrateSprite(GameItem item)
+        {
+            if (item == null || string.IsNullOrEmpty(item.identifier)) return;
+            string expected = item.identifier + "_u";
+            if (item.spritePath != expected || !item.useSpriteFromMod)
+            {
+                ApplyModSprite(item, expected, Shape3x2, 3);
+                RefreshSpriteNow(item);
+            }
+        }
+
+        private static void RefreshSpriteNow(GameItem item)
+        {
+            GameItemElement elem = item as GameItemElement;
+            if (elem != null && elem.handler != null)
+            {
+                elem.ValidatePartialSprite();
             }
         }
 
@@ -555,26 +621,52 @@ namespace DeepSpacePawn
     /// <summary>
     /// 防止原版 LockHelper.UnlockContainer 对伞萝萝自定义箱子调用 SetSpriteAndShape(atlas, key + "_u")
     /// 时因模组贴图不在原版 Unity 图集中而加载 dummySprite 并产生 1×1 形状抖动。
-    /// 本 Prefix 仅在解锁前移除 SUPPLY_CRATE（原版紧接着 2 行后也会移除），
-    /// 随后的开箱贴图切换由箱子自带的 onUnlockedFunc 经 SetSpriteAndShapeFromMod 精确完成。
+    /// 同时自愈旧档（v0.7.7）尚未解锁的空清仓箱：首次解锁前若检测到箱内为空，现场补填合法非违禁货品。
     /// </summary>
     [HarmonyPatch(typeof(LockHelper), nameof(LockHelper.UnlockContainer), new Type[] { typeof(GameItem), typeof(bool) })]
     [HarmonyPriority(Priority.Normal)]
     internal static class DspUnlockModCrateSpritePatch
     {
-        private static void Prefix(GameItem item)
+        private static void Prefix(GameItem item, bool force)
         {
             try
             {
-                if (item == null) return;
-                if (item.IsTag(DspExclusiveItems.TagShuangluoluoCrate) && item.IsTag("SUPPLY_CRATE"))
+                if (item == null || !item.IsTag(DspExclusiveItems.TagShuangluoluoCrate)) return;
+                if (item.IsTag("SUPPLY_CRATE"))
                 {
                     item.RemoveGameItemType("SUPPLY_CRATE");
+                }
+
+                // 自愈旧档遗留未解锁空箱：仅在从未解锁态正式开箱时触发，不影响玩家已腾空的储物箱
+                if (!force && item.GetTagReadonly("LOCK_STATUS").GetBool())
+                {
+                    GameInventory inv = item.contentWindow != null ? item.contentWindow.child as GameInventory : null;
+                    if (inv != null && inv.childItems != null && inv.childItems.Count == 0)
+                    {
+                        int healed = DspExclusiveItems.FillCrateById(item, item.identifier);
+                        DspLog.Info("healed legacy empty shuangluoluo crate before unlock: " + item.identifier + " items=" + healed);
+                    }
                 }
             }
             catch (Exception e)
             {
                 DspLog.Error("DspUnlockModCrateSpritePatch.Prefix failed", e);
+            }
+        }
+
+        private static void Postfix(GameItem item)
+        {
+            try
+            {
+                if (item == null || !item.IsTag(DspExclusiveItems.TagShuangluoluoCrate)) return;
+                if (!item.GetTagReadonly("LOCK_STATUS").GetBool())
+                {
+                    DspExclusiveItems.EnsureUnlockedCrateSprite(item);
+                }
+            }
+            catch (Exception e)
+            {
+                DspLog.Error("DspUnlockModCrateSpritePatch.Postfix failed", e);
             }
         }
     }

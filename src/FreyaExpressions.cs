@@ -25,9 +25,9 @@ namespace DeepSpacePawn
         internal string HappyKey;
         internal string SadKey;
         internal string AfraidKey;
-        internal string DealLeaveLine;   // 成交后离开前的那句台词（留空则沿用原台词）
-        internal string EmptyLeaveLine;  // 空手离开前的那句台词
-        internal string ThreatLine;      // 被枪指着时的那句台词（留空则只切表情不出声）
+        internal string DealLeaveLine { get; set; }   // 成交后离开前的那句台词（留空则沿用原台词）
+        internal string EmptyLeaveLine { get; set; }  // 空手离开前的那句台词
+        internal string ThreatLine { get; set; }      // 被枪指着时的那句台词（留空则只切表情不出声）
 
         // 同一个槽位想配多句（正句 + 备选）时用这几个数组，随机抽一句；填了数组就优先于上面的单句。
         internal string[] DealLeaveLines;

@@ -48,6 +48,23 @@ namespace DeepSpacePawn
         /// </summary>
         private const string UnholsterLine = "把枪放下。我右眼已经盯死你的死角了，别自找麻烦。";
 
+        private static readonly string[] GlasseLines =
+        {
+            "不用拿放大镜照我右眼了，标准军用光学义眼，改装件我自己焊的，没贴假标。",
+            "镜片收起来，有那功夫不如看看柜台上的枪械膛线和组件公差。",
+        };
+
+        private static readonly string[] InterogationLines =
+        {
+            "柯涅尔枪械工坊，持牌防务改造承包商。每笔出入库都有合规单据，没必要盘问来路。",
+            "我只和手里有正规军火许可、手艺稳当的店铺做长期生意，其余的不用多问。",
+        };
+
+        private static readonly string[] ArrestLines =
+        {
+            "报警抓一个持全套工坊牌照的防务工程师？行，等治安部核完编号，这笔误工费我记你账上。",
+        };
+
         /// <summary>
         /// 能装到 handmade_pistol 上的"好配件"，按槽位分组。
         ///
@@ -128,6 +145,11 @@ namespace DeepSpacePawn
             }
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, UnholsterLine);
+            DspVisitorKit.ApplyFixedNpcSlots(
+                c, DisplayName,
+                glasseLine: DspVisitorKit.Pick(GlasseLines),
+                interogationLine: DspVisitorKit.Pick(InterogationLines),
+                arrestLine: DspVisitorKit.Pick(ArrestLines));
             return c;
         }
 

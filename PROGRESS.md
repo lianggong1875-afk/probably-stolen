@@ -10,11 +10,22 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（29 源文件，`.csproj`） | `2E34B2E9BDC5E04FB97E83459C72D8D743EF6FC11493C29F946F0B02F68F2FCF` | 0 警告 0 错误；`freya-integrity`(142) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `2E34B2E9BDC5E04FB97E83459C72D8D743EF6FC11493C29F946F0B02F68F2FCF` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
-| **最新工坊线上版** | v0.7.7（r6，`3846263756`，2026-11-28） | `2E34B2E9BDC5E04FB97E83459C72D8D743EF6FC11493C29F946F0B02F68F2FCF` | 零能力公开包（43 文件、`Public`、`banned=False`）已发布更新至工坊；**未真机复验** |
+| **最新开发版** | `build\latest`（29 源文件，`.csproj`） | `27E7E946AF58FB0D0E4AD6AF204A39DEE731C1193CAC5BCAF71CB2FDBBF689E3` | 0 警告 0 错误；`freya-integrity`(150) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `27E7E946AF58FB0D0E4AD6AF204A39DEE731C1193CAC5BCAF71CB2FDBBF689E3` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已同步装机；**未真机复验** |
+| **最新工坊线上版** | v0.7.8（r7，`3846263756`，2026-11-28） | `27E7E946AF58FB0D0E4AD6AF204A39DEE731C1193CAC5BCAF71CB2FDBBF689E3` | 零能力公开包（43 文件、`Public`）已上传更新至 Steam 创意工坊；**未真机复验** |
 
-## 1. 本轮改动（2026-11-28，尚未真机复验）
+## 1. 本轮改动（2026-11-28，v0.7.8，尚未真机复验）
+
+- **玩家反馈专项修复 + 固定 NPC 缺失台词补全 + 数值索引审计**：
+  - **修复伞萝萝清仓箱空箱与开箱视觉问题（`src/DspExclusiveItems.cs` + `art/gen_visitor_art.py` + 4 张 `_u` 贴图）**：
+    - 根因：`SpawnFilledShuangluoluoCrate` 先以 `owned=false` 创建箱壳再塞入 `owned=true` 子物品，被原版 `GeneralHelper.MayOwnershipAcceptItem` 全部拒收并销毁，导致清仓箱生来全空；同源修复塞壬「海渊螯合净水片盒」`SpawnFullChelationTabletBox`（改为 `owned=true` 装配 + 读档自愈旧盒内药片归属）；
+    - 修复后对齐原版 `PreBuiltItemHelper.CreateLootCrate` 以 `owned=true` 建箱填货落锁，售卖时由 `DspStock.Place` 仅将外层标为 `owned=false`；并在 `DspUnlockModCrateSpritePatch` 中加入旧档未解锁空箱首次开箱前自动补填自愈 + 解锁后立即 `ValidatePartialSprite()` 切图；
+    - 重绘 4 款 `shuangluoluo_crate_{sec,eng,med,ser}_u.png`（48×32，全 6 格心不透明），呈现后翻掀盖与深色箱腔，与原版开箱箱体一眼齐平。
+  - **补写固定 NPC 缺失台词（`src/DspVisitorKit.cs`、`src/DspVisitorPhones.cs`、`src/Shuangluoluo.cs`、`src/Siren.cs`、`src/FreyaClients.cs`、`src/FreyaPremium.cs`、`src/FreyaGunOrder.cs`、`src/FreyaCourier.cs`）**：
+    - 为伞萝萝、塞壬、芙蕾雅统一补齐原版固定 NPC 交互槽位台词（`repeatDialogue` / `glasseDialogue` / `interogationDialogue` / `customOnArrestDialogue` / `placedWrongItemWhenSellingToDialogue` / `placeRightItemWhenSellingToDialogue`）；
+    - 新增伞萝萝/塞壬「电话预约次日卖货上门」专属开场（提及星猫清仓箱/万能卡、海渊分子滤芯/螯合净水片）、「展示柜吸引上门」专属买方开场、伞萝萝买卖分化成交与离场台词（拆分双 `DspExpressionSet`）、芙蕾雅每周货场/派单多组开场与成交轮换；
+    - 丰富 7721/7734 电话台词并补齐 `HangUp()` 挂断收尾；同时加固 7712/7721/7734 的 `MORNING` 状态预约校准与次日开店优先插队防丢自愈（`FreyaModCore.OnGenerateCustomerNormal`）。
+  - **离线回归扩展**：`tests/integrity/Program.cs` 新增 8 条清仓箱双态 48×32 及字节区分度断言，`freya-integrity` 增至 150/150 PASS。
 
 - **v0.7.7 蒸馏实证代码改进项清零（[待办-代码改进项.md](../共享开发/模组制作经验库/待办-代码改进项.md)）**：
   - **P3-3 / P2-3 存档参与表与写盘事务**：`FreyaLocalization.cs` 收敛为单一事实源 `DspSaveTransaction.Participants`，`SaveGame`/`InitialSave` 统一执行 Prefix 备份 `DspState` 3 键快照 + 逐项剥离 → Postfix `__runOriginal` 提交 → Finalizer 异常回滚旧值并无条件还原内存活体态（与电玩显式定序）；

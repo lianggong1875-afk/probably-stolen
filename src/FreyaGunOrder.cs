@@ -31,7 +31,27 @@ namespace DeepSpacePawn
         /// <summary>每周固定日；premium 占 %7==3，原版供应商占 %7==0，这里用 5。</summary>
         internal const int WeeklyDayMod = 5;
 
-        private const string OpenLine = "这周的定制枪单子来了，买家要干什么用、有什么要求我都问清楚了。";
+        private static readonly string[] OpenLines =
+        {
+            "这周的定制枪单子来了，买家要干什么用、有什么要求我都问清楚了。",
+            "外勤客户刚发来一份改枪需求，工坊这边排期太满，分给你来做。",
+            "周五派单准时到，枪坯和参数指标都在单子里，按要求装完直接验货结账。",
+        };
+
+        private static readonly string[] DealLines =
+        {
+            "都试过了，手艺挺稳，没挑出毛病。尾款这就转给你。",
+            "膛线和配重都贴合指标，外勤那边肯定挑不出刺。信用点已结清。",
+            "干净利落，比工坊那帮学徒快多了。尾款到账。",
+        };
+
+        private static readonly string[] AllDoneLines =
+        {
+            "行，这单我先压着，下周看你空不空。",
+            "不方便接的话我就带回工坊另排，下周五再来找你。",
+        };
+
+        private const string RepeatLine = "按单子里的参数在枪匠台配齐配件，做好放上台面我立刻验货结尾款。";
 
         private static readonly Func<GunOrderData>[] BasicOrders =
         {
@@ -77,7 +97,7 @@ namespace DeepSpacePawn
             c.tryInterceptDismiss = null;      // 绝不索要近战武器
 
             c.mainDialogue
-                .SetText(DisplayName, OpenLine)
+                .SetText(DisplayName, DspVisitorKit.Pick(OpenLines))
                 .NextDialogue()
                 .SetText(DisplayName, order != null ? order.dialogText : "")
                 .SetEndAction(() => OnOrderGreetingEndSafe(c));
@@ -87,11 +107,12 @@ namespace DeepSpacePawn
             // acceptDealDialogue 保持单句：CompleteClientCreation 会把 OnDealAccepted
             // 直接绑在这一句的 startAction 上，多句就要额外维护 acceptDealDialogueLastLine。
             c.acceptDealDialogue = new Dialogue()
-                .SetText(DisplayName, "都试过了，手艺挺稳，没挑出毛病。尾款这就转给你。");
+                .SetText(DisplayName, DspVisitorKit.Pick(DealLines));
             c.allDoneDialogue = new Dialogue()
-                .SetText(DisplayName, "行，这单我先压着，下周看你空不空。")
+                .SetText(DisplayName, DspVisitorKit.Pick(AllDoneLines))
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
             c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
+            c.repeatDialogue = new Dialogue().SetText(DisplayName, RepeatLine);
 
             // 交付成功才知道"首单"成立：原版把 onDealAccepted 挂在成交台词上，
             // 这里顺着同一个钩子记一笔，供 B4 节拍使用。

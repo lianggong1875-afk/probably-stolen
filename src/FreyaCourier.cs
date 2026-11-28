@@ -29,8 +29,9 @@ namespace DeepSpacePawn
         private const string FlagMods = "order_mods";
         private const string FlagBareGun = "order_gun";
         private const string FlagReplicaChip = "order_chip";
+        private const string VarOrderDueDay = "order_due_day";
 
-        internal static void SetPending(Payload payload)
+        internal static void SetPending(Payload payload, int dueDay = 0)
         {
             try
             {
@@ -49,6 +50,7 @@ namespace DeepSpacePawn
                         DspLog.Info("phone order pending: verdict replica chip");
                         break;
                 }
+                if (dueDay > 0) DspState.SetValue(VarOrderDueDay, dueDay);
             }
             catch (Exception e) { DspLog.Error("FreyaCourier.SetPending failed", e); }
         }
@@ -57,6 +59,26 @@ namespace DeepSpacePawn
         internal static bool HasPending()
         {
             return DspState.Has(FlagMods) || DspState.Has(FlagBareGun) || DspState.Has(FlagReplicaChip);
+        }
+
+        /// <summary>每日开店兜底：若待送订单到了约定送达日却不在队列，优先插到队首送达，绝不卡死 7712。</summary>
+        internal static void EnsurePendingQueued(StoreClientManager manager, int day)
+        {
+            if (manager == null || day < 1 || !HasPending()) return;
+            int dueDay = DspState.GetValue(VarOrderDueDay, 0);
+            if (dueDay > 0 && day < dueDay) return;
+
+            DspVisitorKit.RemoveFromFutureQueue(DspHost.Store, ClientId);
+            if (DspVisitorKit.IsAtCounter(ClientId)
+                || DspVisitorKit.IsAlreadyQueued(manager, ClientId, ClientId))
+            {
+                return;
+            }
+
+            StoreClient courier = StoreClientListDict.CreateStoreClient(ClientId);
+            if (courier == null) return;
+            manager.AddNextClient(courier);
+            DspLog.Info("freya courier pending delivery prioritized at front (day=" + day + ", due=" + dueDay + ")");
         }
 
         internal static StoreClient Create()
@@ -93,6 +115,8 @@ namespace DeepSpacePawn
                 .SetText(DisplayName, "货交完了，那我先走了。")
                 .SetEndAction(() => DspHost.DismissCurrentClient(callNextWhenPossible: false));
             c.allDoneDialogue.endActionDelay = DspHost.LingerSeconds;
+            c.repeatDialogue = new Dialogue()
+                .SetText(DisplayName, "这批货都是柯涅尔工坊按单打包的，验完直接付信用点就行。");
 
             c.CompleteClientCreation();
             return c;
@@ -146,6 +170,7 @@ namespace DeepSpacePawn
                 {
                     DspLog.Warn("courier arrived but no pending order");
                 }
+                DspState.SetValue(VarOrderDueDay, 0);
                 DspLog.Info("courier delivered -> " + DspStock.Summary());
             }
             catch (Exception e)
