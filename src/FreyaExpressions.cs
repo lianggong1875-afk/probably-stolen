@@ -662,4 +662,43 @@ namespace DeepSpacePawn
             catch (Exception e) { DspLog.Error("portrait anim tick patch failed", e); }
         }
     }
+
+    /// <summary>
+    /// 塞壬买家的「兴趣」行补齐（**纯显示层**，判定数据一个字都不动）。
+    ///
+    /// 背景：塞壬刻意清空 clientBuyingTagList / clientBuyingIdList，因为原版
+    /// StoreClient.IsClientBuyingThisItem 的判定顺序是「否决 → 标签 → ID → 谓词」，
+    /// 标签一旦命中就直接 return true，会整体绕过她那条严格的验水谓词
+    /// （否则铁锈水/沟渠水/基础水会被照单全收）。
+    ///
+    /// 但原版 NegociationUIManager.BuildInfoBlock 的「兴趣」行只从 clientBuyingTagList
+    /// 里筛 TypeHelper.ALL_TYPES_LIST 的**品类名**来渲染 —— 列表一空，整行就不画，
+    /// 玩家看不出她要什么。这里只在 BuildInfoBlock 之后补一行标签，判定逻辑零改动。
+    /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
+    [HarmonyPatch(typeof(NegociationUIManager), "BuildInfoBlock", new Type[] { typeof(StoreClient) })]
+    internal static class DspSirenInterestRowPatch
+    {
+        private static readonly string[] SirenInterests = { "纯净水", "优质水", "饮料" };
+
+        private static void Postfix(StoreClient storeClient, ref float __result, NegotiationTabletFrame ___frame)
+        {
+            try
+            {
+                if (storeClient == null || ___frame == null || ___frame.infoHost == null) return;
+                if (storeClient.identifier != Siren.BuyClientId) return;
+
+                List<TabletUI.TagSpec> tags = new List<TabletUI.TagSpec>(SirenInterests.Length);
+                for (int i = 0; i < SirenInterests.Length; i++)
+                    tags.Add(new TabletUI.TagSpec(SirenInterests[i],
+                                                  TabletStyle.TAG_INTEREST_BG,
+                                                  TabletStyle.TAG_INTEREST_TEXT));
+
+                __result += TabletUI.InfoRow(___frame, ___frame.infoHost, __result,
+                                             "兴趣", tags) + 8f;
+            }
+            catch (Exception e) { DspLog.Error("siren interest row failed", e); }
+        }
+    }
 }
