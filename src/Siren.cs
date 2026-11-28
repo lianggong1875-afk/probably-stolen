@@ -312,19 +312,22 @@ namespace DeepSpacePawn
             c.IsPersonalConsumption = false;
             c.canClientExposeFeature = ClientCanExposeFunc.ALLExposeCapacity;
 
-            // ⚠️ 刻意清空 clientBuyingTagList / clientBuyingIdList，严禁往里加 "WATER" 或 "BREVAGE"！
-            // 原版 StoreClient.IsClientBuyingThisItem 的判定顺序是「否决 → 标签(OR) → ID(OR) → willAcceptItem」，
-            // 只要标签表里留着 "WATER" 或 "BREVAGE"，铁锈水/沟渠水/基础水在第 475 行就会直接 return true，
-            // 彻底绕开下面的 willAcceptItem 谓词！对齐原版高品质水买家（StoreClientListMinor / StoreClientListEvent）：
-            // 标签列表留空，全部交由 willAcceptItem = Accepts 唯一把关。
+            // ================== 需求表：完全照原版上层区水商（StoreClientList.CreateTourist） ==================
+            // 原版那位的写法是「标签管显示 + 专用字段管纯度门槛」，两件事各由原版机制负责：
+            //   · clientBuyingTagList 放 "WATER" → NegociationUIManager.BuildInfoBlock 自动画出「兴趣」行；
+            //   · refusesHazardousWaterLabel=true → StoreClient.IsClientRefusingItem 调
+            //     WaterFeatureHelper.IsLabelledHazardousWater，按**真实纯度** < 9800 拒收
+            //     （WATER_PURITIES = 9990/9900/9800/9600/9000/3500 即 纯水/优质水/基础水/幽灵水/铁锈水/沟渠水），
+            //     所以幽灵水、铁锈水、沟渠水会被拒，纯水与优质水通过 —— 正是她要的"只收好水"。
+            // 之前误以为标签会"绕过谓词"就只能清空标签表，那是漏看了这个字段。
             c.clientBuyingTagList.Clear();
+            c.clientBuyingTagList.Add("WATER");
+            c.clientBuyingTagList.Add("BREVAGE");
             c.clientBuyingIdList.Clear();
-
-            // 禁收违禁品（与原版伞萝萝一致）：这是原版一等字段，
-            //   · 判定侧：StoreClient.IsClientRefusingItem 里 `noAcceptingContraband && IsContraband(item)` 直接拒收；
-            //   · 显示侧：NegociationUIManager.BuildInfoBlock 会据此画出「限制：不收违禁品」标签。
-            // 之前漏了这一行，她既不在面板上声明这条限制，也少了一层原版兜底。
+            c.refusesHazardousWaterLabel = true;
             c.noAcceptingContraband = true;
+            // 酒类不收（原版同样走 clientBlackTagList，会一并显示在「限制」行里）
+            if (c.clientBlackTagList != null) c.clientBlackTagList.Add("ALCOHOL");
 
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
@@ -385,9 +388,8 @@ namespace DeepSpacePawn
             };
 
             c.CompleteClientCreation();
-            // 二次保险：确保 CompleteClientCreation 不会塞回任何宽泛标签绕过 willAcceptItem
-            c.clientBuyingTagList.Clear();
-            c.clientBuyingIdList.Clear();
+            // 注意：这里**不能**再清空 clientBuyingTagList —— 原版水商正是靠它渲染「兴趣」行，
+            // 且纯度把关由 refusesHazardousWaterLabel 独立完成，不依赖标签表为空。
             DspExpressions.AttachClient(c);
             return c;
         }
