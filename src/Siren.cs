@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using UnityEngine;
 
 namespace DeepSpacePawn
@@ -395,6 +396,35 @@ namespace DeepSpacePawn
         }
 
         /// <summary>
+        /// 「只收纯水 / 优质水」的收紧判定 —— 走 `IsClientRefusingItem` 那条**一票否决链**。
+        ///
+        /// 为什么还需要这一层：原版 `refusesHazardousWaterLabel` 借
+        /// `WaterFeatureHelper.IsLabelledHazardousWater` 把关，但它的线写死在 9800
+        /// （`WATER_PURITIES = 9990/9900/9800/9600/9000/3500` → 纯水/优质水/基础水/幽灵水/铁锈水/沟渠水），
+        /// 也就是原版水商**会连基础水一起收**。她要的是 9900 以上（纯水 + 优质水），
+        /// 所以这里按同一套取数方式把线抬一档：基础水(9800~9899)及以下全部拒。
+        ///
+        /// 取数方式刻意照抄 `WaterFeatureHelper.IsLabelledHazardousWater`：
+        /// 暴露过就读真实纯度，没暴露就读书面条件值，避免直接读真值造成"未鉴定也能验水"的漏洞。
+        /// </summary>
+        internal static bool RefusesBelowPremiumWater(GameItem it)
+        {
+            if (it == null) return false;
+            if (!it.IsTag("LIQUID_CONTAINER_TAG") || it.IsTag("CHEMICAL_PRODUCT_TAG")) return false;
+            if (WaterHelper.IsEmpty(it)) return false;
+
+            ItemFeature feature = it.FindItemFeatureByCategory("CATEGORY_WATER_PURITY");
+            if (feature == null || feature.isDisabled) return false;
+
+            int purity = feature.IsExposed()
+                ? WaterHelper.GetWaterPurity(it)
+                : feature.GetCurrentItemCondition().customValue;
+
+            // 用原版常量索引取值（优质水线 9900），不硬编码数字
+            return purity < WaterFeatureHelper.WATER_PURITIES[WaterFeatureHelper.HIGH_QUALITY_WATER_INDEX];
+        }
+
+        /// <summary>
         /// 她的收货标准：只认纯水与优质水，往下（基础水/幽灵水/铁锈水/沟渠水/定量口粮水）全部拒收；非水的饮料照收。
         ///
         /// 判定顺序铁律：
@@ -583,5 +613,32 @@ namespace DeepSpacePawn
 
         private static string Pick(string[] lines) => DspVisitorKit.Pick(lines);
         private static string[] Pick(string[][] sets) => DspVisitorKit.PickSet(sets);
+    }
+
+    /// <summary>
+    /// 塞壬「只收纯水/优质水」的否决链收紧。
+    ///
+    /// 挂在 `StoreClient.IsClientRefusingItem` 上而不是 `willAcceptItem`：
+    /// 经验库 `03-原版接口速查.md` 明确「否决是一票否决，先于标签/ID/谓词所有正面条件；
+    /// 写 willAcceptItem 是白写，只要留一条宽泛标签就整体绕过去了」。
+    /// 她为了兴趣行保留 `WATER` 标签，正面条件必然先命中，所以只能在这一层拦。
+    ///
+    /// 只对 `siren_buy` 生效；原版已经判拒（__result == true）时不再重复计算。
+    /// </summary>
+    [HarmonyPriority(Priority.Normal)]
+    [HarmonyAfter("mod.deepspace_arcade")]
+    [HarmonyPatch(typeof(StoreClient), "IsClientRefusingItem", new Type[] { typeof(GameItem), typeof(bool) })]
+    internal static class DspSirenPremiumWaterPatch
+    {
+        private static void Postfix(StoreClient __instance, GameItem gameItem, ref bool __result)
+        {
+            try
+            {
+                if (__result || __instance == null || gameItem == null) return;
+                if (__instance.identifier != Siren.BuyClientId) return;
+                if (Siren.RefusesBelowPremiumWater(gameItem)) __result = true;
+            }
+            catch (Exception e) { DspLog.Error("siren premium water veto failed", e); }
+        }
     }
 }
