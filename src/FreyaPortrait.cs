@@ -346,4 +346,47 @@ namespace DeepSpacePawn
             catch (Exception e) { DspLog.Error("SpriteDict.GetSprite postfix failed", e); }
         }
     }
+
+    /// <summary>
+    /// P2-1：本模组物品图标自愈上移至 GameItemElement.ResolveSpriteByName Prefix（只认 freya_cornell）。
+    /// 避开原版 ModLoader.Mods.Find 未判 Manifest==null 的 NRE，并在读档丢失 useSpriteFromMod 时自愈。
+    /// 立绘不走 ResolveSpriteByName，仍保留在上方 SpriteDict.GetSprite。
+    /// </summary>
+    [HarmonyPriority(Priority.High)]
+    [HarmonyAfter("mod.deepspace_arcade")]
+    [HarmonyPatch(typeof(GameItemElement), "ResolveSpriteByName", new Type[] { typeof(string) })]
+    internal static class DspResolveSpritePatch
+    {
+        private static bool Prefix(GameItemElement __instance, string name, ref Sprite __result)
+        {
+            try
+            {
+                if (__instance == null || string.IsNullOrEmpty(name)) return true;
+                if (__instance.spriteAtlasPath != DspCore.ModId) return true;
+
+                if (!__instance.useSpriteFromMod)
+                    __instance.useSpriteFromMod = true;
+
+                if (ModLoader.Mods == null) return true;
+                for (int i = 0; i < ModLoader.Mods.Count; i++)
+                {
+                    LoadedMod m = ModLoader.Mods[i];
+                    if (m == null || m.Manifest == null || m.Manifest.ID != DspCore.ModId) continue;
+                    if (!string.IsNullOrEmpty(m.LoadError) || m.Sprites == null) continue;
+                    Sprite sp;
+                    if (m.Sprites.TryGetValue(name, out sp) && sp != null)
+                    {
+                        __result = sp;
+                        return false;
+                    }
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                DspLog.Error("ResolveSpriteByName prefix failed (" + name + ")", e);
+                return true;
+            }
+        }
+    }
 }

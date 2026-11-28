@@ -10,11 +10,17 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（29 源文件，`.csproj`） | `BECC78652A62A326200F8F1D037817F8843FEDF9538A1B48310337D1E6600520` | 0 警告 0 错误；`freya-integrity`(142) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `BECC78652A62A326200F8F1D037817F8843FEDF9538A1B48310337D1E6600520` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
-| **最新工坊线上版** | v0.7.6（r5，`3846263756`，2026-11-28） | `BECC78652A62A326200F8F1D037817F8843FEDF9538A1B48310337D1E6600520` | 零能力公开包（43 文件、`fileSize=9822688`、`banned=False`）已安装并发布工坊；**未真机复验** |
+| **最新开发版** | `build\latest`（29 源文件，`.csproj`） | `2E34B2E9BDC5E04FB97E83459C72D8D743EF6FC11493C29F946F0B02F68F2FCF` | 0 警告 0 错误；`freya-integrity`(142) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `2E34B2E9BDC5E04FB97E83459C72D8D743EF6FC11493C29F946F0B02F68F2FCF` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**未真机复验** |
+| **最新工坊线上版** | v0.7.7（r6，`3846263756`，2026-11-28） | `2E34B2E9BDC5E04FB97E83459C72D8D743EF6FC11493C29F946F0B02F68F2FCF` | 零能力公开包（43 文件、`Public`、`banned=False`）已发布更新至工坊；**未真机复验** |
 
 ## 1. 本轮改动（2026-11-28，尚未真机复验）
+
+- **v0.7.7 蒸馏实证代码改进项清零（[待办-代码改进项.md](../共享开发/模组制作经验库/待办-代码改进项.md)）**：
+  - **P3-3 / P2-3 存档参与表与写盘事务**：`FreyaLocalization.cs` 收敛为单一事实源 `DspSaveTransaction.Participants`，`SaveGame`/`InitialSave` 统一执行 Prefix 备份 `DspState` 3 键快照 + 逐项剥离 → Postfix `__runOriginal` 提交 → Finalizer 异常回滚旧值并无条件还原内存活体态（与电玩显式定序）；
+  - **P2-1 物品图标自愈上移**：`FreyaPortrait.cs` 新增 `DspResolveSpritePatch`（`GameItemElement.ResolveSpriteByName` Prefix，只认 `freya_cornell` 并过滤 `LoadError`），立绘仍保留在 `SpriteDict.GetSprite`；
+  - **P1-3 / P2-2 旧档节点迁移**：`FreyaLocalization.cs` 新增 `DspDecodeNodesMigrationPatch`（`SaveManager.DecodeNodes` Prefix，显式 `HarmonyAfter("mod.deepspace_arcade")`），提供保守的 `RetiredItemIds` 级联清理与 `RenamedItemIds` 映射；
+  - **P2-5 具名热重载反注册账本**：`FreyaModCore.cs` 统一 `OnDisable` 与 `HotReloadPrepare` 为 `ShutdownAll` + `Release("模块名", Action)` 逐条隔离，同时补齐了原 `HotReloadPrepare` 漏调 `DspInterop.Unregister()` 的隐患。
 
 - **伞萝萝与塞壬特色名片重绘 + 专属定制道具（`feat/freya-visitor-cards-and-exclusive-items`）**：
   - **特色名片美术（6 张）**：重绘两张 PaperUI 名片正反底图（720×420）与物品图标（32×16）——伞萝萝采用紫夜星穹 + 圆形猫娘肖像 + 可爱猫咪徽记/水印（`shuangluoluo_card_front/back.png`、`shuangluoluo_business_card.png`）；塞壬采用深海青 + 圆形人鱼肖像 + 六角分子滤网纹 + 水滴波浪（`siren_card_front/back.png`、`siren_business_card.png`），同步更新 `Books/shuangluoluo_card.json` 与 `Books/siren_card.json`；

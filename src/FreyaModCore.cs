@@ -64,27 +64,8 @@ namespace DeepSpacePawn
 
         public void OnDisable()
         {
-            try
-            {
-                if (_hooked)
-                {
-                    ModHook.OnGameLoadedNormal -= OnGameLoadedNormal;
-                    ModHook.OnNewGameStarted -= OnNewGameStarted;
-                    ModHook.OnGenerateCustomerNormal -= OnGenerateCustomerNormal;
-                    ModHook.OnHandlingNightlyServicesEarly -= OnHandlingNightlyServicesEarly;
-                    _hooked = false;
-                }
-                _registered = false;
-                DspExpressions.ResetSessionState();
-                FreyaStory.ResetRuntime();
-                DspPortrait.Invalidate();
-                FreyaWeapons.Unregister();
-                DspExclusiveItems.Unregister();
-                DspInterop.Unregister();
-                DspLocalization.Unpatch();
-                DspLog.Info("OnDisable");
-            }
-            catch (Exception e) { DspLog.Error("OnDisable failed", e); }
+            ShutdownAll("OnDisable");
+            DspLog.Info("OnDisable");
         }
 
         private static void EnsureRegistered()
@@ -108,26 +89,37 @@ namespace DeepSpacePawn
         /// </summary>
         public void HotReloadPrepare()
         {
-            try
+            DspLog.Info("HotReloadPrepare");
+            ShutdownAll("HotReloadPrepare");
+        }
+
+        /// <summary>P2-5：具名反注册账本 —— OnDisable 与 HotReloadPrepare 共用单一收口，逐条隔离且日志点名。</summary>
+        private void ShutdownAll(string phase)
+        {
+            Release(phase, "ModHooks", () =>
             {
-                DspLog.Info("HotReloadPrepare");
-                if (_hooked)
-                {
-                    ModHook.OnGameLoadedNormal -= OnGameLoadedNormal;
-                    ModHook.OnNewGameStarted -= OnNewGameStarted;
-                    ModHook.OnGenerateCustomerNormal -= OnGenerateCustomerNormal;
-                    ModHook.OnHandlingNightlyServicesEarly -= OnHandlingNightlyServicesEarly;
-                    _hooked = false;
-                }
-                _registered = false;
-                DspExpressions.ResetSessionState();
-                FreyaStory.ResetRuntime();
-                FreyaWeapons.Unregister();
-                DspExclusiveItems.Unregister();
-                DspPortrait.Invalidate();
-                DspLocalization.Unpatch();
-            }
-            catch (Exception e) { DspLog.Error("HotReloadPrepare failed", e); }
+                if (!_hooked) return;
+                ModHook.OnGameLoadedNormal -= OnGameLoadedNormal;
+                ModHook.OnNewGameStarted -= OnNewGameStarted;
+                ModHook.OnGenerateCustomerNormal -= OnGenerateCustomerNormal;
+                ModHook.OnHandlingNightlyServicesEarly -= OnHandlingNightlyServicesEarly;
+                _hooked = false;
+            });
+            _registered = false;
+            Release(phase, "DspExpressions", DspExpressions.ResetSessionState);
+            Release(phase, "FreyaStory", FreyaStory.ResetRuntime);
+            Release(phase, "DspPortrait", DspPortrait.Invalidate);
+            Release(phase, "FreyaWeapons", FreyaWeapons.Unregister);
+            Release(phase, "DspExclusiveItems", DspExclusiveItems.Unregister);
+            Release(phase, "DspInterop", DspInterop.Unregister);
+            Release(phase, "DspLocalization", DspLocalization.Unpatch);
+        }
+
+        private static void Release(string phase, string name, Action action)
+        {
+            if (action == null) return;
+            try { action(); }
+            catch (Exception e) { DspLog.Error(phase + " release failed [" + name + "]", e); }
         }
 
         /// <summary>
