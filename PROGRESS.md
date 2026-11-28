@@ -12,9 +12,19 @@
 | --- | --- | --- | --- |
 | **最新开发版** | `build\latest`（31 源文件，`.csproj`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`freya-integrity`(187) 全绿；**未真机复验** |
 | **最新零能力公开版** | `build\public`（`-PublicRelease`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**游戏占用本地 Mods 未装机、未真机复验** |
-| **最新工坊线上版** | v0.7.12（r9，`3846263756`，2026-11-28） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 零能力公开包（46 文件、`fileSize=10043518`、`Public`、`banned=False`）已上传更新至 Steam 创意工坊；**未真机复验** |
+| **最新工坊线上版** | v0.7.14（r10，`3846263756`，2026-11-28） | `36C69ED3781EC626991462DE707182B77860A56601FB505D3B0A1881C53F8A7E` | 零能力公开包（54 文件、`fileSize=10407263`、`Public`、`banned=False`、本地包字节数一致）已上传更新至 Steam 创意工坊；核心链路已真机验证（通缉/通缉板/遣送/口型眨眼） |
 
-## 0a. 本轮改动（2026-11-28，v0.7.13：第四位群友「斯塔」+ 四幕剧情 + 革命军信物 + 通缉犯 + 通缉板第二页）
+## 0a. 本轮改动（2026-11-28，v0.7.14：斯塔通缉犯 + 通缉板第二页 + 闭眼/口型精绘 + 遣送修复，已发工坊 r10）
+
+上一段 v0.7.13 的完整斯塔角色改动见下文历史段。v0.7.14 在其上补齐：
+
+- **斯塔通缉犯设定**：`SetWanted(500)`、`wantedPosterId="wanted_star"`；第一次举报 `tryInterceptReport` 求饶三连（切 Sad），第二次被捕播 `customOnArrestDialogue`（CLIENT 骂玩家 + SEC 宣布悬赏）；`shotCountsAsCapture=true` 击毙也算抓捕；被举报/归案后她本人与剧情线永久停牌。修复被捕台词与奥丁分支的**链式构造孤儿节点 bug**（`new Dialogue().SetText(A).NextDialogue().SetText(B)` 整链赋值取到 B 节点，A 行永不播）。
+- **通缉板第二页（`src/DspWantedBoard.cs`）**：Postfix `PaperUIManager.OpenWantedPaper`，原版 9 人一页不动，克隆 Grid 建 3×3 第二页 + 底部翻页按钮（复用 `_MultiPage` 原件 + 「1/2」页码）；斯塔卡在左上角（显示名「斯塔」、悬赏 500、原版暖灰 12 档拍立得质感），其余 8 格空位留扩展；读档/新档/停用/热重载成对重置。
+- **闭眼/口型补丁精绘（`anim_star.png` 722×176）**：四态专属像素风闭眼弧线与口型 m0..m3，原图 1:1 裁切 + 逻辑格整格覆盖、四边 0 差异，修复灰蓝残影/金碎片/方块溢出。
+- **遣送重复台词修复（`src/FreyaExpressions.cs`）**：买家形态补挂 `onItemBought` 记成交；`_emptyLeavePending` 移到 endAction 真正遣散时才置位。
+- **真机已验（Slot 1 day 13）**：通缉链（求饶→被捕→+500→红叉）、通缉板第二页翻页、卖货遣送单句告别自动离场、口型眨眼逐帧哈希在动。**未验**：四幕节奏（day 15/18/20/22）、奥丁专线（act==2）、信物加成。
+
+## 0b. 本轮改动（2026-11-28，v0.7.13：第四位群友「斯塔」+ 四幕剧情 + 革命军信物，已并入 v0.7.14 发布）
 
 按作者填写的《SIREN-BRIEF-FILLED(1).docx》star 那一段，新建第四个角色，走的是既有扩展点（`DspCharacterProfile` 自注册 + `DspVisitorKit` 脚手架），没有改任何核心判定表。
 
@@ -118,6 +128,7 @@
 | r7 | 2026-11-28 | 0.7.8 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 清仓箱空箱与开箱贴图修复 + 固定 NPC 缺失台词补全（43 文件、零能力、未真机复验） |
 | r8 | 2026-11-28 | 0.7.11 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 芙蕾雅/伞萝萝/塞壬立绘本地口型开合与眨眼（修复 IsSelf 拦截与 D3D11 首帧未 Apply）+ 7712/7721/7734 配送防卡单（46 文件、`fileSize=10042494`、零能力、未真机复验） |
 | r9 | 2026-11-28 | 0.7.12 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 口型节奏降到 4~6Hz 并留闭口停顿 + 塞壬需求表回归原版字段（兴趣：水/饮料，限制：不收违禁品/酒）+ 验收门槛收紧到 9900（46 文件、`fileSize=10043518`、零能力、未真机复验） |
+| r10 | 2026-11-28 | 0.7.14 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 第四位群友「斯塔」全量（四幕剧情/奥丁分支/革命军信物/口型眨眼精绘）+ 通缉犯设定（悬赏500、两次举报机制）+ 通缉告示板第二页 + 遣送重复台词修复（54 文件、`fileSize=10407263`、零能力、通缉/通缉板/遣送/口型已真机验证，四幕节奏与奥丁分支未验） |
 
 ## 3. 下一步计划
 
