@@ -14,7 +14,7 @@
 | **最新零能力公开版** | `build\public`（`-PublicRelease`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**游戏占用本地 Mods 未装机、未真机复验** |
 | **最新工坊线上版** | v0.7.12（r9，`3846263756`，2026-11-28） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 零能力公开包（46 文件、`fileSize=10043518`、`Public`、`banned=False`）已上传更新至 Steam 创意工坊；**未真机复验** |
 
-## 0a. 本轮改动（2026-11-28，v0.7.13：第四位群友「斯塔」+ 四幕剧情 + 革命军信物，尚未真机复验）
+## 0a. 本轮改动（2026-11-28，v0.7.13：第四位群友「斯塔」+ 四幕剧情 + 革命军信物 + 通缉犯 + 通缉板第二页）
 
 按作者填写的《SIREN-BRIEF-FILLED(1).docx》star 那一段，新建第四个角色，走的是既有扩展点（`DspCharacterProfile` 自注册 + `DspVisitorKit` 脚手架），没有改任何核心判定表。
 
@@ -25,9 +25,13 @@
 - **四幕剧情（每幕间隔 7 天，正好落在同一出场拍）**：第一幕自我介绍 → 第二幕抱怨奥丁并留一句「别告诉奥丁我来过」 → 第三幕按 `told_odin` 分两套台词 → 第四幕揭示外国公民身份并（仅在没被供出去时）发放信物。四幕都是**可交易的买家形态**，不是纯对话 NPC；`act` 只在 `OnDismiss` 推进，玩家提前打烊不会丢幕。
 - **奥丁专线分支（`DspStarOdinPhonePatch`）**：`PhoneDialogList.RevMerchantPhoneDialog` Postfix，只在 `act==2` 且未问过时，把「先别谈货的事儿。你有没有和一个叫斯塔的下层区居民做过生意。」两句话 + 承认/隐瞒两个选项接在原版链前面；隐瞒分支用 `SetNextDialogue(原版链)` 接回去继续聊货，原版对话一个字节没改。
 - **革命军的信物（`star_rev_token`）**：第四幕奖励，32×32 像素风图标（`art/gen_star_art.py`）；`LUXURY_ITEM` + 私有标签，可摆橱窗 —— 展示柜陈列时 45% 概率把「革命军军需官」（`star_rev_trader`）排进队倒卖枪械弹药；`DspStarRevTokenTradePatch` Postfix 原版 `StoreClient.GetTradeRepMultiplier`，与 `FACTION_REVOLUTION` 做买卖时玩家卖 +25%、买 -25%。
-- **标配动画资源（`Textures/anim_star.png` 730×156 / 16 补丁）**：探测到星是 **4×4 逻辑网格、相位 (0,0)、纯色块 100%**，闭眼与 m0..m3 口型全部在逻辑格上逐格绘制再 4×4 放大；闭眼按四种表情各画一条不同的眼睑弧（1 格主睫毛，2 格会变成两条黑杠）；口型肤色取补丁内最亮一批像素的中位数（张嘴原画第 0 行整行是深红，取行中位数会把整块填红）。
+- **通缉犯设定（悬赏 500）**：`SetWanted(500)` + `wantedPosterId="wanted_star"`，第一次举报走 `tryInterceptReport` 求饶三连（切 Sad），第二次被捕播 `customOnArrestDialogue`（CLIENT 骂玩家叛徒 + SEC 宣布悬赏）；`shotCountsAsCapture=true` 击毙也算抓捕（SEC 换击毙台词）；被举报/归案后她本人与剧情线永久停牌。**注意**：被捕与奥丁分支此前有链式构造孤儿节点 bug（`new Dialogue().SetText(A).NextDialogue().SetText(B)` 整链赋值取到的是 B 节点，A 行永远不播），已全部改为先锚定头节点再往后接。
+- **通缉板第二页（`src/DspWantedBoard.cs` + `Textures/wanted_page_blank.png` 666×930 + `wanted_card_star.png` 192×216）**：Postfix `PaperUIManager.OpenWantedPaper`，原版 9 人一页不动，克隆 Grid 建 3×3 第二页（其余 8 格空位占位，后续加人 `DspWantedBoard.RegisterEntry` 即可）；底部翻页按钮复用 `_MultiPage` 原件 + 「1/2」页码；斯塔卡在左上角（显示名「斯塔」、悬赏 500，拍立得灰阶质感取自原版暖灰 12 档调色板）；被归案时 `WantedUIManager.OnArrested` 自动打红叉。读档/新档/停用/热重载成对重置。
+- **标配动画资源（`Textures/anim_star.png` 722×176 / 16 补丁）**：四态专属像素风闭眼弧线（中性微下弯 / 笑眼上拱 / 八字柔垂 / 紧闭微蹙，含 afraid 上眼眶黑边清理）与四态口型 m0..m3，原图 1:1 裁切 + 逻辑格整格覆盖、四边与原图 0 差异，修复旧版灰蓝残影/金碎片/方块溢出。
+- **遣送重复台词修复（`src/FreyaExpressions.cs`）**：买家形态 `onItemBought` 也记账（旧版只挂 `onItemSold`，玩家卖货给客户不触发，开场白没播完就遣送会被误判为空手）；farewell 的 `_emptyLeavePending` 移到 endAction 真正遣散那一刻才置位。
 - **立绘规格统一**：四张差分从 796×988 裁到 **796×840**（眼位 0.371 / 头占比 39.3% / 世界 1.459×1.54、pivot 0.657 锚点落在眼睛上方 24px），与塞壬、芙蕾雅同档构图；透明像素做了边缘色扩散（原图透明区残留绿幕色 `(9,248,4)`）。
-- **离线回归**：`freya-integrity` 增至 **211/211 PASS**（新增 star 立绘清单、动画 spec 数量 9→13、四张差分同尺寸等断言）；`texts` 33/33、`appraisal` 172/172 全绿；编译 0 警告 0 错误。
+- **离线回归**：`freya-integrity` 增至 **213/213 PASS**（新增 star 立绘清单、动画 spec 数量 9→13、四张差分同尺寸、通缉板第二页 666×930 与通缉卡 192×216 等断言）；`texts` 33/33、`appraisal` 172/172 全绿；编译 0 警告 0 错误。
+- **真机已验（Slot 1 day 13）**：召唤/立绘/阵营/兴趣/预算、卖货遣送（单句告别 + 自动离场无重复）、口型眨眼逐帧哈希确认在动、通缉链（求饶→被捕→+500→红叉）、通缉板第二页翻页与空位。**未验**：四幕调度节奏（day 15/18/20/22 自然触发）、奥丁专线（act==2）、信物加成与橱窗吸引。
 
 ## 0b. 本轮改动（2026-11-28，v0.7.12：口型节奏 / 塞壬需求表全部回归原版字段，尚未真机复验）
 
