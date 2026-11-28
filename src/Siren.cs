@@ -320,6 +320,12 @@ namespace DeepSpacePawn
             c.clientBuyingTagList.Clear();
             c.clientBuyingIdList.Clear();
 
+            // 禁收违禁品（与原版伞萝萝一致）：这是原版一等字段，
+            //   · 判定侧：StoreClient.IsClientRefusingItem 里 `noAcceptingContraband && IsContraband(item)` 直接拒收；
+            //   · 显示侧：NegociationUIManager.BuildInfoBlock 会据此画出「限制：不收违禁品」标签。
+            // 之前漏了这一行，她既不在面板上声明这条限制，也少了一层原版兜底。
+            c.noAcceptingContraband = true;
+
             c.unholsterDialogue = () => new Dialogue().SetText(DisplayName, Pick(ThreatLines));
 
             string showcaseHit;
