@@ -177,6 +177,14 @@ namespace DeepSpacePawn
             {
                 DspLog.Error("FreyaCourier.Deliver failed", e);
             }
+            finally
+            {
+                // 派送员已经上台交付：无论中途是否有单件异常，都必须释放待单标志，防止永久锁死 7712
+                DspState.Clear(FlagMods);
+                DspState.Clear(FlagBareGun);
+                DspState.Clear(FlagReplicaChip);
+                DspState.SetValue(VarOrderDueDay, 0);
+            }
         }
 
         private static GameItem SafeItem(string id)

@@ -10,11 +10,21 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（29 源文件，`.csproj`） | `27E7E946AF58FB0D0E4AD6AF204A39DEE731C1193CAC5BCAF71CB2FDBBF689E3` | 0 警告 0 错误；`freya-integrity`(150) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `27E7E946AF58FB0D0E4AD6AF204A39DEE731C1193CAC5BCAF71CB2FDBBF689E3` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已同步装机；**未真机复验** |
-| **最新工坊线上版** | v0.7.8（r7，`3846263756`，2026-11-28） | `27E7E946AF58FB0D0E4AD6AF204A39DEE731C1193CAC5BCAF71CB2FDBBF689E3` | 零能力公开包（43 文件、`Public`）已上传更新至 Steam 创意工坊；**未真机复验** |
+| **最新开发版** | `build\latest`（31 源文件，`.csproj`） | `C2A0FE289CB2C5A59B99B9C845D4893D82925DB852BA8096DD658A30A10A2F98` | 0 警告 0 错误；`freya-integrity`(187) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `C2A0FE289CB2C5A59B99B9C845D4893D82925DB852BA8096DD658A30A10A2F98` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**游戏占用本地 Mods 未装机、未真机复验** |
+| **最新工坊线上版** | v0.7.11（r8，`3846263756`，2026-11-28） | `C2A0FE289CB2C5A59B99B9C845D4893D82925DB852BA8096DD658A30A10A2F98` | 零能力公开包（46 文件、`fileSize=10042494`、`Public`、`banned=False`）已上传更新至 Steam 创意工坊；**未真机复验** |
 
-## 1. 本轮改动（2026-11-28，v0.7.8，尚未真机复验）
+## 1. 本轮改动（2026-11-28，v0.7.11 合并发布：主角立绘口型眨眼 + 真机失效修复 + 7712/7721/7734 配送防卡单，尚未真机复验）
+
+- **芙蕾雅 / 伞萝萝 / 塞壬 9 张基准立绘口型与眨眼修复及发布（`Textures/anim_{freya,sll,siren}.png`、`src/DspPortraitAnim*.cs`）**：
+  - 修复 `DspPortraitAnim.Tick()` 误用 `DspCharacters.IsSelf`（仅含芙蕾雅）导致伞萝萝与塞壬立绘动画完全被拦截的缺陷，改为 `DspCharacters.IsOurs && !DspCharacters.IsAttendant` 放行全部三位主角；
+  - 修复 `BindSpec` 新建动态 `Texture2D` 未 `Apply(false, false)` 上传 GPU 纹理即调用 `Graphics.CopyTexture` 在 D3D11 下失效的问题，改为首帧 `SetPixels32 + Apply` 初始化并加去重绑定诊断日志；
+  - 说话检测对所有新台词预置兜底计时器并由 `typewriter.isShowingText` 优先接管，兼容关闭打字机与第三方瞬显/加速对话模组。
+- **7712 / 7721 / 7734 电话配送同源防卡单（`src/FreyaPhone.cs`、`src/FreyaCourier.cs`、`src/DspVisitorPhones.cs`）**：
+  - 去除 `MORNING` 下单时向 `futurStoreClientIdQueue` 双轨排队造成的同日压队尾冲突，统一由次日开店 `EnsurePendingQueued` / `EnsurePendingDeliveries` 单一事实源排至队首；
+  - `FreyaCourier.Deliver` 增加 `finally` 兜底清标，防止交付中途异常锁死 7712。
+
+## 1a. 历史改动（2026-11-28，v0.7.8，尚未真机复验）
 
 - **玩家反馈专项修复 + 固定 NPC 缺失台词补全 + 数值索引审计**：
   - **修复伞萝萝清仓箱空箱与开箱视觉问题（`src/DspExclusiveItems.cs` + `art/gen_visitor_art.py` + 4 张 `_u` 贴图）**：
@@ -76,6 +86,8 @@
 | r3 | 2026-11-27 | 0.7.4 | `3846263756` | 塞壬验水修复 + 芙蕾雅离场修复（Slot 1 真机通过） |
 | r4 | 2026-11-27 | 0.7.5 | `3846263756` | 全角色立绘去 Mipmap 锐利化 + 塞壬自愈前缀（Slot 1 真机通过） |
 | r5 | 2026-11-28 | 0.7.6 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 访客周常/电话/展柜重做 + 伞萝萝(猫娘)与塞壬特色名片 + 星猫万能卡与4款非违禁清仓箱 + 海渊潮汐分子滤芯与螯合净水片/盒（43 文件、`fileSize=9822688`、零能力、未真机复验） |
+| r7 | 2026-11-28 | 0.7.8 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 清仓箱空箱与开箱贴图修复 + 固定 NPC 缺失台词补全（43 文件、零能力、未真机复验） |
+| r8 | 2026-11-28 | 0.7.11 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 芙蕾雅/伞萝萝/塞壬立绘本地口型开合与眨眼（修复 IsSelf 拦截与 D3D11 首帧未 Apply）+ 7712/7721/7734 配送防卡单（46 文件、`fileSize=10042494`、零能力、未真机复验） |
 
 ## 3. 下一步计划
 

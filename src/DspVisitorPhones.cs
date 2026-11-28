@@ -293,9 +293,8 @@ namespace DeepSpacePawn
                         PlayerStore store = DspHost.Store;
                         if (store != null)
                         {
-                            int delayDays = store.storeState == PlayerStore.StoreState.MORNING ? 0 : 1;
+                            // 单一事实源调度：清理 futureQueue 残留，由次日开店的 EnsurePendingDeliveries 按 bookedDay 直接排在队首
                             DspVisitorKit.RemoveFromFutureQueue(store, spec.SellClientId);
-                            store.QueueFuturClient(spec.SellClientId, delayDays);
                         }
                         DspState.SetValue(spec.StateKey, KeyPendingSellDay, today + 1);
                         if (client != null) client.UseService();

@@ -23,6 +23,7 @@ namespace DeepSpacePawn
         private static Dictionary<string, PortraitAnimSpec> _specs;
         private static readonly Dictionary<string, Texture2D> _atlasCache = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         private static readonly HashSet<string> _missingAtlases = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> _loggedBounds = new HashSet<string>(StringComparer.Ordinal);
 
         private static PortraitAnimSpec _activeSpec;
         private static Sprite _baseSprite;
@@ -67,6 +68,7 @@ namespace DeepSpacePawn
             }
             _atlasCache.Clear();
             _missingAtlases.Clear();
+            _loggedBounds.Clear();
             ResetSpeechTracker();
         }
 
@@ -77,7 +79,7 @@ namespace DeepSpacePawn
 
             StoreClient bp = DspExpressions.CurrentBlueprint();
             StoreClientMono mono = StoreClientMono.Instance;
-            if (bp == null || !DspCharacters.IsSelf(bp.identifier)
+            if (bp == null || !DspCharacters.IsOurs(bp.identifier) || DspCharacters.IsAttendant(bp.identifier)
                 || mono == null || !mono.gameObject.activeInHierarchy
                 || mono.image == null || mono.image.sprite == null
                 || DspExpressions.IsClientShotDead())
@@ -190,13 +192,21 @@ namespace DeepSpacePawn
             _baseTex = baseTex;
             _boundRenderer = renderer;
 
-            if (!BlitRect(baseTex, 0, 0, spec.BaseW, spec.BaseH, _displayTex, 0, 0, applyIfCpu: true))
+            // 先用基准立绘像素完整上传一次（确保新建 Texture2D 在 D3D11 已有 GPU 纹理后，后续 Graphics.CopyTexture 局部刷新稳定生效）
+            Color32[] basePixels = baseTex.GetPixels32(0);
+            if (basePixels == null || basePixels.Length != spec.BaseW * spec.BaseH)
                 return false;
+            _displayTex.SetPixels32(basePixels);
+            _displayTex.Apply(false, false);
 
             _hasRenderedFrame = false;
             _lastBlink = false;
             _lastMouth = -99;
             renderer.sprite = _displaySprite;
+            if (_loggedBounds.Add(spec.SpriteKey))
+                DspLog.Info("portrait anim bound: " + spec.SpriteKey
+                            + " (gpu=" + CanUseGpuCopy(baseTex, atlas, _displayTex)
+                            + ", blink=" + spec.Blink.Valid + ")");
             return true;
         }
 
@@ -316,8 +326,7 @@ namespace DeepSpacePawn
                 _sawTypewriterForLine = false;
                 _fallbackSpeakUntil = 0f;
 
-                bool typewriterDisabled = EmporiumOption.Instance != null && !EmporiumOption.Instance.enableTypewriterEffect;
-                if (typewriterDisabled && !string.IsNullOrEmpty(curText))
+                if (!string.IsNullOrEmpty(curText))
                 {
                     int len = curText.Trim().Length;
                     if (len > 0)
