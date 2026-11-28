@@ -711,151 +711,348 @@ def build_siren():
 # 颗粒度和原画 100% 同源（绝不在屏幕 1px 上画）。
 
 STAR_CELL = 4
-# 逻辑格矩形 (gx, gy, gw, gh)；乘 4 即原图像素
-STAR_EYE_GRECT = (74, 76, 51, 14)     # 原像素 (296, 304, 204, 56)
-STAR_MOUTH_GRECT = (94, 95, 14, 9)    # 原像素 (376, 380, 56, 36)
-# 每只眼的清洗区 (x0..x1, y0..y1)，左右对称，脸中心 gx=100
-STAR_EYES = [(79, 94, 79, 85), (105, 120, 79, 85)]
+# 逻辑格矩形 (gx, gy, gw, gh)；乘 4 即原图像素（对称中心 gx = 100.5）
+STAR_EYE_GRECT = (76, 71, 50, 16)     # gx=76..125, gy=71..86 -> 原像素 (304, 284, 200, 64)
+STAR_MOUTH_GRECT = (92, 94, 18, 10)   # gx=92..109, gy=94..103 -> 原像素 (368, 376, 72, 40)
 
-# 取自 star_portrait / star_afraid 原画的真实调色板
-STAR_SKIN = (252, 225, 216)
-STAR_SKIN_WARM = (255, 238, 230)
-STAR_SKIN_SHADE = (238, 203, 194)
-STAR_LASH_DARK = (33, 25, 34)
-STAR_LASH_MID = (58, 44, 52)
-STAR_LASH_SOFT = (96, 78, 86)
-STAR_LIP_DARK = (136, 86, 83)
-STAR_LIP_SOFT = (183, 134, 124)
-STAR_CAVITY = (120, 66, 72)
-STAR_TONGUE = (226, 124, 141)
-STAR_LIP_HI = (240, 200, 192)
-
-# 13 列 x 9 行逻辑格口型表（列 0..12 中心 6；行 0..8，原嘴线落在 row 3）
-# '.' = 该图嘴周真实肤色（无缝），'#' = 唇线，'s' = 唇角柔边，'d' = 口腔深色，
-# 'o' = 舌/口腔亮色，'_' = 下唇高光
-STAR_MOUTH_PATTERNS = {
-    "m1": [
-        "..............",
-        "..............",
-        "..............",
-        "....s###s.....",
-        "....#####.....",
-        "....s###s.....",
-        "..............",
-        "..............",
-        "..............",
+# 四态专属精准闭眼表：只画左眼 gx=78..94 共 17 列，右眼按 gx' = 201 - gx 镜像对齐
+# 行范围：gy=72..84（13 行）。
+#   ' ' = 保持原图不变（保护前景刘海、眉毛、鬓发与眼下粉红腮红）
+#   '.' = 清除为该行原生眼皮肤色（含 afraid 冷紫灰恐惧阴影逐行平滑过渡）
+#   'c' = 极淡双眼皮/上眼睑折痕
+#   's' = 极柔抗锯齿过渡色
+#   'm' = 睫毛中色调
+#   '#' = 睫毛深紫黑核心色
+STAR_BLINK_PATTERNS = {
+    # 常态：优雅温柔的微下弯安详闭眼弧，外眼角柔收略扬，极淡双眼皮折痕
+    "neutral": [
+        "                 ",  # y=72 (眉毛与上眼睑不动)
+        "                 ",  # y=73
+        "......           ",  # y=74 (只清 gx=78..83 眼睑黑边，保护 gx>=84 原肤与刘海)
+        "..............   ",  # y=75 (清 gx=78..91 上睫毛与内角残点，保护 gx>=92 刘海)
+        "................ ",  # y=76
+        "......ccccccc... ",  # y=77 (淡淡双眼皮折痕)
+        "................ ",  # y=78
+        "sm.............ms",  # y=79 (内外眼角柔起)
+        ".m###ms...sm###m.",  # y=80 (柔弧两翼)
+        "...m#########m...",  # y=81 (中段微下弯闭合主线)
+        ".....ssmmmss.....",  # y=82 (极轻柔下缘阴影)
+        "                 ",  # y=83
+        "                 ",  # y=84
     ],
-    "m2": [
-        "..............",
-        "..............",
-        "....#####.....",
-        "...#ddddd#....",
-        "...#ooooo#....",
-        "....#####.....",
-        ".....###......",
-        "..............",
-        "..............",
+    # 开心：轻盈甜美的弯月笑眼弧（保护 gx=78, y=77..78 鬓发连贯性 + 保护 y>=83 腮红与斜纹）
+    "happy": [
+        "                 ",  # y=72
+        "                 ",  # y=73
+        "  ...........    ",  # y=74 (清 gx=80..90 高挑上睫毛)
+        "...............  ",  # y=75 (清 gx=78..92 含内角小点)
+        "................ ",  # y=76
+        " .....sssssss... ",  # y=77 (保留 gx=78 鬓发，弯月拱顶抗锯齿)
+        " ...m#######m... ",  # y=78 (保留 gx=78 鬓发，饱满轻盈弯月拱顶)
+        "..m###ms.sm###m..",  # y=79 (笑眼弧两翼)
+        ".m##s.......s##m.",  # y=80 (外眼角俏皮、内眼角温柔落点)
+        "..s...........s..",  # y=81 (轻柔收尾)
+        "................ ",  # y=82 (清原下眼线，y>=83 粉红腮红 100% 保留)
+        "                 ",  # y=83
+        "                 ",  # y=84
     ],
-    "m3": [
-        "..............",
-        "....#####.....",
-        "...#######....",
-        "..#ddddddd#...",
-        "..#doooood#...",
-        "...#ooooo#....",
-        "....#####.....",
-        ".....###......",
-        "..............",
+    # 委屈：楚楚可怜八字柔垂闭眼（呼应八字眉，保护 y<=75 眉毛与 y>=83 委屈腮红）
+    "sad": [
+        "                 ",  # y=72
+        "                 ",  # y=73
+        "                 ",  # y=74
+        "                 ",  # y=75
+        " ............... ",  # y=76 (清 gx=79..93)
+        ".................",  # y=77 (清 gx=78..94)
+        ".......cccccc....",  # y=78 (淡淡委屈上眼睑折痕)
+        "...........sm##m.",  # y=79 (内眼角略高柔起)
+        "......sm######ms.",  # y=80 (轻柔斜下闭眼主线)
+        "..sm######ms.....",  # y=81 (外眼角柔垂)
+        ".sm##ms..........",  # y=82 (细腻收尖并清原下眼线，y>=83 腮红 100% 保留)
+        "                 ",  # y=83
+        "                 ",  # y=84
     ],
-    # 张嘴原画的"抿嘴"档：afraid 原图是张口，说话起始要能回到闭口
-    "m0_afraid": [
-        "..............",
-        "..............",
-        "..............",
-        "....#####.....",
-        ".....___......",
-        "..............",
-        "..............",
-        "..............",
-        "..............",
+    # 惊恐：冷紫灰恐惧阴影下的紧闭微蹙闭眼（连同 y=72..73 瞪大眼时的粗黑上眼眶一起清空，不留假粗眉！）
+    "afraid": [
+        "   ..........    ",  # y=72 (清 gx=81..90 瞪大眼上眶顶，保护 gx>=91 刘海与 gx<=80 额发)
+        " .............   ",  # y=73 (清 gx=79..91 瞪大眼上眶，保护 gx>=92 刘海)
+        "..............   ",  # y=74 (清 gx=78..91 眼眶顶，保护 gx>=92 刘海尖)
+        "...............  ",  # y=75 (清 gx=78..92)
+        "................ ",  # y=76 (清 gx=78..93)
+        ".....cccccccc... ",  # y=77 (紧张微皱眼皮折痕)
+        "................ ",  # y=78
+        ".m##m........sm..",  # y=79 (外眼角紧收略绷、内侧微蹙)
+        "..sm#########ms..",  # y=80 (紧闭利落主线)
+        "....ssmmmmmss#s..",  # y=81 (内眼角微压紧感 + 柔和抗锯齿)
+        "................ ",  # y=82 (原生冷紫灰阴影)
+        "................ ",  # y=83 (冷紫灰 -> 暖肤 55/45 柔和过渡)
+        "................ ",  # y=84 (冷紫灰 -> 暖肤 22/78 柔和过渡)
     ],
 }
 
 
-def star_grid(arr):
-    """取每个 4x4 块中心 → 逻辑网格（块内纯色已由 probe_grid 证明）。"""
-    return arr[2::STAR_CELL, 2::STAR_CELL, :].copy()
+def _star_sym_mouth(half_rows):
+    """输入 9 列左半边（gx=92..100），镜像成 18 列严格对称口型（中心 gx=100.5）。"""
+    return [r + r[::-1] for r in half_rows]
 
 
-def star_expand(g_sub):
-    """逻辑网格 -> 4x4 最近邻放大的原图块。"""
-    return np.repeat(np.repeat(g_sub, STAR_CELL, axis=0), STAR_CELL, axis=1)
+# 四态专属精准口型表（18 列 x 10 行，gx=92..109, gy=94..103）
+#   ' ' = 保持原图不变（最外圈零差异安全边）
+#   '.' = 该图嘴周真实肤色
+#   '#' = 上唇核心深红褐
+#   'r' = 唇角/侧边柔红褐
+#   's' = 下唇柔粉唇缘（通透水润收边，无死黑方块感）
+#   'd' = 口腔上腔暗红
+#   'o' = 珊瑚粉舌/口腔亮色
+#   'w' = 洁白上牙高光
+#   '_' = 下唇淡淡肤色微影
+STAR_MOUTH_PATTERNS = {
+    # neutral (star_portrait: 原图 y=98 温柔水平闭口)
+    "neutral_m1": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ........",  # y=96
+        " .....r##",  # y=97
+        " .....roo",  # y=98
+        " ......ss",  # y=99
+        " ......._",  # y=100
+        " ........",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "neutral_m2": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " .....r##",  # y=96
+        " ....#ddd",  # y=97
+        " ....rooo",  # y=98
+        " .....sss",  # y=99
+        " ......__",  # y=100
+        " ........",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "neutral_m3": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ....r###",  # y=96
+        " ...#dwww",  # y=97
+        " ...#dddd",  # y=98
+        " ...roooo",  # y=99
+        " ....sooo",  # y=100
+        " .....sss",  # y=101
+        " ......__",  # y=102
+        "         ",  # y=103
+    ]),
+
+    # happy (star_happy: 原图 y=96..99 甜美上扬闭口微笑)
+    "happy_m1": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ...s....",  # y=96
+        " ....r###",  # y=97
+        " .....roo",  # y=98
+        " ......ss",  # y=99
+        " ......._",  # y=100
+        " ........",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "happy_m2": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ...r....",  # y=96
+        " ....####",  # y=97
+        " ....#dww",  # y=98
+        " .....roo",  # y=99
+        " ......ss",  # y=100
+        " ......._",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "happy_m3": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ..r.....",  # y=96
+        " ...#####",  # y=97
+        " ...#dwww",  # y=98
+        " ....rdoo",  # y=99
+        " .....soo",  # y=100
+        " ......ss",  # y=101
+        " ......._",  # y=102
+        "         ",  # y=103
+    ]),
+
+    # sad (star_sad: 原图 y=97..99 委屈倒弧撇嘴)
+    "sad_m1": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ........",  # y=96
+        " ......r#",  # y=97
+        " .....rdo",  # y=98
+        " ....rsss",  # y=99
+        " ........",  # y=100
+        " ........",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "sad_m2": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ......r#",  # y=96
+        " .....#dd",  # y=97
+        " ....rdoo",  # y=98
+        " ....rsss",  # y=99
+        " ......__",  # y=100
+        " ........",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "sad_m3": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " .....r##",  # y=96
+        " ....#ddd",  # y=97
+        " ....rdoo",  # y=98
+        " ....rooo",  # y=99
+        " .....sss",  # y=100
+        " ......__",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+
+    # afraid (star_afraid: 原图 y=95..102 超大惊呼口 -> m3 复用原图，精绘 m0/m1/m2)
+    "afraid_m0": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ........",  # y=96
+        " .....r##",  # y=97
+        " ....rs_.",  # y=98
+        " ......._",  # y=99
+        " ........",  # y=100
+        " ........",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "afraid_m1": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " ........",  # y=96
+        " ......r#",  # y=97
+        " .....#dd",  # y=98
+        " .....roo",  # y=99
+        " ......ss",  # y=100
+        " ......._",  # y=101
+        " ........",  # y=102
+        "         ",  # y=103
+    ]),
+    "afraid_m2": _star_sym_mouth([
+        "         ",  # y=94
+        " ........",  # y=95
+        " .....r##",  # y=96
+        " ....#ddd",  # y=97
+        " ....#ddo",  # y=98
+        " ....rdoo",  # y=99
+        " .....soo",  # y=100
+        " ......ss",  # y=101
+        " ......._",  # y=102
+        "         ",  # y=103
+    ]),
+}
 
 
-def _star_cell(out, gx0, gy0, gx, gy):
-    """逻辑格 (gx,gy) 在补丁数组里的 4x4 切片范围。"""
-    ly = (gy - gy0) * STAR_CELL
-    lx = (gx - gx0) * STAR_CELL
-    return ly, lx
+def _star_blend(a, b, t):
+    return tuple(int(round(a[i] * (1.0 - t) + b[i] * t)) for i in range(3))
 
 
 def _star_set_cell(out, gx0, gy0, gx, gy, color):
-    ly, lx = _star_cell(out, gx0, gy0, gx, gy)
+    ly = (gy - gy0) * STAR_CELL
+    lx = (gx - gx0) * STAR_CELL
     out[ly:ly + STAR_CELL, lx:lx + STAR_CELL, :3] = color
 
 
-def _star_cell_color(patch, gx0, gy0, gx, gy):
-    """取补丁里某个逻辑格的中心像素（补丁坐标是裁剪后的局部坐标）。"""
-    return patch[(gy - gy0) * STAR_CELL + 2, (gx - gx0) * STAR_CELL + 2, :3]
+def _star_row_skin(arr, style, gy):
+    """按行取该图鼻梁中轴（gx=97..103）真实眼皮肤色，保留 afraid 紫灰恐惧阴影渐变。"""
+    if style == "afraid":
+        cold = np.median(arr[78 * STAR_CELL + 2, 97 * STAR_CELL + 2:104 * STAR_CELL + 2:STAR_CELL, :3], axis=0).astype(np.float32)
+        warm = np.median(arr[84 * STAR_CELL + 2, 97 * STAR_CELL + 2:104 * STAR_CELL + 2:STAR_CELL, :3], axis=0).astype(np.float32)
+        if gy <= 81:
+            sy = max(76, gy)
+            return np.median(arr[sy * STAR_CELL + 2, 97 * STAR_CELL + 2:104 * STAR_CELL + 2:STAR_CELL, :3], axis=0).astype(np.float32)
+        if gy == 82:
+            return cold * 0.85 + warm * 0.15
+        if gy == 83:
+            return cold * 0.55 + warm * 0.45
+        return cold * 0.22 + warm * 0.78
+
+    if style == "sad" and gy >= 81:
+        base = np.median(arr[78 * STAR_CELL + 2, 97 * STAR_CELL + 2:104 * STAR_CELL + 2:STAR_CELL, :3], axis=0).astype(np.float32)
+        if gy == 82:
+            low = np.median(arr[82 * STAR_CELL + 2, 97 * STAR_CELL + 2:104 * STAR_CELL + 2:STAR_CELL, :3], axis=0).astype(np.float32)
+            return base * 0.72 + low * 0.28
+        return base
+
+    sy = 78 if gy < 76 else min(gy, 82)
+    return np.median(arr[sy * STAR_CELL + 2, 97 * STAR_CELL + 2:104 * STAR_CELL + 2:STAR_CELL, :3], axis=0).astype(np.float32)
 
 
 def build_star_blink(arr, style):
-    """按逻辑格合成闭眼补丁。
-
-    必须从**原图 1:1 裁切**（不是逻辑网格重建）：整图走 4x4 取中心再放大，
-    即使块内纯度 100%，只要边界格有 1 个色阶差，补丁边缘就会露出一圈方块接缝 —— 真机踩过。
-    这里只整格覆盖需要改的格子，其余像素逐字节保持原样。
-    """
+    """原图 1:1 裁切 + 四态专属 4x4 逻辑像素精绘闭眼（四边与原图 0 差异）。"""
     gx0, gy0, gw, gh = STAR_EYE_GRECT
     out = arr[gy0 * STAR_CELL:(gy0 + gh) * STAR_CELL,
               gx0 * STAR_CELL:(gx0 + gw) * STAR_CELL].copy()
+    pat = STAR_BLINK_PATTERNS[style]
+    lash_dark = (30, 22, 31) if style != "afraid" else (28, 22, 34)
+    crease_tint = (155, 118, 122) if style != "afraid" else (120, 108, 134)
+    crease_alpha = 0.17 if style != "afraid" else 0.24
 
-    # 只替换"明显不是皮肤"的像素（眼白/虹膜/睫毛），填充色用**同一行左右局部肤色插值**。
-    # 整块平涂单一肤色会把眼睛周围压成一块没有明暗的方块 —— 真机上一眼就能看出来。
-    # 上睫毛线（y 76..78）与眼角外侧轮廓全部保留，闭眼线就是原画那条睫毛。
-    for (ex0, ex1, ey0, ey1) in STAR_EYES:
-        lrx = max(gx0, ex0 - 4)
-        rrx = min(gx0 + gw - 1, ex1 + 4)
-        for gy in range(ey0, ey1 + 1):
-            lcol = _star_cell_color(out, gx0, gy0, lrx, gy).astype(np.float32)
-            rcol = _star_cell_color(out, gx0, gy0, rrx, gy).astype(np.float32)
-            for gx in range(ex0, ex1 + 1):
-                t = (gx - ex0 + 1) / float(ex1 - ex0 + 2)
-                ref = np.clip(lcol * (1.0 - t) + rcol * t, 0, 255)
-                cur = _star_cell_color(out, gx0, gy0, gx, gy).astype(np.float32)
-                if float(np.abs(cur - ref).sum()) > 24:
-                    _star_set_cell(out, gx0, gy0, gx, gy, ref.astype(np.uint8))
+    for ri, row in enumerate(pat):
+        gy = 72 + ri
+        skin = _star_row_skin(arr, style, gy)
+        cmap = {
+            ".": tuple(int(round(v)) for v in skin),
+            "c": _star_blend(skin, crease_tint, crease_alpha),
+            "s": _star_blend(skin, lash_dark, 0.24),
+            "m": _star_blend(skin, lash_dark, 0.62),
+            "#": lash_dark,
+        }
+        assert len(row) == 17, "star blink row %d len %d != 17" % (ri, len(row))
+        for ci, ch in enumerate(row):
+            if ch == " ":
+                continue
+            gx_l = 78 + ci
+            gx_r = 201 - gx_l
+            col = cmap[ch]
+            _star_set_cell(out, gx0, gy0, gx_l, gy, col)
+            _star_set_cell(out, gx0, gy0, gx_r, gy, col)
 
+    # 边界零差异断言：防止任何方块接缝溢出
+    orig = arr[gy0 * STAR_CELL:(gy0 + gh) * STAR_CELL,
+               gx0 * STAR_CELL:(gx0 + gw) * STAR_CELL]
+    assert np.array_equal(out[0, :], orig[0, :]) and np.array_equal(out[-1, :], orig[-1, :]), "star blink top/bot border diff"
+    assert np.array_equal(out[:, 0], orig[:, 0]) and np.array_equal(out[:, -1], orig[:, -1]), "star blink left/right border diff"
     return out
 
 
 def build_star_mouth(arr, pattern):
-    """按 ASCII 表整格重画嘴；'.' 取该图嘴周真实肤色（补丁内最亮那批像素的中位数）。"""
+    """原图 1:1 裁切 + 四态专属 4x4 逻辑像素精绘口型（四边与原图 0 差异）。"""
     gx0, gy0, gw, gh = STAR_MOUTH_GRECT
     out = arr[gy0 * STAR_CELL:(gy0 + gh) * STAR_CELL,
               gx0 * STAR_CELL:(gx0 + gw) * STAR_CELL].copy()
-    flat = out.reshape(-1, out.shape[2])
-    lum = flat[:, 0].astype(np.int32) * 3 + flat[:, 1].astype(np.int32) * 6 + flat[:, 2].astype(np.int32)
-    keep = max(24, int(len(lum) * 0.25))
-    top = flat[np.argsort(lum)[-keep:]]
-    local_skin = tuple(int(v) for v in np.median(top[:, :3], axis=0))
+    border = np.concatenate([
+        out[2, 2::STAR_CELL, :3],
+        out[(gh - 1) * STAR_CELL + 2, 2::STAR_CELL, :3],
+    ], axis=0)
+    local_skin = tuple(int(round(v)) for v in np.median(border, axis=0))
     cmap = {
         ".": local_skin,
-        "#": STAR_LIP_DARK,
-        "s": STAR_LIP_SOFT,
-        "d": STAR_CAVITY,
-        "o": STAR_TONGUE,
-        "_": STAR_LIP_HI,
+        "#": (98, 56, 62),
+        "r": _star_blend(local_skin, (118, 66, 72), 0.62),
+        "s": _star_blend(local_skin, (166, 98, 106), 0.48),
+        "d": (136, 56, 74),
+        "o": (228, 128, 144),
+        "w": (251, 244, 240),
+        "_": _star_blend(local_skin, (194, 142, 134), 0.30),
     }
     assert len(pattern) == gh, "star mouth pattern rows %d != %d" % (len(pattern), gh)
     for ly, row in enumerate(pattern):
@@ -864,6 +1061,11 @@ def build_star_mouth(arr, pattern):
             if ch == " ":
                 continue
             _star_set_cell(out, gx0, gy0, gx0 + lx, gy0 + ly, cmap[ch])
+
+    orig = arr[gy0 * STAR_CELL:(gy0 + gh) * STAR_CELL,
+               gx0 * STAR_CELL:(gx0 + gw) * STAR_CELL]
+    assert np.array_equal(out[0, :], orig[0, :]) and np.array_equal(out[-1, :], orig[-1, :]), "star mouth top/bot border diff"
+    assert np.array_equal(out[:, 0], orig[:, 0]) and np.array_equal(out[:, -1], orig[:, -1]), "star mouth left/right border diff"
     return out
 
 
@@ -879,27 +1081,33 @@ def build_star():
         arr = load_rgba(fname)
         blk = build_star_blink(arr, style)
         if base_open:
-            m0 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m0_afraid"])
-            m1 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m1"])
-            m2 = None
-            m3 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m3"])
+            # star_afraid 原图本身是超大惊呼口（m3），因此精绘 m0/m1/m2，m3 复用原图
+            m0 = build_star_mouth(arr, STAR_MOUTH_PATTERNS[f"{style}_m0"])
+            m1 = build_star_mouth(arr, STAR_MOUTH_PATTERNS[f"{style}_m1"])
+            m2 = build_star_mouth(arr, STAR_MOUTH_PATTERNS[f"{style}_m2"])
+            m3 = None
         else:
             m0 = None
-            m1 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m1"])
-            m2 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m2"])
-            m3 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m3"])
+            m1 = build_star_mouth(arr, STAR_MOUTH_PATTERNS[f"{style}_m1"])
+            m2 = build_star_mouth(arr, STAR_MOUTH_PATTERNS[f"{style}_m2"])
+            m3 = build_star_mouth(arr, STAR_MOUTH_PATTERNS[f"{style}_m3"])
+
+        ex, ey, ew, eh = (STAR_EYE_GRECT[0] * STAR_CELL, STAR_EYE_GRECT[1] * STAR_CELL,
+                          STAR_EYE_GRECT[2] * STAR_CELL, STAR_EYE_GRECT[3] * STAR_CELL)
+        mx, my, mw, mh = (STAR_MOUTH_GRECT[0] * STAR_CELL, STAR_MOUTH_GRECT[1] * STAR_CELL,
+                          STAR_MOUTH_GRECT[2] * STAR_CELL, STAR_MOUTH_GRECT[3] * STAR_CELL)
+        assert ex >= 0 and ey >= 0 and ex + ew <= arr.shape[1] and ey + eh <= arr.shape[0]
+        assert mx >= 0 and my >= 0 and mx + mw <= arr.shape[1] and my + mh <= arr.shape[0]
 
         specs[key] = {
             "src_file": fname,
             "base_size": (arr.shape[1], arr.shape[0]),
-            "eye_rect": (STAR_EYE_GRECT[0] * STAR_CELL, STAR_EYE_GRECT[1] * STAR_CELL,
-                         STAR_EYE_GRECT[2] * STAR_CELL, STAR_EYE_GRECT[3] * STAR_CELL),
-            "mouth_rect": (STAR_MOUTH_GRECT[0] * STAR_CELL, STAR_MOUTH_GRECT[1] * STAR_CELL,
-                           STAR_MOUTH_GRECT[2] * STAR_CELL, STAR_MOUTH_GRECT[3] * STAR_CELL),
+            "eye_rect": (ex, ey, ew, eh),
+            "mouth_rect": (mx, my, mw, mh),
             "base_mouth_open": base_open,
             "blink": blk,
             "m0": m0, "m1": m1, "m2": m2, "m3": m3,
-            "preview_crop": (280, 270, 500, 420),
+            "preview_crop": (260, 240, 540, 460),
         }
     return specs
 

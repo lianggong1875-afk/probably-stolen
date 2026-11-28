@@ -152,6 +152,17 @@ internal static class Entry
             Check(File.Exists(png) && new FileInfo(png).Length > 1024, "texture.portrait." + key);
         }
 
+        // 4a-wanted. 通缉犯画像表第 2 页底图 (666x930) 与斯塔通缉卡 (192x216)
+        {
+            string blankPng = Path.Combine(texDir, "wanted_page_blank.png");
+            bool blankOk = TryReadPngSize(blankPng, out int bw, out int bh) && bw == 666 && bh == 930;
+            Check(blankOk, "texture.wanted.blankPage666x930", blankOk ? null : "missing or size mismatch");
+
+            string cardPng = Path.Combine(texDir, "wanted_card_star.png");
+            bool cardOk = TryReadPngSize(cardPng, out int cw, out int ch) && cw == 192 && ch == 216;
+            Check(cardOk, "texture.wanted.cardStar192x216", cardOk ? null : "missing or size mismatch");
+        }
+
         // 4b. 访客名片底图 (720x420) 与专属道具图标 (16px 网格整数倍) 资产完整性
         string paperDir = Path.Combine(texDir, "Paper");
         string[] expectedCards =

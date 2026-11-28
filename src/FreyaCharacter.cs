@@ -120,6 +120,10 @@ namespace DeepSpacePawn
         {
             "star_buy", "star_sell",
             "star_story_1", "star_story_2", "star_story_3", "star_story_4",
+        };
+
+        internal static readonly string[] AttendantClientIds =
+        {
             "star_rev_trader",
         };
     }

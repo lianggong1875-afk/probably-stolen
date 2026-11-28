@@ -86,6 +86,12 @@ namespace DeepSpacePawn
         internal const string FlagReported = "reported";
         internal const string FlagTokenGiven = "token_given";
 
+        // ---- 通缉犯设定 ----
+        internal const string WantedPosterId = "wanted_star";
+        internal const string WantedCodename = "斯塔";
+        internal const int WantedReward = 500;
+        internal const string WantedCardTextureKey = "wanted_card_star";
+
         // ---- 信物 ----
         internal const string IdRevToken = "star_rev_token";
         internal const string TagRevToken = "DSP_STAR_REV_TOKEN";
@@ -198,8 +204,23 @@ namespace DeepSpacePawn
         };
         private static readonly string[] ArrestLines =
         {
-            "抓我？可以啊。等我那几个“朋友”知道你从哪条柜台把我带走，这店怕是得重新装修。",
-            "叫治安部吧。反正他们本来也找不到我，正好让他们知道是谁报的线。",
+            "该死的叛徒！别以为治安部能保你一辈子——革命军和我的母国都会记住你这张脸的！",
+            "混蛋……竟然敢拿我去换这五百块赏金？！你会为你今天干的蠢事后悔的！",
+        };
+        private static readonly string[] ReportPleaLines =
+        {
+            "等一下——别按那个警铃！",
+            "你要是把治安部叫来，他们顺着这台面的交易记录查下去，你这间店也别想脱身。",
+            "放我一马。革命军和上层区的紧俏货，我照样按规矩跟你做买卖，绝对不会亏待你。",
+        };
+        private static readonly string[] ArrestSecLines =
+        {
+            "“间谍”斯塔确认归案。干得好，店主，500 信用点悬赏随后划账。",
+        };
+        private static readonly string[] ShotCaptureSecLines =
+        {
+            "非义体目标……等等，是通缉表上的那个“间谍”？",
+            "省了我们好大一笔追踪经费。500 信用点悬赏照发，尸体我们带走了。",
         };
 
         // ================================================================ 剧情台词
@@ -348,9 +369,19 @@ namespace DeepSpacePawn
                     ShortName = StarDef.ShortName,
                     StateKey = StateKey,
                     ClientIds = StarDef.ClientIds,
+                    AttendantClientIds = StarDef.AttendantClientIds,
                     PortraitTextures = DspCharacters.SameNamePortraits(
                         SpriteNeutral, SpriteHappy, SpriteSad, SpriteAfraid),
                     RandomVisitDispatcher = (mgr, day) => TryScheduledVisit(mgr as StoreClientManager, day),
+                });
+
+                DspWantedBoard.RegisterEntry(new WantedBoardEntry
+                {
+                    SlotIndex = 0,
+                    PosterId = WantedPosterId,
+                    Codename = WantedCodename,
+                    Reward = WantedReward,
+                    CardTextureKey = WantedCardTextureKey,
                 });
 
                 // 买家一套台词
@@ -438,10 +469,11 @@ namespace DeepSpacePawn
                 repeatLine: Pick(BuyRepeatLines),
                 glasseLine: Pick(GlasseLines),
                 interogationLine: Pick(InterogationLines),
-                arrestLine: Pick(ArrestLines),
+                arrestLine: null,
                 wrongItemLine: Pick(RejectLines),
                 rightItemLine: Pick(BuyRightItemLines));
 
+            ApplyWanted(c);
             FinishClient(c);
             return c;
         }
@@ -483,8 +515,9 @@ namespace DeepSpacePawn
                 repeatLine: Pick(SellRepeatLines),
                 glasseLine: Pick(GlasseLines),
                 interogationLine: Pick(InterogationLines),
-                arrestLine: Pick(ArrestLines));
+                arrestLine: null);
 
+            ApplyWanted(c);
             DspVisitorKit.BindStockOnce(c, last, () => StockFromSellPools(luxuryRound));
             DspVisitorKit.FinalizeVisitor(c, DisplayName, Pick(SellDealLines), Pick(SellEmptyLeaveLines));
             return c;
@@ -523,7 +556,10 @@ namespace DeepSpacePawn
         internal static StoreClient CreateRevTrader()
         {
             EnsureSprites();
-            StoreClient c = NewClient(RevTraderClientId);
+            StoreClient c = new StoreClient();
+            c.identifier = RevTraderClientId;
+            c.displayName = DisplayName2Rev();
+            c.spriteName = SpriteNeutral;
             c.clientIntent = StoreClient.ClientIntent.SELL;
             c.SetWholesale(20);
             try { StoreClientFactionSetup.InitRev(c); }
@@ -568,6 +604,9 @@ namespace DeepSpacePawn
 
                 // 信物吸引的革命军商人独立判定，不占用她自己的两拍
                 TryShowcaseRevTrader(manager, day);
+
+                // 被举报或已归案后永久不再亲自上门
+                if (IsReportedOrCaptured()) return false;
 
                 int mod = day % 7;
                 if (mod != DayModSunday && mod != DayModWednesday) return false;
@@ -627,11 +666,21 @@ namespace DeepSpacePawn
         /// <summary>已完成幕数（0..4）。</summary>
         internal static int ActDone { get { return DspState.GetValue(StateKey, KeyAct, 0); } }
 
+        private static bool IsReportedOrCaptured()
+        {
+            if (DspState.Has(StateKey, FlagReported)) return true;
+            PlayerStore ps = DspHost.Store;
+            if (ps != null && ps.wantedStatus != null
+                && ps.wantedStatus.TryGetValue(WantedPosterId, out int status) && status == 1)
+                return true;
+            return false;
+        }
+
         private static bool TryQueueStory(StoreClientManager manager, int day)
         {
             int done = ActDone;
             if (done >= 4) return false;
-            if (DspState.Has(StateKey, FlagReported)) return false;
+            if (IsReportedOrCaptured()) return false;
 
             int lastDay = DspState.GetValue(StateKey, KeyActDay, -9999);
             if (done > 0 && day < lastDay + StoryGapDays) return false;
@@ -734,28 +783,20 @@ namespace DeepSpacePawn
                 repeatLine: Pick(BuyRepeatLines),
                 glasseLine: Pick(GlasseLines),
                 interogationLine: Pick(InterogationLines),
-                arrestLine: Pick(ArrestLines),
+                arrestLine: null,
                 wrongItemLine: Pick(RejectLines),
                 rightItemLine: Pick(BuyRightItemLines));
 
-            // 第二幕：成交后补一句"别告诉奥丁我来过"（挂整条链的头节点）
+            // 第二幕：成交后补一句"别告诉奥丁我来过"（用 acceptDealDialogueLastLine 让尾句接回原版 OnDealAccepted）
             if (clientId == IdStory2)
             {
                 Dialogue extraHead = new Dialogue().SetText(DisplayName, Act2DealExtraLines[0]);
-                extraHead.NextDialogue().SetText(DisplayName, Act2DealExtraLines[1]);
+                Dialogue extraTail = extraHead.NextDialogue().SetText(DisplayName, Act2DealExtraLines[1]);
                 c.acceptDealDialogue = extraHead;
+                c.acceptDealDialogueLastLine = extraTail;
             }
 
-            c.onReportAction = () =>
-            {
-                try
-                {
-                    DspState.Set(StateKey, FlagReported);
-                    DspLog.Info("star reported to security: story line frozen at act " + ActDone);
-                }
-                catch (Exception e) { DspLog.Error("star report hook failed", e); }
-            };
-
+            ApplyWanted(c);
             FinishClient(c);
             return c;
         }
@@ -906,6 +947,65 @@ namespace DeepSpacePawn
 
         // ================================================================ 内部工具
 
+        private static void ApplyWanted(StoreClient c)
+        {
+            if (c == null) return;
+            c.SetWanted(WantedReward, DisplayName + "（" + WantedCodename + "）");
+            c.wantedPosterId = WantedPosterId;
+            c.shotCountsAsCapture = true;
+            c.shotCaptureDialogue = () =>
+            {
+                Dialogue d = new Dialogue().SetText("SEC", ShotCaptureSecLines[0]);
+                d.NextDialogue().SetText("SEC", ShotCaptureSecLines[1]);
+                return d;
+            };
+
+            Action markReported = () =>
+            {
+                try
+                {
+                    DspState.Set(StateKey, FlagReported);
+                    DspLog.Info("star reported/captured: story frozen at act " + ActDone);
+                }
+                catch (Exception e) { DspLog.Error("star markReported failed", e); }
+            };
+            c.onReportAction = (Action)Delegate.Combine(c.onReportAction, markReported);
+            c.onCaptureAction = (Action)Delegate.Combine(c.onCaptureAction, markReported);
+
+            c.tryInterceptReport = () =>
+            {
+                try
+                {
+                    DspExpressions.ApplyToCurrent(DspExpression.Sad);
+                    Dialogue plea = new Dialogue();
+                    Dialogue cur = plea.SetText(DisplayName, ReportPleaLines[0]);
+                    for (int i = 1; i < ReportPleaLines.Length; i++)
+                        cur = cur.NextDialogue().SetText(DisplayName, ReportPleaLines[i]);
+                    if (DialogUIManager.Instance != null)
+                        DialogUIManager.Instance.StartDialogue(plea, forcedStart: true);
+                    DspLog.Info("star intercepted first report with plea");
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    DspLog.Error("star plea failed", e);
+                    return false;
+                }
+            };
+
+            Dialogue arrestHead = new Dialogue();
+            arrestHead.SetText("CLIENT", Pick(ArrestLines))
+                .SetStartAction(() => DspExpressions.ApplyToCurrent(DspExpression.Afraid))
+                .NextDialogue()
+                .SetText("SEC", Pick(ArrestSecLines))
+                .SetEndAction(() =>
+                {
+                    if (StoreUIManager.Instance != null)
+                        StoreUIManager.Instance.OnArrestDialoguePlayed();
+                });
+            c.customOnArrestDialogue = arrestHead;
+        }
+
         private static StoreClient NewClient(string id)
         {
             StoreClient c = new StoreClient();
@@ -969,8 +1069,10 @@ namespace DeepSpacePawn
                 Dialogue original = __result;              // 原版"要不要下单"那条链
                 string odin = LocHelper.GetLocalizedName("name_odin");
 
-                Dialogue yes = new Dialogue().SetText(odin, "如果她再来，不要和她做生意。")
-                    .NextDialogue().SetText(odin, "但也不要呼叫治安部。这是我们内部的事，就这样。")
+                // 注意链式构造陷阱：new Dialogue().SetText(A).NextDialogue().SetText(B) 整条链求值结果是 B 节点，
+                // 直接赋给变量会让 A 行变孤儿（真机踩过：被捕时 CLIENT 台词整行不播）。必须先锚定头节点再往后接。
+                Dialogue yesHead = new Dialogue().SetText(odin, "如果她再来，不要和她做生意。");
+                yesHead.NextDialogue().SetText(odin, "但也不要呼叫治安部。这是我们内部的事，就这样。")
                     .SetEndAction(() =>
                     {
                         DspState.Set(StarDef.StateKey, Star.FlagToldOdin);
@@ -978,21 +1080,20 @@ namespace DeepSpacePawn
                         if (PhoneUIManager.Instance != null) PhoneUIManager.Instance.OnPhoneDialogEnd();
                     });
 
-                Dialogue noTail = new Dialogue().SetText(odin, "是吗？她竟然没有跟着我一起来你这。")
-                    .NextDialogue().SetText(odin, "那就无所谓了，还是继续聊货的事儿吧。");
+                Dialogue noHead = new Dialogue().SetText(odin, "是吗？她竟然没有跟着我一起来你这。");
                 // 隐瞒分支说完这两句就接回原版对话链，玩家可以接着正常下单
-                noTail.SetNextDialogue(original).SetEndAction(() =>
-                {
-                    DspState.Set(StarDef.StateKey, Star.FlagLiedOdin);
-                    DspState.Set(StarDef.StateKey, Star.FlagOdinAsked);
-                });
-                Dialogue no = noTail;
+                noHead.NextDialogue().SetText(odin, "那就无所谓了，还是继续聊货的事儿吧。")
+                    .SetNextDialogue(original)
+                    .SetEndAction(() =>
+                    {
+                        DspState.Set(StarDef.StateKey, Star.FlagLiedOdin);
+                        DspState.Set(StarDef.StateKey, Star.FlagOdinAsked);
+                    });
 
-                Dialogue head = new Dialogue()
-                    .SetText(odin, "先别谈货的事儿。")
-                    .NextDialogue().SetText(odin, "你有没有和一个叫斯塔的下层区居民做过生意。");
-                head.AddChoice(DirectoryMaster.Item("$"), "承认", "", yes, () => { });
-                head.AddChoice(DirectoryMaster.Item("$"), "隐瞒", "", no, () => { });
+                Dialogue head = new Dialogue().SetText(odin, "先别谈货的事儿。");
+                Dialogue question = head.NextDialogue().SetText(odin, "你有没有和一个叫斯塔的下层区居民做过生意。");
+                question.AddChoice(DirectoryMaster.Item("$"), "承认", "", yesHead, () => { });
+                question.AddChoice(DirectoryMaster.Item("$"), "隐瞒", "", noHead, () => { });
                 __result = head;
                 DspLog.Info("star: odin phone head injected (act2 done)");
             }

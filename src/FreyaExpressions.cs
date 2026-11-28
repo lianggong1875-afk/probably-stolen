@@ -198,7 +198,7 @@ namespace DeepSpacePawn
                     _leaveDialogueDone = false;
                 }));
 
-                // 成交第一现场（单件购买即刻笑脸，同步电玩端修复）
+                // 成交第一现场（卖家形态：玩家从客户手里买货）
                 c.onItemSold = (Action<GameItem, int>)Delegate.Combine(c.onItemSold,
                     (Action<GameItem, int>)((GameItem _, int __) =>
                     {
@@ -210,6 +210,20 @@ namespace DeepSpacePawn
                             ScheduleRevert(set);
                         }
                         catch (Exception e) { DspLog.Error("expression onItemSold failed", e); }
+                    }));
+
+                // 成交第一现场（买家形态：玩家卖货给客户，即使开场白还在播也会触发）
+                c.onItemBought = (Action<GameItem, int>)Delegate.Combine(c.onItemBought,
+                    (Action<GameItem, int>)((GameItem _, int __) =>
+                    {
+                        try
+                        {
+                            dealt[0] = true;
+                            _dealtClient = c;
+                            Apply(set, DspExpression.Happy);
+                            ScheduleRevert(set);
+                        }
+                        catch (Exception e) { DspLog.Error("expression onItemBought failed", e); }
                     }));
 
                 // 成交兜底（整单/买家成交）：记一笔，立刻切高兴，并在数秒后自动切回默认表情
@@ -348,6 +362,7 @@ namespace DeepSpacePawn
             {
                 try
                 {
+                    _emptyLeavePending = true;
                     if (dismiss != null) dismiss();
                 }
                 catch (Exception e) { DspLog.Error("farewell dismiss failed", e); }
@@ -389,10 +404,13 @@ namespace DeepSpacePawn
                 if (string.IsNullOrEmpty(emptyLine)) return false;
 
                 StoreClient target = CurrentBlueprint();
-                _emptyLeavePending = true;
                 var d = BuildFarewell(set.Name, emptyLine, () =>
                 {
-                    if (target != null && !ReferenceEquals(CurrentBlueprint(), target)) return;
+                    if (target != null && !ReferenceEquals(CurrentBlueprint(), target))
+                    {
+                        _emptyLeavePending = false;
+                        return;
+                    }
                     PlayerStore store = DspHost.Store;
                     if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
                 });
@@ -403,6 +421,7 @@ namespace DeepSpacePawn
                     _emptyLeavePending = false;
                     return false;       // 没播出去就别拦原版遣散，人得走得掉
                 }
+                _leaveDialogueDone = true;
                 return true;
             }
             catch (Exception e)
@@ -439,10 +458,13 @@ namespace DeepSpacePawn
                 }
 
                 StoreClient target = CurrentBlueprint();
-                _emptyLeavePending = true;
                 var d = BuildFarewell(set.Name, dealLine, () =>
                 {
-                    if (target != null && !ReferenceEquals(CurrentBlueprint(), target)) return;
+                    if (target != null && !ReferenceEquals(CurrentBlueprint(), target))
+                    {
+                        _emptyLeavePending = false;
+                        return;
+                    }
                     PlayerStore store = DspHost.Store;
                     if (store != null) store.DismissCurrentClient(callNextWhenPossible, right, interruptDialog);
                 });
@@ -453,6 +475,7 @@ namespace DeepSpacePawn
                     _emptyLeavePending = false;
                     return false;
                 }
+                _leaveDialogueDone = true;
                 return true;
             }
             catch (Exception e)
