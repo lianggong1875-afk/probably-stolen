@@ -54,6 +54,19 @@
   - **展示柜定向吸引**：`ShowcaseHelper.GetDisplayCasePrediction` 接入塞壬（展柜有纯水/优质水/饮品 35% 吸引买家）与伞萝萝（达吸引力门槛且展柜有点心/种子/饮料 35% 吸引买家），在原版展柜预测 UI 与派客双生效。
 - **阶段 3–6 基础重构与生态接口**：已完成全部 7 项 P0 止血、`DspCharacterProfile`/`DspVisitorKit` 扩展架构、多角色 `DspState` 与零能力 `DspInterop`（`api.v1`）。
 
+## 1b. 立绘口型 + 眨眼（2026-11-28，分支 `feat/freya-arcade-portrait-lipsync`，尚未真机复验）
+
+给芙蕾雅 / 伞萝萝 / 塞壬 三位主角的 9 张基准立绘加本地口型开合与眨眼，全部离线程序化生成像素补丁，运行时零成本合成。
+
+- **美术**：`art/gen_portrait_anim.py` 按每张原画自身的逻辑像素粒度（Freya 4.5px / SLL 5~5.5px / Siren 2.5px）逐格绘制闭眼睫毛弧与 m0..m3 四档口型；闭眼时用一阶线性肤色平面在眼眶内做无痕修复，并保护压在眼上的刘海与 afraid 泪珠；输出 3 张紧凑图集 `Textures/anim_{freya,sll,siren}.png`（21.8 / 97.4 / 69.5 KB）。
+- **坐标**：脚本同时生成 `src/DspPortraitAnimAtlas.cs`，图集矩形与目标落点全部机器产出，杜绝手抄偏移。
+- **运行时**：`src/DspPortraitAnim.cs` 只在柜台上站着本模组主角时，把原立绘纹理复制成一张同尺寸同锚点的动态显示纹理；仅在眼/嘴状态变化时用 `Graphics.CopyTexture` 局部刷新（不支持时降级 CPU `GetPixels/SetPixels`），静止帧零纹理写入、零逐帧分配。
+- **说话判定双路**：优先 `clientBubble.typewriter.isShowingText`；玩家关掉打字机特效时按新台词文本长度起 0.75~2.5 s 兜底计时器，气泡关闭或被跳过立刻闭口。
+- **生命周期**：`OnGameLoadedNormal` / `OnNewGameStarted` / `ShutdownAll`（OnDisable + HotReloadPrepare）都成对还原静态立绘并销毁动态纹理。
+- **9 张基准立绘 PNG 一个字节都没动**（`tests/integrity` 的立绘断言全过）。
+
+**验证**：`Run-Regression.ps1 -Mod All` 三套全过（appraisal 142 / texts 33 / freya-integrity 187）；`conflict_scan.py --gate` ERROR=0（本模组只新增代码，无新 Patch 目标）；`-PublicRelease -Scan` 能力面为空；`New-ReleasePackage.ps1` 两包零能力通过。**尚未真机验证**。
+
 ## 2. 工坊发布索引
 
 | 序号 | 日期 | 版本 | 物品 ID | 备注 |

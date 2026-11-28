@@ -16,6 +16,8 @@ $project = Split-Path -Parent (Split-Path -Parent $here)
 $src = Join-Path $project 'src'
 $charFile = Join-Path $src 'FreyaCharacter.cs'
 if (!(Test-Path -LiteralPath $charFile)) { throw "source not found: $charFile" }
+$animAtlasFile = Join-Path $src 'DspPortraitAnimAtlas.cs'
+if (!(Test-Path -LiteralPath $animAtlasFile)) { throw "source not found: $animAtlasFile" }
 
 if ([string]::IsNullOrWhiteSpace($CacheDir)) {
     $CacheDir = Join-Path (Join-Path $project 'build\regression') 'freya-integrity'
@@ -41,7 +43,7 @@ $outDll = Join-Path $CacheDir 'FreyaIntegrityTests.dll'
 $cfg = Join-Path $CacheDir 'FreyaIntegrityTests.runtimeconfig.json'
 [System.IO.File]::WriteAllText($cfg, '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}', (New-Object System.Text.UTF8Encoding($false)))
 
-$sources = @($charFile, (Join-Path $here 'Program.cs'))
+$sources = @($charFile, $animAtlasFile, (Join-Path $here 'Program.cs'))
 $argv = @($csc, '/nologo', '/target:exe', '/nostdlib+', '/langversion:9.0', '/optimize+',
           '/nowarn:1701,1702,1591,0169', ('/out:' + $outDll), '/main:Entry') + $netRefs + $sources
 $compile = & $dotnet @argv 2>&1

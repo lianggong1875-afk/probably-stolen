@@ -213,6 +213,41 @@ internal static class Entry
             }
         }
 
+        // 4d. 立绘口型/眨眼动画图集：每个 spec 的源图集和目标基准立绘必须存在，且所有 PatchRect 严格不越界
+        var animSpecs = DspPortraitAnimAtlas.Specs;
+        Check(animSpecs.Length == 9, "portraitAnim.specCount9", "count=" + animSpecs.Length);
+        foreach (var spec in animSpecs)
+        {
+            string atlasPath = Path.Combine(texDir, spec.AtlasKey + ".png");
+            bool atlasOk = TryReadPngSize(atlasPath, out int aw, out int ah);
+            Check(atlasOk, "portraitAnim.atlasExists." + spec.SpriteKey, atlasOk ? null : "missing " + spec.AtlasKey + ".png");
+            string baseTexKey = DspCharacters.TextureKeyFor(spec.SpriteKey);
+            string basePath = Path.Combine(texDir, baseTexKey + ".png");
+            bool baseOk = TryReadPngSize(basePath, out int bw, out int bh) && bw == spec.BaseW && bh == spec.BaseH;
+            Check(baseOk, "portraitAnim.baseMatch." + spec.SpriteKey, baseOk ? null : "size mismatch vs " + baseTexKey);
+            if (atlasOk && baseOk)
+            {
+                bool boundsOk = true;
+                if (spec.Blink.Valid)
+                {
+                    var r = spec.Blink;
+                    if (r.X < 0 || r.Y < 0 || r.X + r.W > aw || r.Y + r.H > ah) boundsOk = false;
+                    if (spec.EyeDstX < 0 || spec.EyeDstY < 0 || spec.EyeDstX + r.W > bw || spec.EyeDstY + r.H > bh) boundsOk = false;
+                }
+                PatchRect[] mouths = { spec.M0, spec.M1, spec.M2, spec.M3 };
+                int validMouths = 0;
+                foreach (var mr in mouths)
+                {
+                    if (!mr.Valid) continue;
+                    validMouths++;
+                    if (mr.X < 0 || mr.Y < 0 || mr.X + mr.W > aw || mr.Y + mr.H > ah) boundsOk = false;
+                    if (spec.MouthDstX < 0 || spec.MouthDstY < 0 || spec.MouthDstX + mr.W > bw || spec.MouthDstY + mr.H > bh) boundsOk = false;
+                }
+                Check(validMouths >= 3, "portraitAnim.mouthCount." + spec.SpriteKey, "mouths=" + validMouths);
+                Check(boundsOk, "portraitAnim.rectBounds." + spec.SpriteKey);
+            }
+        }
+
         string declPath = Path.Combine(projectDir, "src", "DspPortraitDeclaration.cs");
         Check(File.Exists(declPath), "portraitDecl.exists");
         if (File.Exists(declPath))

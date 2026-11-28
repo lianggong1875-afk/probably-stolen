@@ -106,6 +106,7 @@ namespace DeepSpacePawn
                 _hooked = false;
             });
             _registered = false;
+            Release(phase, "DspPortraitAnim", DspPortraitAnim.ResetSessionState);
             Release(phase, "DspExpressions", DspExpressions.ResetSessionState);
             Release(phase, "FreyaStory", FreyaStory.ResetRuntime);
             Release(phase, "DspPortrait", DspPortrait.Invalidate);
@@ -152,6 +153,7 @@ namespace DeepSpacePawn
         {
             try
             {
+                DspPortraitAnim.ResetSessionState();
                 DspExpressions.ResetSessionState();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();
@@ -170,6 +172,7 @@ namespace DeepSpacePawn
             try
             {
                 DspLog.Info("new game started, scenario=" + (scenarioId ?? "?"));
+                DspPortraitAnim.ResetSessionState();
                 DspExpressions.ResetSessionState();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();

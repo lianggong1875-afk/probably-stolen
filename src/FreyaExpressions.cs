@@ -648,7 +648,7 @@ namespace DeepSpacePawn
         }
     }
 
-    /// <summary>每帧心跳：负责"高兴几秒后回微笑"的定时回退。</summary>
+    /// <summary>每帧心跳：负责"高兴几秒后回微笑"的定时回退与主角立绘口型/眨眼动画。</summary>
     [HarmonyPriority(Priority.Normal)]
     [HarmonyAfter("mod.deepspace_arcade")]
     [HarmonyPatch(typeof(StoreUIManager), "Update", new Type[0])]
@@ -658,6 +658,8 @@ namespace DeepSpacePawn
         {
             try { DspExpressions.Tick(); }
             catch (Exception e) { DspLog.Error("expression tick patch failed", e); }
+            try { DspPortraitAnim.Tick(); }
+            catch (Exception e) { DspLog.Error("portrait anim tick patch failed", e); }
         }
     }
 }
