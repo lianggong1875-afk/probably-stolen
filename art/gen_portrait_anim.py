@@ -715,7 +715,7 @@ STAR_CELL = 4
 STAR_EYE_GRECT = (74, 76, 51, 14)     # 原像素 (296, 304, 204, 56)
 STAR_MOUTH_GRECT = (94, 95, 14, 9)    # 原像素 (376, 380, 56, 36)
 # 每只眼的清洗区 (x0..x1, y0..y1)，左右对称，脸中心 gx=100
-STAR_EYES = [(76, 96, 77, 88), (103, 123, 77, 88)]
+STAR_EYES = [(79, 94, 79, 85), (105, 120, 79, 85)]
 
 # 取自 star_portrait / star_afraid 原画的真实调色板
 STAR_SKIN = (252, 225, 216)
@@ -792,61 +792,58 @@ def star_expand(g_sub):
     return np.repeat(np.repeat(g_sub, STAR_CELL, axis=0), STAR_CELL, axis=1)
 
 
-def build_star_blink(g_expr, style):
-    """原画四张里没有闭眼表情，按逻辑格逐格合成闭眼补丁。
+def _star_cell(out, gx0, gy0, gx, gy):
+    """逻辑格 (gx,gy) 在补丁数组里的 4x4 切片范围。"""
+    ly = (gy - gy0) * STAR_CELL
+    lx = (gx - gx0) * STAR_CELL
+    return ly, lx
 
-    做法（技能步骤 10）：清洗眼球区为肤色 → 眼皮亮一档 → 沿眼睑走势画 **1 格** 主睫毛
-    （像素风里 1 格 = 4px，画 2 格会变成两条黑杠）→ 下眼睑加 1 格柔影 → 两端收细。
-    眼上方的刘海（原黑线）一律保留，闭眼从刘海后面合上。
+
+def _star_set_cell(out, gx0, gy0, gx, gy, color):
+    ly, lx = _star_cell(out, gx0, gy0, gx, gy)
+    out[ly:ly + STAR_CELL, lx:lx + STAR_CELL, :3] = color
+
+
+def _star_cell_color(patch, gx0, gy0, gx, gy):
+    """取补丁里某个逻辑格的中心像素（补丁坐标是裁剪后的局部坐标）。"""
+    return patch[(gy - gy0) * STAR_CELL + 2, (gx - gx0) * STAR_CELL + 2, :3]
+
+
+def build_star_blink(arr, style):
+    """按逻辑格合成闭眼补丁。
+
+    必须从**原图 1:1 裁切**（不是逻辑网格重建）：整图走 4x4 取中心再放大，
+    即使块内纯度 100%，只要边界格有 1 个色阶差，补丁边缘就会露出一圈方块接缝 —— 真机踩过。
+    这里只整格覆盖需要改的格子，其余像素逐字节保持原样。
     """
     gx0, gy0, gw, gh = STAR_EYE_GRECT
-    out = g_expr[gy0:gy0 + gh, gx0:gx0 + gw].copy()
+    out = arr[gy0 * STAR_CELL:(gy0 + gh) * STAR_CELL,
+              gx0 * STAR_CELL:(gx0 + gw) * STAR_CELL].copy()
 
+    # 只替换"明显不是皮肤"的像素（眼白/虹膜/睫毛），填充色用**同一行左右局部肤色插值**。
+    # 整块平涂单一肤色会把眼睛周围压成一块没有明暗的方块 —— 真机上一眼就能看出来。
+    # 上睫毛线（y 76..78）与眼角外侧轮廓全部保留，闭眼线就是原画那条睫毛。
     for (ex0, ex1, ey0, ey1) in STAR_EYES:
+        lrx = max(gx0, ex0 - 4)
+        rrx = min(gx0 + gw - 1, ex1 + 4)
         for gy in range(ey0, ey1 + 1):
+            lcol = _star_cell_color(out, gx0, gy0, lrx, gy).astype(np.float32)
+            rcol = _star_cell_color(out, gx0, gy0, rrx, gy).astype(np.float32)
             for gx in range(ex0, ex1 + 1):
-                lx, ly = gx - gx0, gy - gy0
-                if out[ly, lx, 3] == 0:
-                    continue
-                # 眼球区整体恢复肤色：眼线/睫毛由下面的弧线重画，残留原轮廓会变成一团黑块
-                out[ly, lx, :3] = STAR_SKIN
+                t = (gx - ex0 + 1) / float(ex1 - ex0 + 2)
+                ref = np.clip(lcol * (1.0 - t) + rcol * t, 0, 255)
+                cur = _star_cell_color(out, gx0, gy0, gx, gy).astype(np.float32)
+                if float(np.abs(cur - ref).sum()) > 24:
+                    _star_set_cell(out, gx0, gy0, gx, gy, ref.astype(np.uint8))
 
-    for idx, (ex0, ex1, ey0, ey1) in enumerate(STAR_EYES):
-        span = float(ex1 - ex0)
-        is_left = idx == 0
-        for gx in range(ex0, ex1 + 1):
-            t = ((gx - ex0) / span) if is_left else ((ex1 - gx) / span)
-            s = math.sin(math.pi * t)
-            if style == "happy":
-                cy = ey0 + 3.0 - 0.85 * s          # 笑眼：中间向上拱
-            elif style == "afraid":
-                cy = ey0 + 3.2 - 0.25 * s          # 受惊：略平、外眼角抬高
-            elif style == "sad":
-                cy = ey0 + 3.4 + 0.45 * (1.0 - t)  # 垂眼：外眼角下垂
-            else:
-                cy = ey0 + 3.1 + 0.75 * s          # 中性：平缓下弧
-            ly = int(round(cy)) - gy0
-            lx = gx - gx0
-            if not (0 <= ly < gh):
-                continue
-            if t < 0.10 or t > 0.90:
-                out[ly, lx, :3] = STAR_LASH_SOFT
-                continue
-            out[ly, lx, :3] = STAR_LASH_DARK
-            if ly + 1 < gh and 0.22 <= t <= 0.78:
-                out[ly + 1, lx, :3] = STAR_SKIN_SHADE
-            if ly + 2 < gh and 0.34 <= t <= 0.66:
-                out[ly + 2, lx, :3] = STAR_SKIN_WARM
-
-    return star_expand(out)
+    return out
 
 
-def build_star_mouth(g_expr, pattern):
-    """按 ASCII 表在逻辑格上重画嘴（'.' 取补丁顶行的真实局部肤色，零色差）。"""
+def build_star_mouth(arr, pattern):
+    """按 ASCII 表整格重画嘴；'.' 取该图嘴周真实肤色（补丁内最亮那批像素的中位数）。"""
     gx0, gy0, gw, gh = STAR_MOUTH_GRECT
-    out = g_expr[gy0:gy0 + gh, gx0:gx0 + gw].copy()
-    # 局部肤色取"补丁里最亮的那批像素"的中位数：张嘴原画的第 0 行可能整行都是口腔深红，
-    # 直接取第 0 行会把整个补丁填成深红块。
+    out = arr[gy0 * STAR_CELL:(gy0 + gh) * STAR_CELL,
+              gx0 * STAR_CELL:(gx0 + gw) * STAR_CELL].copy()
     flat = out.reshape(-1, out.shape[2])
     lum = flat[:, 0].astype(np.int32) * 3 + flat[:, 1].astype(np.int32) * 6 + flat[:, 2].astype(np.int32)
     keep = max(24, int(len(lum) * 0.25))
@@ -866,8 +863,8 @@ def build_star_mouth(g_expr, pattern):
         for lx, ch in enumerate(row):
             if ch == " ":
                 continue
-            out[ly, lx, :3] = cmap[ch]
-    return star_expand(out)
+            _star_set_cell(out, gx0, gy0, gx0 + lx, gy0 + ly, cmap[ch])
+    return out
 
 
 def build_star():
@@ -880,18 +877,17 @@ def build_star():
         ("star_afraid",   "star_afraid.png",   "afraid",  True,  True),
     ]:
         arr = load_rgba(fname)
-        g = star_grid(arr)
-        blk = build_star_blink(g, style)
+        blk = build_star_blink(arr, style)
         if base_open:
-            m0 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m0_afraid"])
-            m1 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m1"])
+            m0 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m0_afraid"])
+            m1 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m1"])
             m2 = None
-            m3 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m3"])
+            m3 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m3"])
         else:
             m0 = None
-            m1 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m1"])
-            m2 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m2"])
-            m3 = build_star_mouth(g, STAR_MOUTH_PATTERNS["m3"])
+            m1 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m1"])
+            m2 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m2"])
+            m3 = build_star_mouth(arr, STAR_MOUTH_PATTERNS["m3"])
 
         specs[key] = {
             "src_file": fname,
