@@ -10,11 +10,21 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（31 源文件，`.csproj`） | `C2A0FE289CB2C5A59B99B9C845D4893D82925DB852BA8096DD658A30A10A2F98` | 0 警告 0 错误；`freya-integrity`(187) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `C2A0FE289CB2C5A59B99B9C845D4893D82925DB852BA8096DD658A30A10A2F98` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**游戏占用本地 Mods 未装机、未真机复验** |
-| **最新工坊线上版** | v0.7.11（r8，`3846263756`，2026-11-28） | `C2A0FE289CB2C5A59B99B9C845D4893D82925DB852BA8096DD658A30A10A2F98` | 零能力公开包（46 文件、`fileSize=10042494`、`Public`、`banned=False`）已上传更新至 Steam 创意工坊；**未真机复验** |
+| **最新开发版** | `build\latest`（31 源文件，`.csproj`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`freya-integrity`(187) 全绿；**未真机复验** |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**游戏占用本地 Mods 未装机、未真机复验** |
+| **最新工坊线上版** | v0.7.12（r9，`3846263756`，2026-11-28） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 零能力公开包（46 文件、`fileSize=10043518`、`Public`、`banned=False`）已上传更新至 Steam 创意工坊；**未真机复验** |
 
-## 1. 本轮改动（2026-11-28，v0.7.11 合并发布：主角立绘口型眨眼 + 真机失效修复 + 7712/7721/7734 配送防卡单，尚未真机复验）
+## 0b. 本轮改动（2026-11-28，v0.7.12：口型节奏 / 塞壬需求表全部回归原版字段，尚未真机复验）
+
+- **口型节奏降到人的说话频率（`src/DspPortraitAnim.cs`）**：步进由 `0.085~0.115s`（9~12 Hz，真机表现为连珠炮/抽搐）改为 `0.16~0.24s`（4~6 Hz）；帧序列改为一半闭口，形成「说几个字—停一下」的停顿。
+- **塞壬需求表整体改回原版机制（`src/Siren.cs`）**：原先"清空 `clientBuyingTagList` + 靠 `willAcceptItem` 把关"的写法被证伪（经验库 `03-原版接口速查.md:80`：`willAcceptItem` 是 OR 链正项，只要留一条宽泛标签就整体绕过；且清空标签表会让面板「兴趣」行整行不画）。改为照原版上层区水商 `StoreClientList.CreateTourist` 的同款组合：
+  - `clientBuyingTagList` 放 `WATER` / `BREVAGE` → 交易面板由原版自动渲染「兴趣：水 / 饮料」；
+  - `refusesHazardousWaterLabel = true` → 走原版 `WaterFeatureHelper.IsLabelledHazardousWater` 的**真实纯度**门槛；
+  - `noAcceptingContraband = true` → 拒违禁品并由原版画出「限制：不收违禁品」；
+  - `clientBlackTagList.Add("ALCOHOL")` → 拒酒，同时显示在「限制」行。
+- **塞壬收紧到「只收纯水 / 优质水」（`src/Siren.cs`）**：原版那条线写死在 9800（`WATER_PURITIES = 9990/9900/9800/9600/9000/3500` → 纯水/优质水/基础水/幽灵水/铁锈水/沟渠水），即原版水商**会连基础水一起收**。这里在 `IsClientRefusingItem` 的否决链上补一条 Postfix，只对 `siren_buy` 生效，把线抬到 `WATER_PURITIES[HIGH_QUALITY_WATER_INDEX]`（9900），基础水及以下一律拒收；取数方式照抄原版（已暴露读真实纯度、未暴露读书面条件值），避免"未鉴定也能验水"的漏洞。
+
+## 1. 历史改动（2026-11-28，v0.7.11 合并发布：主角立绘口型眨眼 + 真机失效修复 + 7712/7721/7734 配送防卡单，尚未真机复验）
 
 - **芙蕾雅 / 伞萝萝 / 塞壬 9 张基准立绘口型与眨眼修复及发布（`Textures/anim_{freya,sll,siren}.png`、`src/DspPortraitAnim*.cs`）**：
   - 修复 `DspPortraitAnim.Tick()` 误用 `DspCharacters.IsSelf`（仅含芙蕾雅）导致伞萝萝与塞壬立绘动画完全被拦截的缺陷，改为 `DspCharacters.IsOurs && !DspCharacters.IsAttendant` 放行全部三位主角；
@@ -88,6 +98,7 @@
 | r5 | 2026-11-28 | 0.7.6 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 访客周常/电话/展柜重做 + 伞萝萝(猫娘)与塞壬特色名片 + 星猫万能卡与4款非违禁清仓箱 + 海渊潮汐分子滤芯与螯合净水片/盒（43 文件、`fileSize=9822688`、零能力、未真机复验） |
 | r7 | 2026-11-28 | 0.7.8 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 清仓箱空箱与开箱贴图修复 + 固定 NPC 缺失台词补全（43 文件、零能力、未真机复验） |
 | r8 | 2026-11-28 | 0.7.11 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 芙蕾雅/伞萝萝/塞壬立绘本地口型开合与眨眼（修复 IsSelf 拦截与 D3D11 首帧未 Apply）+ 7712/7721/7734 配送防卡单（46 文件、`fileSize=10042494`、零能力、未真机复验） |
+| r9 | 2026-11-28 | 0.7.12 | [`3846263756`](https://steamcommunity.com/sharedfiles/filedetails/?id=3846263756) | 口型节奏降到 4~6Hz 并留闭口停顿 + 塞壬需求表回归原版字段（兴趣：水/饮料，限制：不收违禁品/酒）+ 验收门槛收紧到 9900（46 文件、`fileSize=10043518`、零能力、未真机复验） |
 
 ## 3. 下一步计划
 
