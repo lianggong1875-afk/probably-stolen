@@ -10,11 +10,25 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（31 源文件，`.csproj`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`freya-integrity`(187) 全绿；**未真机复验** |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `4994B5DA4D66D72477183AD79B221C39FF4902EC913B35E0E7E6E1E31C22A53B` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；**游戏占用本地 Mods 未装机、未真机复验** |
-| **最新工坊线上版** | v0.7.14（r10，`3846263756`，2026-11-28） | `36C69ED3781EC626991462DE707182B77860A56601FB505D3B0A1881C53F8A7E` | 零能力公开包（54 文件、`fileSize=10407263`、`Public`、`banned=False`、本地包字节数一致）已上传更新至 Steam 创意工坊；核心链路已真机验证（通缉/通缉板/遣送/口型眨眼） |
+| **最新开发版** | `build\latest`（33 源文件，`.csproj`） | `306F26BC47D5619E11BF45BDD233EC700933B625F5E2606DAD9E407E01C639DE` | 0 警告 0 错误；`freya-integrity`(213) 全绿 |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`） | `306F26BC47D5619E11BF45BDD233EC700933B625F5E2606DAD9E407E01C639DE` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机并真机 Slot 1 换场景复验 |
+| **最新工坊线上版** | v0.7.15（r11，`3846263756`，2026-11-30） | `306F26BC47D5619E11BF45BDD233EC700933B625F5E2606DAD9E407E01C639DE` | 零能力公开包（54 文件、`fileSize=10410335`、`Public`、`banned=False`）已上传更新至 Steam 创意工坊；真机 Slot 1 换场景重进档 8/8 工厂与生成全绿 |
 
-## 0a. 本轮改动（2026-11-28，v0.7.14：斯塔通缉犯 + 通缉板第二页 + 闭眼/口型精绘 + 遣送修复，已发工坊 r10）
+## 0a. 本轮改动（2026-11-30，v0.7.15：裁决左轮重进档打印出空物品根治 + 33 文件全面安全与原版兼容审查加固，已发工坊 r11）
+
+- **根治读档/F7 回档后裁决左轮 3D 打印出空物品（`src/DspHost.cs`、`src/FreyaWeapons.cs`、`src/DspExclusiveItems.cs`、`src/Star.cs`）**：
+  - 根因：换场景重载 `InventoryScene` 时原在册 `ModItemDirectory` (`dir1`) 变 Unity fake-null 但仍在 `DirectoryMaster.singletonInstance` 中；旧 `RegisterIntoLiveDirectory()` 落回 `FindObjectOfType` 拿到被拒收黑洞 `dir2` 并调 `dir2.Add()`，触发原版 `Directory.Add` 内部 `DirectoryMaster.Remove()` 亲手把 `dir1` 里的 12 件自定义物品全部删光，导致 3D 打印机调 `DirectoryMaster.Item("freya_verdict_replica")` 吐出空白占位物品。
+  - 修复：收口至 `DspHost.FindRegisteredModItemDirectory()` + `RegisterItemFactory()`（全程 `ReferenceEquals` 防 fake-null，直接原子写入真正在册目录 `factoryDictionary`，绝不碰黑洞 `dir2`）；同时新增 `DspHost.ApplyModSpriteSafe()`（默认走原版，仅在遇 null Manifest 占位项时回退空安全装配并用 `Transform(null)` 置 `spriteChanged`）。
+- **全面审查修复 6 处 P0 + 8 处 P1 隐患**：
+  - **ES3 剥离重入深度计数（`src/FreyaLocalization.cs`、`src/FreyaNightly.cs`）**：修复 `InitialSave() → SaveGame()` 嵌套时内层覆写外层备份导致新档第 1 天永久丢失睡前雇佣兵服务的问题；移除冗余 `DspInitialSaveStripPatch`、补入 `StarDef.StateKey`，`SyncUnlocked()` 缺服务时自动 `EnsureService()` 自愈。
+  - **斯塔信物真价格优惠（`src/Star.cs`）**：撤掉错挂在声望倍率 `StoreClient.GetTradeRepMultiplier`（买货反而倒扣 25% 声望）的旧补丁，改在原版 `GameItem.OnAddedToWeightedArea` 按原版 `Pourboire` / `Discount` 机制挂 `TemporarySelling(+25%)` / `TemporaryBuying(-25%)` 临时词条；`PlayerHasToken()` 增加同帧缓存。
+  - **斯塔排期与违禁品收货（`src/Star.cs`）**：`IsAnyQueued` 拆出不含 `RevTraderClientId` 的 `SelfClientIds` 防军需官顶掉斯塔周三/周日排期，补 `rev_day` 同日去重；买家补 `AcceptingContrabandOverride = true` 杜绝 35% 概率被原版改回拒收违禁品；`GrantToken` 校验落盘成败防满仓锁死标记。
+  - **塞壬验水识破（`src/Siren.cs`）**：`CompleteClientCreation(IgnoreExposeFunc: true)` 防止被原版覆写回手电筒验水，且 `onItemAddedToWeighted` 统一走 `IsClientBuyingThisItem` 避免嘴骂但高价收走。
+  - **防务采购专员拒收杂牌（`src/FreyaWeapons.cs`）**：走原版 `clientBlackTagList.Add("MAKESHIFT" / "HOUSEHOLD_GOOD")`。
+  - **跨模组与健壮性加固**：`VerdictDisassembleWeaponPatch.Postfix` 加 `bool __runOriginal` 拦截防刷零件；展柜按 ID 查货统一改走原版 `ShowcaseHelper.GetShowCaseContainItemCount > 0`；4 处裸 `DirectoryMaster.Item` 改 `DspHost.TrySpawnItem`；周三货场/周五派单补同日去重；表情集按 `Name` 去重且放行 `interruptDialog` 系统清场；清除唯一空 `catch {}`；`FindOwnMod()` 空安全收口。
+- **真机已验（Slot 1 day 13）**：首次进档 → 退回主菜单卸载场景 → 二次重进 Slot 1（日志复现 `ignoring duplicated directory`），8/8 关键工厂全部在册，`freya_verdict_replica` / `freya_chip_verdict_replica` 现场生成零警告，`Player.log` 零 ERROR/WARN。
+
+## 0b. 历史改动（2026-11-28，v0.7.14：斯塔通缉犯 + 通缉板第二页 + 闭眼/口型精绘 + 遣送修复，已发工坊 r10）
 
 上一段 v0.7.13 的完整斯塔角色改动见下文历史段。v0.7.14 在其上补齐：
 
