@@ -109,7 +109,7 @@ namespace DeepSpacePawn
 
         private static void OnItemDirectoryInit(ModItemDirectory directory)
         {
-            if (directory == null) return;
+            if (ReferenceEquals(directory, null)) return;
             _liveDir = directory;
             RegisterEntries(directory);
         }
@@ -119,27 +119,26 @@ namespace DeepSpacePawn
             RegisterIntoLiveDirectory();
         }
 
-        /// <summary>支持热重载或读档后动态补注册进已激活的 ModItemDirectory（避开 Unity 假 null）。</summary>
+        /// <summary>
+        /// 始终向 DirectoryMaster 真正在册的 ModItemDirectory 注册（严禁写入未被收编的场景黑洞目录，
+        /// 否则原版 Directory.Add 会触发 DirectoryMaster.Remove 把在册条目删空，导致读档/F7回档后打印出空物品）。
+        /// </summary>
         private static void RegisterIntoLiveDirectory()
         {
-            ModItemDirectory dir = _liveDir != null ? _liveDir : UnityEngine.Object.FindObjectOfType<ModItemDirectory>();
-            if (dir != null) _liveDir = dir;
-            if (dir != null && dir.factoryDictionary != null)
+            ModItemDirectory dir = DspHost.FindRegisteredModItemDirectory();
+            if (ReferenceEquals(dir, null)) dir = _liveDir;
+            if (!ReferenceEquals(dir, null) && dir.factoryDictionary != null)
             {
+                _liveDir = dir;
                 RegisterEntries(dir);
             }
         }
 
         private static void RegisterEntries(ModItemDirectory dir)
         {
-            dir.Remove(IdVerdict);
-            dir.Add(IdVerdict, CreateVerdictOriginal);
-
-            dir.Remove(IdReplica);
-            dir.Add(IdReplica, CreateVerdictReplica);
-
-            dir.Remove(IdReplicaChip);
-            dir.Add(IdReplicaChip, CreateVerdictReplicaChip);
+            DspHost.RegisterItemFactory(dir, IdVerdict, CreateVerdictOriginal);
+            DspHost.RegisterItemFactory(dir, IdReplica, CreateVerdictReplica);
+            DspHost.RegisterItemFactory(dir, IdReplicaChip, CreateVerdictReplicaChip);
 
             DspLog.Info("custom items registered: " + IdVerdict + ", " + IdReplica + ", " + IdReplicaChip);
         }
@@ -226,8 +225,8 @@ namespace DeepSpacePawn
             GameSlotInventory special3 = tuple.Item9;
 
             GameItem item = ItemDirectory.CreateEmptyItem()
-                .SetContentWindow(window)
-                .SetSpriteAndShapeFromMod(DspCore.ModId, spriteKey);
+                .SetContentWindow(window);
+            DspHost.ApplyModSpriteSafe(item, DspCore.ModId, spriteKey);
 
             // 经验库坑 #49 兜底：贴图未命中时显式声明 4x3 L 形占格，避免物品在背包里没有合法形状。
             try
@@ -279,8 +278,8 @@ namespace DeepSpacePawn
         /// </summary>
         private static GameItem CreateVerdictReplicaChip()
         {
-            GameItem chip = ItemDirectory.CreateEmptyItem()
-                .SetSpriteAndShapeFromMod(DspCore.ModId, SpriteChip);
+            GameItem chip = ItemDirectory.CreateEmptyItem();
+            DspHost.ApplyModSpriteSafe(chip, DspCore.ModId, SpriteChip);
 
             // 经验库坑 #49：贴图未命中时也必须拥有合法 1x1 形状，显式声明占格。
             try
@@ -385,6 +384,9 @@ namespace DeepSpacePawn
             storeClient.clientBuyingTagList.Add("FIREARM");
             storeClient.clientBuyingTagList.Add("AMMUNITION");
             storeClient.clientBuyingTagList.Add("ARMOR");
+            // 走原版一票否决字段拒收拼装杂牌（原版 IsClientBuyingThisItem 先判 clientBlackTagList 再判 clientBuyingTagList）
+            storeClient.clientBlackTagList.Add("MAKESHIFT");
+            storeClient.clientBlackTagList.Add("HOUSEHOLD_GOOD");
 
             // 随机三选一冷峻行家开场白（挂在 mainDialogue 链表上，严禁出现阿拉伯数字与具体金额）
             string[] introLines = GetRandomArmsConnoisseurIntro();
@@ -409,7 +411,7 @@ namespace DeepSpacePawn
             storeClient.onItemAddedToWeighted = (GameItem targetItem) =>
             {
                 Dialogue d = new Dialogue();
-                if (targetItem != null && storeClient.willAcceptItem(targetItem))
+                if (targetItem != null && storeClient.IsClientBuyingThisItem(targetItem))
                 {
                     d.SetText(storeClient.displayName, ArmsConnoisseurAcceptLine);
                 }
@@ -434,17 +436,13 @@ namespace DeepSpacePawn
         }
 
         /// <summary>
-        /// 检查展示柜中是否陈列指定 ID 的物品。
+        /// 检查展示柜中是否陈列指定 ID 的物品（走原版 ShowcaseHelper，天然兼容 Proper Signboards）。
         /// </summary>
         internal static bool ShowcaseContains(string itemId)
         {
-            if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.showcaseElement == null ||
-                EmporiumEntry.Instance.showcaseElement.childItems == null) return false;
-            foreach (GameItem child in EmporiumEntry.Instance.showcaseElement.childItems)
-            {
-                if (child != null && child.IsID(itemId)) return true;
-            }
-            return false;
+            if (string.IsNullOrEmpty(itemId) || EmporiumEntry.Instance == null || EmporiumEntry.Instance.showcaseElement == null)
+                return false;
+            return ShowcaseHelper.GetShowCaseContainItemCount(itemId) > 0;
         }
 
         /// <summary>

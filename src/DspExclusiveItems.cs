@@ -107,17 +107,18 @@ namespace DeepSpacePawn
 
         private static void OnItemDirectoryInit(ModItemDirectory directory)
         {
-            if (directory == null) return;
+            if (ReferenceEquals(directory, null)) return;
             _liveDir = directory;
             RegisterEntries(directory);
         }
 
         private static void RegisterIntoLiveDirectory()
         {
-            ModItemDirectory dir = _liveDir != null ? _liveDir : UnityEngine.Object.FindObjectOfType<ModItemDirectory>();
-            if (dir != null) _liveDir = dir;
-            if (dir != null && dir.factoryDictionary != null)
+            ModItemDirectory dir = DspHost.FindRegisteredModItemDirectory();
+            if (ReferenceEquals(dir, null)) dir = _liveDir;
+            if (!ReferenceEquals(dir, null) && dir.factoryDictionary != null)
             {
+                _liveDir = dir;
                 RegisterEntries(dir);
             }
         }
@@ -138,8 +139,7 @@ namespace DeepSpacePawn
 
         private static void RegisterOne(ModItemDirectory dir, string id, Func<GameItem> factory)
         {
-            dir.Remove(id);
-            dir.Add(id, factory);
+            DspHost.RegisterItemFactory(dir, id, factory);
         }
 
         // =====================================================================
@@ -585,7 +585,7 @@ namespace DeepSpacePawn
 
         internal static void ApplyModSprite(GameItem item, string spriteKey, byte[] fallbackShape, int fallbackWidth)
         {
-            item.SetSpriteAndShapeFromMod(DspCore.ModId, spriteKey);
+            DspHost.ApplyModSpriteSafe(item, DspCore.ModId, spriteKey);
             if (!item.useSpriteFromMod)
             {
                 item.SetShape(new GridShapeBuilder().SetData(fallbackShape, fallbackWidth));

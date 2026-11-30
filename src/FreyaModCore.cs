@@ -240,8 +240,10 @@ namespace DeepSpacePawn
                     return;
                 }
 
-                // 每周货场：每周固定日上门一次。原版供应商占 day % 7 == 0，这里用 WeeklyDayMod(3) 错开。
-                if (day % 7 == FreyaPremium.WeeklyDayMod)
+                // 每周货场：每周固定日上门一次。原版供应商占 day % 7 == 0，这里用 WeeklyDayMod(3) 错开（同日去重）。
+                if (day % 7 == FreyaPremium.WeeklyDayMod
+                    && DspState.GetValue("premium_last_day", -1) != day
+                    && !DspVisitorKit.IsAlreadyQueued(manager, FreyaPremium.ClientId, FreyaPremium.ClientId))
                 {
                     StoreClient premium = StoreClientListDict.CreateStoreClient(FreyaPremium.ClientId);
                     if (premium == null)
@@ -250,12 +252,15 @@ namespace DeepSpacePawn
                         return;
                     }
                     manager.AddClient(premium);
+                    DspState.SetValue("premium_last_day", day);
                     DspLog.Info("premium client queued at day " + day);
                 }
 
                 // 每周派单：她派一支符合参数要求的枪，玩家组装交付后结算。
-                // premium 占 %7==3、原版供应商占 %7==0，这里用 %7==5 错开。
-                if (day % 7 == FreyaGunOrder.WeeklyDayMod)
+                // premium 占 %7==3、原版供应商占 %7==0，这里用 %7==5 错开（同日去重）。
+                if (day % 7 == FreyaGunOrder.WeeklyDayMod
+                    && DspState.GetValue("gun_order_last_day", -1) != day
+                    && !DspVisitorKit.IsAlreadyQueued(manager, FreyaGunOrder.ClientId, FreyaGunOrder.ClientId))
                 {
                     StoreClient order = StoreClientListDict.CreateStoreClient(FreyaGunOrder.ClientId);
                     if (order == null)
@@ -264,6 +269,7 @@ namespace DeepSpacePawn
                         return;
                     }
                     manager.AddClient(order);
+                    DspState.SetValue("gun_order_last_day", day);
                     DspLog.Info("gun order client queued at day " + day);
                 }
             }

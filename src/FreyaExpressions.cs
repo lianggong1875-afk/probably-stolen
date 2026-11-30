@@ -146,6 +146,12 @@ namespace DeepSpacePawn
             if (set == null || set.ClientIds == null) return;
             try
             {
+                // 按 Name 去重，防止热重载或重复 Enable 累积重复表情集
+                for (int i = _sets.Count - 1; i >= 0; i--)
+                {
+                    if (_sets[i] != null && string.Equals(_sets[i].Name, set.Name, StringComparison.Ordinal))
+                        _sets.RemoveAt(i);
+                }
                 _sets.Add(set);
                 for (int i = 0; i < set.ClientIds.Length; i++)
                 {
@@ -645,6 +651,8 @@ namespace DeepSpacePawn
                     return true;
                 }
                 if (DspExpressions.IsClientShotDead()) return true;
+                // 系统级强清场（interruptDialog == true，如报警/事件强行清台）不拦截，防止角色滞留柜台
+                if (interruptDialog) return true;
 
                 DspExpressionSet set = DspExpressions.FindCurrent();
                 if (set == null) return true;

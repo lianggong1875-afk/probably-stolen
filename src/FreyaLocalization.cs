@@ -192,6 +192,7 @@ namespace DeepSpacePawn
             DspState.DefaultKey,
             ShuangluoluoDef.StateKey,
             SirenDef.StateKey,
+            StarDef.StateKey,
         };
 
         private static readonly Participant[] Participants =
@@ -201,8 +202,14 @@ namespace DeepSpacePawn
             new Participant("DspVisitorPhones", DspVisitorPhones.DetachForSave, DspVisitorPhones.RestoreAfterSave),
         };
 
+        // 重入深度计数：InitialSave() 内部直接调用 SaveGame()，若无深度计数，内层 Prefix 会覆写外层已摘出的备份引用导致条目永久丢失。
+        private static int _depth;
+
         internal static TxScope Begin(string phase)
         {
+            _depth++;
+            if (_depth > 1) return null;
+
             TxScope tx = new TxScope();
             PlayerStore store = DspHost.Store;
             if (store != null && store.itemDisplayNameCache != null)
@@ -229,7 +236,10 @@ namespace DeepSpacePawn
 
         internal static void Complete(string phase, TxScope tx, Exception exception)
         {
-            if (tx != null && (!tx.Committed || exception != null))
+            if (_depth > 0) _depth--;
+            if (_depth > 0 || tx == null) return;
+
+            if (!tx.Committed || exception != null)
             {
                 try
                 {
@@ -273,27 +283,6 @@ namespace DeepSpacePawn
         private static Exception Finalizer(Exception __exception, DspSaveTransaction.TxScope __state)
         {
             DspSaveTransaction.Complete("SaveGame", __state, __exception);
-            return __exception;
-        }
-    }
-
-    [HarmonyPriority(Priority.Normal)]
-    [HarmonyPatch(typeof(PlayerStore), "InitialSave", new Type[0])]
-    internal static class DspInitialSaveStripPatch
-    {
-        private static void Prefix(out DspSaveTransaction.TxScope __state)
-        {
-            __state = DspSaveTransaction.Begin("InitialSave");
-        }
-
-        private static void Postfix(bool __runOriginal, DspSaveTransaction.TxScope __state)
-        {
-            DspSaveTransaction.MarkCommitted(__state, __runOriginal);
-        }
-
-        private static Exception Finalizer(Exception __exception, DspSaveTransaction.TxScope __state)
-        {
-            DspSaveTransaction.Complete("InitialSave", __state, __exception);
             return __exception;
         }
     }

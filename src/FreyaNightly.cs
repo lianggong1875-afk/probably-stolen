@@ -109,7 +109,7 @@ namespace DeepSpacePawn
                     if (s.isMandatory) { s.isMandatory = false; healed = true; }
                     if (healed) DspLog.Info("nightly service fields healed (cost=" + s.cost + ", tooltip=" + s.tooltip + ")");
                 }
-                SyncUnlocked();
+                SyncUnlockedCore();
             }
             catch (Exception e) { DspLog.Error("EnsureService failed", e); }
         }
@@ -129,6 +129,16 @@ namespace DeepSpacePawn
         /// EndOfDayUIManager 只渲染 unlocked 的条目，所以这里就是可见性开关。
         /// </summary>
         internal static void SyncUnlocked()
+        {
+            if (FindService() == null)
+            {
+                EnsureService();
+                return;
+            }
+            SyncUnlockedCore();
+        }
+
+        private static void SyncUnlockedCore()
         {
             try
             {

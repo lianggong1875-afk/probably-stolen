@@ -315,7 +315,7 @@ namespace DeepSpacePawn
             for (int i = 0; i < count; i++)
             {
                 GameItem it = null;
-                try { it = DirectoryMaster.Item(id); }
+                try { it = DspHost.TrySpawnItem(id); }
                 catch (Exception e) { DspLog.Error("gift lookup failed: " + id, e); }
                 if (it == null)
                 {
@@ -493,7 +493,7 @@ namespace DeepSpacePawn
         {
             string id = B4GunPool[UnityEngine.Random.Range(0, B4GunPool.Length)];
             GameItem gun = null;
-            try { gun = DirectoryMaster.Item(id); }
+            try { gun = DspHost.TrySpawnItem(id); }
             catch (Exception e) { DspLog.Error("B4 gun lookup failed: " + id, e); }
             if (gun == null) return null;
 

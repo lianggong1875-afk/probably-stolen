@@ -32,16 +32,16 @@ namespace DeepSpacePawn
         }
 
         /// <summary>
-        /// 把一件商品放到柜台；放不下则走溢出链。
+        /// 把一件商品放到柜台；放不下则走溢出链。返回是否成功落盘（供孤品/信物发放判成败）。
         /// owned = true 表示白送给玩家（原版 story NPC 的送礼走的是 isOwend: true 那条路）。
         /// </summary>
-        internal static void Place(GameItem item, string what, bool owned = false)
+        internal static bool Place(GameItem item, string what, bool owned = false)
         {
             if (item == null)
             {
                 DspLog.Warn("stock: null item (" + what + ")");
                 Lost++;
-                return;
+                return false;
             }
             try
             {
@@ -51,7 +51,8 @@ namespace DeepSpacePawn
                 {
                     Lost++;
                     DspLog.Warn("stock: EmporiumEntry not ready (" + what + ")");
-                    return;
+                    item.Destroy();
+                    return false;
                 }
 
                 var frontInv = EmporiumEntry.Instance.frontInvinvElement;
@@ -59,7 +60,7 @@ namespace DeepSpacePawn
                 if (remaining <= 0 && item.parentInventory == frontInv)
                 {
                     PlacedOnCounter++;
-                    return;
+                    return true;
                 }
                 if (remaining < item.unitCount)
                 {
@@ -75,12 +76,12 @@ namespace DeepSpacePawn
                     {
                         Overflowed++;
                         DspLog.Info("stock: front counter full, placed unsold item on back counter (" + what + ")");
-                        return;
+                        return true;
                     }
                     Lost++;
                     DspLog.Warn("stock: front & back counters full, dropping unsold item (" + what + ")");
                     item.Destroy();
-                    return;
+                    return false;
                 }
 
                 // 赠送物品（owned == true）放不下柜台才走原版溢出链（背包 → 后仓 → 货架 → 展示柜）
@@ -89,17 +90,20 @@ namespace DeepSpacePawn
                 {
                     Overflowed++;
                     DspLog.Info("stock: counter full, overflowed gift " + what);
+                    return true;
                 }
                 else
                 {
                     Lost++;
                     DspLog.Warn("stock: LOST " + what + " (no slot anywhere)");
+                    return false;
                 }
             }
             catch (Exception e)
             {
                 Lost++;
                 DspLog.Error("stock: place failed (" + what + ")", e);
+                return false;
             }
         }
 

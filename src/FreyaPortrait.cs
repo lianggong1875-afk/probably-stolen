@@ -106,7 +106,7 @@ namespace DeepSpacePawn
                     return true;
                 }
 
-                LoadedMod mod = ModLoader.Mods.Find(m => m.Manifest != null && m.Manifest.ID == DspCore.ModId);
+                LoadedMod mod = DspHost.FindOwnMod();
                 if (mod == null)
                 {
                     DspLog.Warn("portrait: own LoadedMod not found, skip " + spriteKey);

@@ -45,6 +45,13 @@ namespace DeepSpacePawn
             IdStory1, IdStory2, IdStory3, IdStory4,
         };
 
+        /// <summary>斯塔本人的全部蓝图（不含信物吸来的革命军军需官，避免军需官入队把斯塔排期顶掉）。</summary>
+        private static readonly string[] SelfClientIds =
+        {
+            BuyClientId, SellClientId,
+            IdStory1, IdStory2, IdStory3, IdStory4,
+        };
+
         internal const string DisplayName = StarDef.DisplayName;
         private const string StateKey = StarDef.StateKey;
 
@@ -79,6 +86,7 @@ namespace DeepSpacePawn
         private const string KeyAct = "act";           // 已完成的幕数 0..4
         private const string KeyActDay = "act_day";    // 上一幕结算日
         private const string KeyLastVisitDay = "last_day";  // 今天已经排过一次（开关卷帘门不再重复排）
+        private const string KeyRevTraderDay = "rev_day";   // 今天信物吸引军需官已判过（防开关门重复刷）
         // 供 DspStarOdinPhonePatch 读写，故自身可见性为 internal
         internal const string FlagToldOdin = "told_odin";
         internal const string FlagLiedOdin = "lied_odin";
@@ -493,6 +501,7 @@ namespace DeepSpacePawn
             c.clientBuyingTagList.Add("MELEE_WEAPON");
             c.clientBuyingIdList.Clear();
             c.noAcceptingContraband = false;
+            c.AcceptingContrabandOverride = true;
             c.refusesHazardousWaterLabel = false;
         }
 
@@ -635,7 +644,7 @@ namespace DeepSpacePawn
             }
         }
 
-        /// <summary>她本人的任何一个蓝图（含剧情幕）已经排在今天的队里。</summary>
+        /// <summary>她本人的任何一个蓝图（含剧情幕，不含革命军军需官）已经排在今天的队里。</summary>
         private static bool IsAnyQueued(StoreClientManager manager)
         {
             if (manager == null || manager.clientStack == null) return false;
@@ -643,16 +652,18 @@ namespace DeepSpacePawn
             {
                 StoreClient sc = manager.clientStack[i];
                 if (sc == null || string.IsNullOrEmpty(sc.identifier)) continue;
-                for (int j = 0; j < AllClientIds.Length; j++)
-                    if (AllClientIds[j] == sc.identifier) return true;
+                for (int j = 0; j < SelfClientIds.Length; j++)
+                    if (SelfClientIds[j] == sc.identifier) return true;
             }
             return false;
         }
 
-        /// <summary>展示柜摆着信物时，按概率把革命军军需官排进来倒卖军火。</summary>
+        /// <summary>展示柜摆着信物时，按概率把革命军军需官排进来倒卖军火（同日只判一次）。</summary>
         private static void TryShowcaseRevTrader(StoreClientManager manager, int day)
         {
             if (!ShowcaseHasToken()) return;
+            if (DspState.GetValue(StateKey, KeyRevTraderDay, -1) == day) return;
+            DspState.SetValue(StateKey, KeyRevTraderDay, day);
             if (DspVisitorKit.IsAlreadyQueued(manager, RevTraderClientId, RevTraderClientId)) return;
             if (!RNG.Roll(RevTraderShowcaseChance)) return;
             StoreClient c = StoreClientListDict.CreateStoreClient(RevTraderClientId);
@@ -819,28 +830,45 @@ namespace DeepSpacePawn
                     DspLog.Warn("star rev token item missing, grant skipped");
                     return;
                 }
-                DspStock.Place(token, "star rev token", owned: true);
+                if (!DspStock.Place(token, "star rev token", owned: true))
+                {
+                    DspLog.Warn("star rev token placement failed (store full), FlagTokenGiven kept unset for retry");
+                    return;
+                }
                 DspState.Set(StateKey, FlagTokenGiven);
                 DspLog.Info("star rev token granted");
             }
             catch (Exception e) { DspLog.Error("star grant token failed", e); }
         }
 
-        /// <summary>玩家身上（含仓库/柜台）有没有那枚信物。</summary>
+        private static int _tokenCacheFrame = -1;
+        private static bool _tokenCacheValue;
+
+        /// <summary>玩家身上（含仓库/柜台）有没有那枚信物（按帧缓存，避免单帧内反复扫全店）。</summary>
         internal static bool PlayerHasToken()
         {
             try
             {
+                int frame = Time.frameCount;
+                if (_tokenCacheFrame == frame) return _tokenCacheValue;
+
+                bool found = false;
                 PlayerStore store = DspHost.Store;
-                if (store == null) return false;
-                List<GameItem> items = store.FindAllItem(true);
-                if (items == null) return false;
-                for (int i = 0; i < items.Count; i++)
+                if (store != null)
                 {
-                    GameItem it = items[i];
-                    if (it != null && it.identifier == IdRevToken) return true;
+                    List<GameItem> items = store.FindAllItem(true);
+                    if (items != null)
+                    {
+                        for (int i = 0; i < items.Count; i++)
+                        {
+                            GameItem it = items[i];
+                            if (it != null && it.identifier == IdRevToken) { found = true; break; }
+                        }
+                    }
                 }
-                return false;
+                _tokenCacheFrame = frame;
+                _tokenCacheValue = found;
+                return found;
             }
             catch (Exception e)
             {
@@ -849,20 +877,13 @@ namespace DeepSpacePawn
             }
         }
 
-        /// <summary>展示柜里有没有摆着那枚信物（决定是否会吸来革命军军需官）。</summary>
+        /// <summary>展示柜里有没有摆着那枚信物（走原版 ShowcaseHelper，天然兼容 Proper Signboards）。</summary>
         internal static bool ShowcaseHasToken()
         {
             try
             {
                 if (EmporiumEntry.Instance == null || EmporiumEntry.Instance.showcaseElement == null) return false;
-                List<GameItem> items = EmporiumEntry.Instance.showcaseElement.childItems;
-                if (items == null) return false;
-                for (int i = 0; i < items.Count; i++)
-                {
-                    GameItem it = items[i];
-                    if (it != null && it.identifier == IdRevToken) return true;
-                }
-                return false;
+                return ShowcaseHelper.GetShowCaseContainItemCount(IdRevToken) > 0;
             }
             catch (Exception e)
             {
@@ -911,22 +932,25 @@ namespace DeepSpacePawn
 
         private static void OnItemDirectoryInit(ModItemDirectory dir)
         {
-            if (dir == null) return;
+            if (ReferenceEquals(dir, null)) return;
             _liveDir = dir;
             RegisterEntries(dir);
         }
 
         private static void RegisterIntoLiveDirectory()
         {
-            ModItemDirectory dir = _liveDir != null ? _liveDir : UnityEngine.Object.FindObjectOfType<ModItemDirectory>();
-            if (dir != null) _liveDir = dir;
-            if (dir != null && dir.factoryDictionary != null) RegisterEntries(dir);
+            ModItemDirectory dir = DspHost.FindRegisteredModItemDirectory();
+            if (ReferenceEquals(dir, null)) dir = _liveDir;
+            if (!ReferenceEquals(dir, null) && dir.factoryDictionary != null)
+            {
+                _liveDir = dir;
+                RegisterEntries(dir);
+            }
         }
 
         private static void RegisterEntries(ModItemDirectory dir)
         {
-            dir.Remove(IdRevToken);
-            dir.Add(IdRevToken, CreateRevToken);
+            DspHost.RegisterItemFactory(dir, IdRevToken, CreateRevToken);
             DspLog.Info("star items registered (1): " + IdRevToken);
         }
 
@@ -1102,25 +1126,63 @@ namespace DeepSpacePawn
     }
 
     /// <summary>
-    /// 「革命军的信物」价格加成：玩家与革命军（FACTION_REVOLUTION）做买卖时多拿 25%。
-    /// 挂原版现成的 GetTradeRepMultiplier —— 它是成交价与讲价界面的统一入口，
-    /// 不需要去 patch 物品 getter（经验库：能走原版数据表达的，绝不 patch getter）。
+    /// 「革命军的信物」价格加成：玩家与革命军（FACTION_REVOLUTION）做买卖时，双方都多让 25%（卖高 25% / 买便宜 25%）。
+    /// 对齐原版 ItemFeatureList.Pourboire / Discount 机制，在 GameItem.OnAddedToWeightedArea 挂载临时定价词条，
+    /// 离台/成交由原版 OnRemovedFromWeightedArea / RemoveFeatureTemporaryBuying 自动清理，不污染物品存档，也不 patch 价格 getter。
     /// </summary>
     [HarmonyPriority(Priority.Low)]
     [HarmonyAfter("mod.deepspace_arcade")]
-    [HarmonyPatch(typeof(StoreClient), "GetTradeRepMultiplier", new Type[] { typeof(bool) })]
+    [HarmonyPatch(typeof(GameItem), "OnAddedToWeightedArea", new Type[] { typeof(bool) })]
     internal static class DspStarRevTokenTradePatch
     {
-        private static void Postfix(StoreClient __instance, bool isPlayerSold, ref double __result)
+        private const string FeatureIdSell = "star_rev_token_sell_bonus";
+        private const string FeatureIdBuy = "star_rev_token_buy_discount";
+
+        private static void Postfix(GameItem __instance)
         {
             try
             {
                 if (__instance == null) return;
-                if (__instance.clientFaction != "FACTION_REVOLUTION") return;
+                PlayerStore store = DspHost.Store;
+                if (store == null || store.currentClientInstance == null) return;
+                StoreClient client = store.currentClientInstance.GetClientBlueprint();
+                if (client == null || client.clientFaction != "FACTION_REVOLUTION") return;
                 if (!Star.PlayerHasToken()) return;
-                __result *= isPlayerSold ? Star.RevTokenTradeMultiplier : (2.0 - Star.RevTokenTradeMultiplier);
+
+                bool owned = GeneralHelper.IsItemOwned(__instance);
+                StoreClient.ClientIntent intent = client.clientIntent;
+                if (owned && (intent == StoreClient.ClientIntent.BUY || intent == StoreClient.ClientIntent.SELLNBUY))
+                {
+                    if (__instance.FindItemFeatureByID(FeatureIdSell) == null)
+                    {
+                        ItemFeature f = new ItemFeature(ItemFeature.FeatureType.TemporarySelling);
+                        f.identifier = FeatureIdSell;
+                        f.category = FeatureIdSell;
+                        f.valueStage = ItemFeature.ValueStage.Market;
+                        f.SetPublicDisplay("革命军的信物");
+                        f.SetActualDisplay("革命军的信物");
+                        f.isFeatureMatch = true;
+                        f.SetPreExposedValueMod(25);
+                        __instance.AddItemFeature(f);
+                    }
+                }
+                else if (!owned && (intent == StoreClient.ClientIntent.SELL || intent == StoreClient.ClientIntent.SELLNBUY))
+                {
+                    if (__instance.FindItemFeatureByID(FeatureIdBuy) == null)
+                    {
+                        ItemFeature f = new ItemFeature(ItemFeature.FeatureType.TemporaryBuying);
+                        f.identifier = FeatureIdBuy;
+                        f.category = FeatureIdBuy;
+                        f.valueStage = ItemFeature.ValueStage.Market;
+                        f.SetPublicDisplay("革命军的信物");
+                        f.SetActualDisplay("革命军的信物");
+                        f.isFeatureMatch = true;
+                        f.SetPreExposedValueMod(-25);
+                        __instance.AddItemFeature(f);
+                    }
+                }
             }
-            catch (Exception e) { DspLog.Error("star rev token trade multiplier failed", e); }
+            catch (Exception e) { DspLog.Error("star rev token trade feature failed", e); }
         }
     }
 }

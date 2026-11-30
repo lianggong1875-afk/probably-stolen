@@ -189,7 +189,7 @@ namespace DeepSpacePawn
 
         private static GameItem SafeItem(string id)
         {
-            try { return DirectoryMaster.Item(id); }
+            try { return DspHost.TrySpawnItem(id); }
             catch (Exception e)
             {
                 DspLog.Error("courier item missing: " + id, e);

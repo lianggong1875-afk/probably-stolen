@@ -128,7 +128,7 @@ namespace DeepSpacePawn
                     if (EmporiumAudioPlayer.Instance != null && EmporiumAudioPlayer.Instance.flip1 != null)
                         EmporiumAudioPlayer.Instance.flip1.Play();
                 }
-                catch { }
+                catch (Exception e) { DspLog.Error("wanted board flip audio failed", e); }
             }
             ApplyPage(clamped);
         }
@@ -404,7 +404,7 @@ namespace DeepSpacePawn
         private static Sprite LoadUiSprite(string textureKey)
         {
             if (string.IsNullOrEmpty(textureKey)) return null;
-            LoadedMod mod = ModLoader.Mods.Find(m => m.Manifest != null && m.Manifest.ID == DspCore.ModId);
+            LoadedMod mod = DspHost.FindOwnMod();
             if (mod == null || mod.Textures == null) return null;
             Texture2D tex;
             if (!mod.Textures.TryGetValue(textureKey, out tex) || tex == null) return null;

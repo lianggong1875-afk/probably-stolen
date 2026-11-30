@@ -547,10 +547,12 @@ namespace DeepSpacePawn
             }
         }
 
-        private static void Postfix(GameItem targetItem, GameInventory __state)
+        private static void Postfix(bool __runOriginal, GameItem targetItem, GameInventory __state)
         {
             try
             {
+                // 若原版拆解被防误拆/锁定模组 Prefix 拦截，绝不凭空刷零件
+                if (!__runOriginal) return;
                 // 读档恢复阶段禁止调用 DirectoryMaster.Item 生成零件。
                 if (SaveManager.IsDecoding) return;
                 if (__state == null || targetItem == null) return;

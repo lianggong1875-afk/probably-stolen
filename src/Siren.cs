@@ -367,13 +367,13 @@ namespace DeepSpacePawn
                 catch (Exception e) { DspLog.Error("siren willAcceptItem failed", e); return false; }
             };
 
-            // 放下货时的反馈：合格简洁认可，不合格当场退回并点明标准
+            // 放下货时的反馈：与原版 IsClientBuyingThisItem 口径完全一致（绝不在未暴露态偷读真实纯度导致嘴骂但高价收走）
             c.onItemAddedToWeighted = (GameItem it) =>
             {
                 try
                 {
                     if (it == null || DialogUIManager.Instance == null) return;
-                    if (Accepts(it))
+                    if (c.IsClientBuyingThisItem(it))
                     {
                         DialogUIManager.Instance.StartDialogue(
                             new Dialogue().SetText(DisplayName, Pick(BuyRightItemLines)), forcedStart: false);
@@ -388,7 +388,8 @@ namespace DeepSpacePawn
                 catch (Exception e) { DspLog.Error("siren onItemAddedToWeighted failed", e); }
             };
 
-            c.CompleteClientCreation();
+            // 必须传 IgnoreExposeFunc: true：原版 CompleteClientCreation 对 FACTION_UPPER_LEVEL 会把 canClientExposeFeature 覆写回 ULClientExposeCapacity（识破不了假标幽灵水）
+            c.CompleteClientCreation(IgnoreExposeFunc: true);
             // 注意：这里**不能**再清空 clientBuyingTagList —— 原版水商正是靠它渲染「兴趣」行，
             // 且纯度把关由 refusesHazardousWaterLabel 独立完成，不依赖标签表为空。
             DspExpressions.AttachClient(c);

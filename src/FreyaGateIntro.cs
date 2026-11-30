@@ -123,7 +123,7 @@ namespace DeepSpacePawn
 
             // 她的图纸：3D 打印消音器的芯片，把玩家推向既有打印系统
             GameItem chip = null;
-            try { chip = DirectoryMaster.Item("printer_chip_silencer"); }
+            try { chip = DspHost.TrySpawnItem("printer_chip_silencer"); }
             catch (Exception e) { DspLog.Error("gate intro chip lookup failed", e); }
             if (chip != null) DspStock.Place(chip, "B3 printer chip", owned: true);
 
