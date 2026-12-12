@@ -10,8 +10,8 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（33 源文件，`.csproj`） | `4B1162987340113BDAB60D11B1ACF23E991A453EB72653EDE69A8E796DAC49A6` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.16） | `4B1162987340113BDAB60D11B1ACF23E991A453EB72653EDE69A8E796DAC49A6` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机并真机到主菜单（Harmony 44 挂载、外来重复实例已拆），**1.0.1.5 存档未真机复验** |
+| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `276837A139E38C9FE0820B5138408926A4953AC4C79BCFAF0B28019A370D5610` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.16） | `276837A139E38C9FE0820B5138408926A4953AC4C79BCFAF0B28019A370D5610` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；真机 Slot 1 进档：22 条配件登记在册、零 ERROR；**瞄具图层/占格未目视复核** |
 | **最新工坊线上版** | v0.7.15（r11，`3846263756`，2026-11-30） | `306F26BC47D5619E11BF45BDD233EC700933B625F5E2606DAD9E407E01C639DE` | v0.7.16 尚未上传工坊；线上仍是 r11 |
 
 ## 0a. 本轮改动（2026-12-12，v0.7.16：适配游戏本体 1.0.1.5 · 裁决瞄具图层修复）
@@ -21,7 +21,8 @@
 - **清单**：`<ModVersion>` 0.7.15 → 0.7.16；`<GameVersions>` 由空改为 `1.0.1.*`（原版 `ModGameVersion.Check` 的前缀匹配，1.0.1.x 系列不再在模组列表里挂版本不匹配黄标）。
 - **修复：第三方模组夹带我们的 DLL，会让全部补丁打两遍（`src/FreyaModCore.cs`）**。本机订阅的 82 个工坊条目里，`3837619429`「物资箱与销赃人拓展」的文件夹带着一份我们 v0.1.0 时代的 `DeepSpacePawn.dll`，而它的 manifest ID 是 `fence_case_expansion`；原版 `ModLoader` 是**按 manifest.ID 建 Harmony 实例再 `PatchAll(assembly)`**（`ModLoader.cs` 里 `new Harmony("mod." + manifest.ID)`），于是同一批 44 个补丁被第二个实例又挂了一遍 —— Postfix 跑两次，信物折扣、展柜估价这类数值会翻倍。现在 `Init` 认到外来 manifest 就 `UnpatchAll("mod." + 外来ID)` 再退出；真机日志已见 `foreign manifest 'fence_case_expansion' … dropped Harmony instance mod.fence_case_expansion`。
 - **兼容核查怎么做的**：33 个源文件直接对 1.0.1.5 的 `Managed` 编译，0 警告 0 错误；92 处 Harmony 补丁目标逐条比对反编译产物，类型/方法/签名零缺失；把 17 处「被原版改过、我们又正好打补丁」的方法新旧实现逐个读过——改动全是加分支/加字段（如 `TooltipUseHelper` 增废墟机器拆解提示、`PlayerStore.ExecuteGameOver` 改 `GameEnding` 数据驱动、`PlayerStore.SaveGame` 增暗格写盘），本模组的补丁全是「只认自家客户/自家武器才接管」的 Prefix 或追加型 Postfix，无一处要改判。被删的 `Expedition*`/`HirelingListUnique` 本模组从未引用。
-- **验了什么**：五道门禁全 PASS（开发版 0 警告 0 错误、公开版零能力 `Refused: False`、`appraisal` 172 + `texts` 33 + `freya-integrity` 213 全绿、conflict_scan ERROR=0、工作区洁净），装机 SHA-256 与 `build\public` 一致。**真机到主菜单（82 个工坊条目同装）**：`[ModLoader] Harmony: 44 method(s) patched` → `Initialized: 深空当铺 · 可能是群友 v0.7.16`，`Player.log` 里本模组零 ERROR / 零异常，外来重复 Harmony 实例已拆。**未真机复验**：① 瞄具图层在新图集下偏移是否还对齐（要抬头看）；② 1.0.1.5 下进 Slot 1 读档。
+- **改走官方接口：裁决系枪械的配件图层/占格不再打补丁（新增 `src/FreyaGunModPlacements.cs`，删 17 个补丁类）**。1.0.1.5 的 `GunModPlacements.Bind` 会给每个配件物品的「挂到枪上」回调包一层：命中登记表就用登记数据顶掉写死的 `Set*Mod`/`Set*Shape`，没命中才回落原版代码。于是 11 个图层补丁 + 6 个占格补丁合并成一张 11 行表（`ModHelper.AddGunModPlacement`，两个枪 id 各一份，共 22 条），登记在 `OnGameLoadedNormal`（占格要读配件自己的 `modifiedShape`，Init 阶段目录还没建好）。官方接口表达不了、仍留补丁的：枪托/短枪托要 `priority = -1` 压在枪身后面（`GunModPlacement` 没这个字段）、拆解返还零件、展示柜引流、配件白名单。Harmony 挂载数 44 → 27。
+- **验了什么**：五道门禁全 PASS（开发版 0 警告 0 错误、公开版零能力 `Refused: False`、`appraisal` 172 + `texts` 33 + `freya-integrity` 213 全绿、conflict_scan ERROR=0、工作区洁净），装机 SHA-256 与 `build\public` 一致。**真机进 Slot 1（day 13）**：`[DSP] gun mod placements registered: 22 row(s)`，零 `placement skipped`、本模组零 ERROR。**未目视复核**：把配件装到裁决上，看图层偏移与占格是否还跟以前一致。
 
 ## 0b. 历史改动（2026-11-30，v0.7.15：裁决左轮重进档打印出空物品根治 + 33 文件全面安全与原版兼容审查加固，已发工坊 r11）
 

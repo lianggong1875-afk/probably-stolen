@@ -120,6 +120,7 @@ namespace DeepSpacePawn
                 _hooked = false;
             });
             _registered = false;
+            Release(phase, "FreyaGunModPlacements", FreyaGunModPlacements.Unregister);
             Release(phase, "DspPortraitAnim", DspPortraitAnim.ResetSessionState);
             Release(phase, "DspExpressions", DspExpressions.ResetSessionState);
             Release(phase, "DspWantedBoard", DspWantedBoard.ResetRuntime);
@@ -174,6 +175,7 @@ namespace DeepSpacePawn
                 DspWantedBoard.ResetRuntime();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();
+                FreyaGunModPlacements.Register();
                 DspExclusiveItems.EnsureRegisteredInLiveDirectory();
                 Star.EnsureRegisteredInLiveDirectory();
                 // 原版 HealIntroducedAfterLoad 只补它自己那 4 条服务，自定义 id 得自己补
@@ -195,6 +197,7 @@ namespace DeepSpacePawn
                 DspWantedBoard.ResetRuntime();
                 FreyaStory.ResetRuntime();
                 FreyaWeapons.EnsureRegisteredInLiveDirectory();
+                FreyaGunModPlacements.Register();
                 DspExclusiveItems.EnsureRegisteredInLiveDirectory();
                 Star.EnsureRegisteredInLiveDirectory();
                 FreyaNightly.EnsureService();
