@@ -165,7 +165,9 @@ namespace DeepSpacePawn
                         displayName = spec.DisplayName,
                         locID = spec.LocId,
                         dialogFuncId = spec.DialogFuncId,
-                        phoneClientType = StorePhoneClient.PhoneClientType.Supplier,
+                        // 原版 PhoneUIManager 对 Supplier 在下层区声望 LLAVOIDED(-80) 以下直接忙音，
+                        // 伞萝萝与塞壬都不是原版下层区供应商体系里的人，标 None 免得被连坐。
+                        phoneClientType = StorePhoneClient.PhoneClientType.None,
                         cooldownDuration = spec.CooldownDays,
                         currentCooldown = savedCd,
                         phoneState = savedCd > 0 ? StorePhoneClient.PhoneState.Cooldown : StorePhoneClient.PhoneState.Regular,
@@ -176,6 +178,8 @@ namespace DeepSpacePawn
                 }
                 else
                 {
+                    if (entry.phoneClientType == StorePhoneClient.PhoneClientType.Supplier)
+                        entry.phoneClientType = StorePhoneClient.PhoneClientType.None;
                     if (entry.dialogFuncId != spec.DialogFuncId) entry.dialogFuncId = spec.DialogFuncId;
                     if (entry.locID != spec.LocId) entry.locID = spec.LocId;
                     if (!entry.dialedBefore) entry.dialedBefore = true;
@@ -192,7 +196,7 @@ namespace DeepSpacePawn
 
         internal static void DetachForSave()
         {
-            _detachedForSave.Clear();
+            // 上一次没写回去的暂存不能在这里清掉，只在 RestoreAfterSave 确认写回字典后才移除。
             PlayerStore store = DspHost.Store;
             if (store == null || store.PhoneClientDict == null) return;
             for (int i = 0; i < Specs.Length; i++)
@@ -210,13 +214,25 @@ namespace DeepSpacePawn
 
         internal static void RestoreAfterSave()
         {
+            if (_detachedForSave.Count == 0) return;
             PlayerStore store = DspHost.Store;
-            if (store != null && store.PhoneClientDict != null)
+            if (store == null || store.PhoneClientDict == null) return;
+
+            List<long> restored = null;
+            foreach (KeyValuePair<long, StorePhoneClient> kv in _detachedForSave)
             {
-                foreach (KeyValuePair<long, StorePhoneClient> kv in _detachedForSave)
-                    store.PhoneClientDict[kv.Key] = kv.Value;
+                store.PhoneClientDict[kv.Key] = kv.Value;
+                if (store.PhoneClientDict.ContainsKey(kv.Key))
+                {
+                    if (restored == null) restored = new List<long>();
+                    restored.Add(kv.Key);
+                }
             }
-            _detachedForSave.Clear();
+            if (restored != null)
+            {
+                for (int i = 0; i < restored.Count; i++)
+                    _detachedForSave.Remove(restored[i]);
+            }
         }
 
         /// <summary>该访客当前是否挂着一笔已到约定日的电话预约卖货单（用于区分电话预约台词与首见台词）。</summary>

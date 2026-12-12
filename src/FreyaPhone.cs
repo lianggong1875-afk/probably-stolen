@@ -1,4 +1,5 @@
 using System;
+using HarmonyLib;
 
 namespace DeepSpacePawn
 {
@@ -39,10 +40,11 @@ namespace DeepSpacePawn
         private const string Name = FreyaDef.ShortName;   // 电话里就用名，和通讯录一致
         private const string KeyPhoneCooldown = "freya_phone_cd";
         private static StorePhoneClient _detachedForSave;
+        private static int _restoreFailures;
 
         internal static void DetachForSave()
         {
-            _detachedForSave = null;
+            // 上一次没写回去的暂存不能在这里抹掉：清空只在 RestoreAfterSave 确认写回字典之后发生。
             PlayerStore store = DspHost.Store;
             if (store == null || store.PhoneClientDict == null) return;
             StorePhoneClient client;
@@ -60,7 +62,20 @@ namespace DeepSpacePawn
             PlayerStore store = DspHost.Store;
             if (store != null && store.PhoneClientDict != null)
                 store.PhoneClientDict[Number] = _detachedForSave;
-            _detachedForSave = null;
+
+            bool restored = store != null
+                            && store.PhoneClientDict != null
+                            && store.PhoneClientDict.ContainsKey(Number);
+            if (restored)
+            {
+                _detachedForSave = null;
+                _restoreFailures = 0;
+                return;
+            }
+
+            _restoreFailures++;
+            if (_restoreFailures == 2)
+                DspLog.Warn("freya phone restore failed twice in a row, kept in memory for the next save");
         }
 
         internal static void EnsureRegistered()
@@ -84,7 +99,9 @@ namespace DeepSpacePawn
                         displayName = Name,
                         locID = LocId,
                         dialogFuncId = DialogFuncId,
-                        phoneClientType = StorePhoneClient.PhoneClientType.Supplier,
+                        // 原版 PhoneUIManager 对 Supplier 在下层区声望 LLAVOIDED(-80) 以下直接忙音，
+                        // 芙蕾雅是上层枪械工坊，标 None 免得被下层区声望连坐成无人接听。
+                        phoneClientType = StorePhoneClient.PhoneClientType.None,
                         cooldownDuration = CooldownDays,
                         currentCooldown = savedCd,
                         // 见类注释 1：不改这两项，号码永远不会出现在电话簿里
@@ -96,8 +113,10 @@ namespace DeepSpacePawn
                 }
                 else
                 {
-                    // 自愈：老存档里的条目可能缺字段，或停在 NotResponding
+                    // 自愈：老存档里的条目可能缺字段、停在 NotResponding，或仍标着 Supplier
                     bool healed = false;
+                    if (client.phoneClientType == StorePhoneClient.PhoneClientType.Supplier)
+                    { client.phoneClientType = StorePhoneClient.PhoneClientType.None; healed = true; }
                     if (client.dialogFuncId != DialogFuncId) { client.dialogFuncId = DialogFuncId; healed = true; }
                     if (client.locID != LocId) { client.locID = LocId; healed = true; }
                     if (!client.dialedBefore) { client.dialedBefore = true; healed = true; }
@@ -257,6 +276,41 @@ namespace DeepSpacePawn
                 if (PhoneUIManager.Instance != null) PhoneUIManager.Instance.OnPhoneDialogEnd();
             }
             catch (Exception e) { DspLog.Error("FreyaPhone.HangUp failed", e); }
+        }
+    }
+
+    /// <summary>
+    /// 打开电话簿前补一次 7712/7721/7734：存盘剥离窗口或恢复失败留下的空档，一开电话簿就自愈。
+    /// 必须放 Prefix，原版 PhoneBookUIManager.OpenUI 会先按字典重建列表。
+    /// </summary>
+    [HarmonyPatch(typeof(PhoneBookUIManager), "OpenUI", new Type[0])]
+    internal static class DspPhoneBookEnsurePatch
+    {
+        private static void Prefix()
+        {
+            try
+            {
+                FreyaPhone.EnsureRegistered();
+                DspVisitorPhones.EnsureAllRegistered();
+            }
+            catch (Exception e) { DspLog.Error("dsp phonebook ensure failed", e); }
+        }
+    }
+
+    /// <summary>
+    /// 拿起电话前补一次 7712/7721/7734，覆盖不开电话簿直接手拨数字的场景。
+    /// </summary>
+    [HarmonyPatch(typeof(PhoneUIManager), "OpenUI", new Type[0])]
+    internal static class DspPhoneOpenEnsurePatch
+    {
+        private static void Prefix()
+        {
+            try
+            {
+                FreyaPhone.EnsureRegistered();
+                DspVisitorPhones.EnsureAllRegistered();
+            }
+            catch (Exception e) { DspLog.Error("dsp phone open ensure failed", e); }
         }
     }
 }
