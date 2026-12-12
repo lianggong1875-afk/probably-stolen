@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `FC743FD14A8BE053EE871F4F5380120A987CE48B70E5CDDC4F401E6EE44B1F1E` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
 | **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.16） | `FC743FD14A8BE053EE871F4F5380120A987CE48B70E5CDDC4F401E6EE44B1F1E` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；真机 Slot 1 进档：22 条配件登记在册、零 ERROR；**瞄具图层/占格未目视复核** |
-| **最新工坊线上版** | v0.7.16（r12，`3846263756`，2026-12-12） | `276837A139E38C9FE0820B5138408926A4953AC4C79BCFAF0B28019A370D5610` | 线上包就是这份（54 文件、`fileSize=10402691`、`Public`、`banned=False`、`updated=2026-12-12 15:10`）；本地 `build\public` 之后又进了两处加固（见 0a 末尾），**尚未发版** |
+| **最新工坊线上版** | v0.7.17（r13，`3846263756`，2026-12-12） | `FC743FD14A8BE053EE871F4F5380120A987CE48B70E5CDDC4F401E6EE44B1F1E` | 零能力公开包（54 文件、`fileSize=10402691`、`Public`、`banned=False`、`updated=2026-12-12 15:43`）已上传并 `-VerifyOnly` 复核 |
 
 ## 0a. 本轮改动（2026-12-12，v0.7.16：适配游戏本体 1.0.1.5 · 裁决瞄具图层修复）
 
