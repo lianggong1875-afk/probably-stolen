@@ -10,8 +10,8 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（33 源文件，`.csproj`） | `60208536EF5A6CBAF6A5CB58D68BAE24FB8DDB89E6CB537A6D3154E6E838A1D0` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.16） | `60208536EF5A6CBAF6A5CB58D68BAE24FB8DDB89E6CB537A6D3154E6E838A1D0` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机，**1.0.1.5 存档未真机复验** |
+| **最新开发版** | `build\latest`（33 源文件，`.csproj`） | `4B1162987340113BDAB60D11B1ACF23E991A453EB72653EDE69A8E796DAC49A6` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.16） | `4B1162987340113BDAB60D11B1ACF23E991A453EB72653EDE69A8E796DAC49A6` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机并真机到主菜单（Harmony 44 挂载、外来重复实例已拆），**1.0.1.5 存档未真机复验** |
 | **最新工坊线上版** | v0.7.15（r11，`3846263756`，2026-11-30） | `306F26BC47D5619E11BF45BDD233EC700933B625F5E2606DAD9E407E01C639DE` | v0.7.16 尚未上传工坊；线上仍是 r11 |
 
 ## 0a. 本轮改动（2026-12-12，v0.7.16：适配游戏本体 1.0.1.5 · 裁决瞄具图层修复）
@@ -19,8 +19,9 @@
 - **本体更新到 1.0.1.5（2026-12-11 22:24 落盘，`VERSION 101-Rev5`）**：`Assembly-CSharp.dll` SHA-256 由 `725CB999…B1D05` 变成 `7736DA3F…97D6D`，类型数 948 → 993。新增一大票：自定义难度（`CustomDifficulty`/`DifficultySetting`）、结局系统（`GameEnding`）、枪械改装编辑器（`GunModEditor`/`GunModPlacement*`）、弹药压机/拆解机/回收机/材料压实/可编程芯片/反应堆升级、废墟机器（`RuinedMachine*`）、暗格藏匿（`HiddenStashHelper`）、缺货牌、破解钥匙卡；Mod API 也扩了：`ModHook.OnGameOver`、`ModHelper.AddGunModPlacement/SetGunModCompatibility/AddGunOrderGun/AddEnding/TriggerEnding/AddDebugPanel/LoadSoundSamples/GetGameVersion/IsGameVersionAtLeast`。删掉的是旧远征簇（`Expedition`/`ExpeditionHelper`/`ExpeditionPoi*`）与 `HirelingListUnique`。
 - **修复：裁决全家的瞄具图层在 1.0.1.5 会顶着一张占位图（`src/FreyaWeaponsPatches.cs`）**。原版把两个瞄具精灵从 `Items/items_mod` 搬到了 `Items/items_mod2` 并改名：`rds_view2` → `rds_view`、`rds_makeshift_view` → `makeshift_rds_view`。我们两处 `Postfix` 还按老图集老键名取图，而原版 `RenderHandler.LoadFromAtlas` 拿不到会**退回 `unknownSprite` 占位图并刷 `Sprite name ... was not found` 警告**——也就是瞄具装上去属性照算、画面上却是一块「未知」贴图。已同步到新图集新键名（己方 24,6 / 24,14 偏移不动，那是按裁决模型对出来的）。
 - **清单**：`<ModVersion>` 0.7.15 → 0.7.16；`<GameVersions>` 由空改为 `1.0.1.*`（原版 `ModGameVersion.Check` 的前缀匹配，1.0.1.x 系列不再在模组列表里挂版本不匹配黄标）。
+- **修复：第三方模组夹带我们的 DLL，会让全部补丁打两遍（`src/FreyaModCore.cs`）**。本机订阅的 82 个工坊条目里，`3837619429`「物资箱与销赃人拓展」的文件夹带着一份我们 v0.1.0 时代的 `DeepSpacePawn.dll`，而它的 manifest ID 是 `fence_case_expansion`；原版 `ModLoader` 是**按 manifest.ID 建 Harmony 实例再 `PatchAll(assembly)`**（`ModLoader.cs` 里 `new Harmony("mod." + manifest.ID)`），于是同一批 44 个补丁被第二个实例又挂了一遍 —— Postfix 跑两次，信物折扣、展柜估价这类数值会翻倍。现在 `Init` 认到外来 manifest 就 `UnpatchAll("mod." + 外来ID)` 再退出；真机日志已见 `foreign manifest 'fence_case_expansion' … dropped Harmony instance mod.fence_case_expansion`。
 - **兼容核查怎么做的**：33 个源文件直接对 1.0.1.5 的 `Managed` 编译，0 警告 0 错误；92 处 Harmony 补丁目标逐条比对反编译产物，类型/方法/签名零缺失；把 17 处「被原版改过、我们又正好打补丁」的方法新旧实现逐个读过——改动全是加分支/加字段（如 `TooltipUseHelper` 增废墟机器拆解提示、`PlayerStore.ExecuteGameOver` 改 `GameEnding` 数据驱动、`PlayerStore.SaveGame` 增暗格写盘），本模组的补丁全是「只认自家客户/自家武器才接管」的 Prefix 或追加型 Postfix，无一处要改判。被删的 `Expedition*`/`HirelingListUnique` 本模组从未引用。
-- **验了什么**：五道门禁全 PASS（开发版 0 警告 0 错误、公开版零能力 `Refused: False`、`appraisal` 172 + `texts` 33 + `freya-integrity` 213 全绿、conflict_scan ERROR=0、工作区洁净），装机 SHA-256 与 `build\public` 一致。**未真机复验**：① 瞄具图层在新图集下偏移是否还对齐（要抬头看）；② 1.0.1.5 下进 Slot 1 读档。
+- **验了什么**：五道门禁全 PASS（开发版 0 警告 0 错误、公开版零能力 `Refused: False`、`appraisal` 172 + `texts` 33 + `freya-integrity` 213 全绿、conflict_scan ERROR=0、工作区洁净），装机 SHA-256 与 `build\public` 一致。**真机到主菜单（82 个工坊条目同装）**：`[ModLoader] Harmony: 44 method(s) patched` → `Initialized: 深空当铺 · 可能是群友 v0.7.16`，`Player.log` 里本模组零 ERROR / 零异常，外来重复 Harmony 实例已拆。**未真机复验**：① 瞄具图层在新图集下偏移是否还对齐（要抬头看）；② 1.0.1.5 下进 Slot 1 读档。
 
 ## 0b. 历史改动（2026-11-30，v0.7.15：裁决左轮重进档打印出空物品根治 + 33 文件全面安全与原版兼容审查加固，已发工坊 r11）
 
