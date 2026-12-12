@@ -84,6 +84,20 @@ namespace DeepSpacePawn
             }
         }
 
+        /// <summary>
+        /// 只要原版那一枪没真的打出去（不管是我们的 Prefix 拦的，还是别的模组先拦的），
+        /// 就把射击模式的相机/UI/输入状态收回来。
+        ///
+        /// 实测来源：「街头风声 / Street Whispers」对自家访客也写了一个 `StoreUIManager.Shoot` 的
+        /// 返回 bool 的 Prefix（`CounterShot` → `AllowShotgun()`），它先返回 false 时 Harmony 会跳过后面的
+        /// Prefix —— 我们上面那句清理就跑不到，玩家会卡在射击模式里、对话层也跟着失灵。
+        /// </summary>
+        private static void Postfix(bool __runOriginal)
+        {
+            if (__runOriginal) return;
+            LeaveShootingModeCleanly();
+        }
+
         /// <summary>把射击模式的相机/UI/输入状态收回去，避免对话层永久失效。</summary>
         private static void LeaveShootingModeCleanly()
         {
