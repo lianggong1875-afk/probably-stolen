@@ -52,6 +52,9 @@ namespace DeepSpacePawn
     }
 
     // ---- 顶导轨瞄具（不改变背包占格，仅叠加像素精灵） ------------------------
+    // 1.0.1.5 起原版把两个瞄具精灵搬到了 Items/items_mod2 并改了名：
+    //   rds_view2 → rds_view、rds_makeshift_view → makeshift_rds_view；
+    // 旧图集键已不存在，会拿到 null 精灵（瞄具图层直接不显示）。
 
     [HarmonyPriority(Priority.Normal)]
     [HarmonyPatch(typeof(GunModDirectory), "SetRDSMod", new Type[] { typeof(GameItem), typeof(List<ItemSpriteModifier>) })]
@@ -64,7 +67,7 @@ namespace DeepSpacePawn
                 if (FreyaWeapons.IsVerdictFamily(parent) && list != null)
                 {
                     list.Add(new ItemSpriteModifier(
-                        RenderHandler.LoadFromAtlas("Items/items_mod", "rds_view2"),
+                        RenderHandler.LoadFromAtlas("Items/items_mod2", "rds_view"),
                         new Vector2(24f, 6f)));
                 }
             }
@@ -86,7 +89,7 @@ namespace DeepSpacePawn
                 if (FreyaWeapons.IsVerdictFamily(parent) && list != null)
                 {
                     list.Add(new ItemSpriteModifier(
-                        RenderHandler.LoadFromAtlas("Items/items_mod", "rds_makeshift_view"),
+                        RenderHandler.LoadFromAtlas("Items/items_mod2", "makeshift_rds_view"),
                         new Vector2(24f, 14f)));
                 }
             }
