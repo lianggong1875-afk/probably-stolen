@@ -66,6 +66,7 @@ namespace DeepSpacePawn
 
             string[] guns = { FreyaWeapons.IdVerdict, FreyaWeapons.IdReplica };
             int count = 0;
+            int skipped = 0;
             for (int g = 0; g < guns.Length; g++)
             {
                 for (int i = 0; i < Rows.Length; i++)
@@ -79,6 +80,7 @@ namespace DeepSpacePawn
                         {
                             // 拿不到原配件的形状就别登记：登记了却没有占格，会把枪的格子整个吞掉。
                             DspLog.Warn("gun mod placement skipped, shape of '" + row.Mod + "' is unknown");
+                            skipped++;
                             continue;
                         }
                         w = proto.modifiedShape.width;
@@ -91,6 +93,9 @@ namespace DeepSpacePawn
                 }
             }
             DspLog.Info("gun mod placements registered: " + count + " row(s)");
+
+            // 有行没登记上就别锁死：下一次读档/读新档会重来一遍（物品目录可能这一轮还没建齐）。
+            if (skipped > 0) _registered = false;
         }
 
         internal static void Unregister()

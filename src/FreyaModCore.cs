@@ -29,10 +29,12 @@ namespace DeepSpacePawn
             {
                 DspLog.Info("Init v" + (manifest != null ? manifest.ModVersion : "?") + " (" + ModId + ")");
 
-                // 第三方模组把我们的 DLL 一起打包进自己文件夹时（工坊实测 3837619429「物资箱与销赃人拓展」
-                // 就带着一份 DeepSpacePawn.dll），原版 ModLoader 会按**它自己的 manifest.ID** 另建一个
-                // Harmony 实例、把同一批补丁再打一遍 —— Postfix 跑两次，信物折扣/展柜估价这类数值直接翻倍。
-                // 这里拆掉那个外来实例的补丁再退出；本模组自己的加载用的是 ModId，不受影响。
+                EnsureRegistered();
+                // 已注册的对外内容先做完，再处理「外来 manifest」这条岔路 ——
+                // 万一某个第三方模组的文件夹排在 Mods 前面被先加载，也不能让它把本模组的注册整个跳过去。
+                // （第三方模组把我们的 DLL 一起打包进自己文件夹时，工坊实测 3837619429「物资箱与销赃人拓展」
+                // 就带着一份 DeepSpacePawn.dll；原版 ModLoader 会按**它自己的 manifest.ID** 另建一个
+                // Harmony 实例、把同一批补丁再打一遍 —— Postfix 跑两次，信物折扣/展柜估价这类数值直接翻倍。）
                 if (manifest != null && !string.IsNullOrEmpty(manifest.ID) && manifest.ID != ModId)
                 {
                     DspLog.Warn("foreign manifest '" + manifest.ID + "' loaded this assembly; dropped Harmony instance mod." + manifest.ID);
@@ -40,8 +42,6 @@ namespace DeepSpacePawn
                     catch (Exception e) { DspLog.Error("unpatch foreign harmony instance failed", e); }
                     return;
                 }
-
-                EnsureRegistered();
                 // 注意：ModLoader 在调用 Init() 之前已经自动执行了 harmony.PatchAll(assembly)，
                 // 此处绝不能重复调用 PatchAll，否则全部 28 个 Harmony Postfix 会执行两次！
 
