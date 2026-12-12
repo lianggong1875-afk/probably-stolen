@@ -311,7 +311,9 @@ internal static class Entry
             }
         }
         Check(badWords.Count == 0, "src.noForbiddenWords", string.Join(" ", badWords.ToArray()));
-        Check(patchTotal >= 35, "src.harmonyPatchCount", "count=" + patchTotal);
+        // 门槛只防「手滑把整批补丁删掉」，不锁死具体数量：
+        // 1.0.1.5 起 17 个配件图层/占格补丁改走官方登记表（FreyaGunModPlacements），数量从 45 降到 28。
+        Check(patchTotal >= 20, "src.harmonyPatchCount", "count=" + patchTotal);
         Check(patchMissingTypes == 0, "src.harmonyAllExplicitTypeArgs", "missing=" + patchMissingTypes);
 
         Console.WriteLine("PASS=" + _pass + " FAIL=" + _fail);
