@@ -10,9 +10,9 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `FC743FD14A8BE053EE871F4F5380120A987CE48B70E5CDDC4F401E6EE44B1F1E` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.16） | `FC743FD14A8BE053EE871F4F5380120A987CE48B70E5CDDC4F401E6EE44B1F1E` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；真机 Slot 1 进档：22 条配件登记在册、零 ERROR；**瞄具图层/占格未目视复核** |
-| **最新工坊线上版** | v0.7.17（r13，`3846263756`，2026-12-12） | `FC743FD14A8BE053EE871F4F5380120A987CE48B70E5CDDC4F401E6EE44B1F1E` | 零能力公开包（54 文件、`fileSize=10402691`、`Public`、`banned=False`、`updated=2026-12-12 15:43`）已上传并 `-VerifyOnly` 复核 |
+| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.18） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；真机 Slot 1 进档：22 条配件登记在册、零 ERROR；**瞄具图层/占格未目视复核** |
+| **最新工坊线上版** | v0.7.18（r14，`3846263756`，2026-12-12） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 零能力公开包（54 文件、`fileSize=10402691`、`Public`、`banned=False`、`updated=2026-12-12 16:11`）已上传并 `-VerifyOnly` 复核 |
 
 ## 0a. 本轮改动（2026-12-12，v0.7.16：适配游戏本体 1.0.1.5 · 裁决瞄具图层修复）
 
@@ -23,6 +23,7 @@
 - **兼容核查怎么做的**：33 个源文件直接对 1.0.1.5 的 `Managed` 编译，0 警告 0 错误；92 处 Harmony 补丁目标逐条比对反编译产物，类型/方法/签名零缺失；把 17 处「被原版改过、我们又正好打补丁」的方法新旧实现逐个读过——改动全是加分支/加字段（如 `TooltipUseHelper` 增废墟机器拆解提示、`PlayerStore.ExecuteGameOver` 改 `GameEnding` 数据驱动、`PlayerStore.SaveGame` 增暗格写盘），本模组的补丁全是「只认自家客户/自家武器才接管」的 Prefix 或追加型 Postfix，无一处要改判。被删的 `Expedition*`/`HirelingListUnique` 本模组从未引用。
 - **改走官方接口：裁决系枪械的配件图层/占格不再打补丁（新增 `src/FreyaGunModPlacements.cs`，删 17 个补丁类）**。1.0.1.5 的 `GunModPlacements.Bind` 会给每个配件物品的「挂到枪上」回调包一层：命中登记表就用登记数据顶掉写死的 `Set*Mod`/`Set*Shape`，没命中才回落原版代码。于是 11 个图层补丁 + 6 个占格补丁合并成一张 11 行表（`ModHelper.AddGunModPlacement`，两个枪 id 各一份，共 22 条），登记在 `OnGameLoadedNormal`（占格要读配件自己的 `modifiedShape`，Init 阶段目录还没建好）。官方接口表达不了、仍留补丁的：枪托/短枪托要 `priority = -1` 压在枪身后面（`GunModPlacement` 没这个字段）、拆解返还零件、展示柜引流、配件白名单。Harmony 挂载数 44 → 27。
 - **复查加固（2026-12-12 下午，未发版）**：① `Init` 里「外来 manifest」那条岔路原来挡在 `EnsureRegistered()` 前面 —— 万一某个第三方模组的文件夹排在 `Mods` 前面被先加载，本模组的注册会被整个跳过；现在先注册完再处理外来实例。② 配件登记表里若有一行因为读不到原配件 `modifiedShape` 被跳过，`_registered` 会解锁让下一次读档重试（原来那一行会整个会话都缺）。
+- **跨模组实测（2026-12-12 傍晚，v0.7.18）**：逐个读主流模组的补丁实现，只找到一处真交互 —— `StoreUIManager.Shoot` 上我们和「街头风声 / Street Whispers」都写了返回 bool 的 Prefix，它先拦时 Harmony 会跳过我们的 Prefix，我们那句「退出射击模式」就漏了（表现为枪没打出去、人卡在举枪状态、对话层失灵）。改成 `Postfix(!__runOriginal)` 兜底收状态，谁的 Prefix 拦都收得回来。同批核过不打架：Gunsmith（6 个共同目标全是 `__runOriginal` 守卫的 Postfix 或只认 `gsx_` 前缀）、匠作工坊（0 个补丁目标，只反射调工厂）、少女当铺（纯立绘包）。详见 `共享开发/模组制作经验库/21-跨模组冲突案例库.md` 案例 16。
 - **验了什么**：五道门禁全 PASS（开发版 0 警告 0 错误、公开版零能力 `Refused: False`、`appraisal` 172 + `texts` 33 + `freya-integrity` 213 全绿、conflict_scan ERROR=0、工作区洁净），装机 SHA-256 与 `build\public` 一致。**真机进 Slot 1（day 13）**：`[DSP] gun mod placements registered: 22 row(s)`，零 `placement skipped`、本模组零 ERROR。**未目视复核**：把配件装到裁决上，看图层偏移与占格是否还跟以前一致。
 
 ## 0b. 历史改动（2026-11-30，v0.7.15：裁决左轮重进档打印出空物品根治 + 33 文件全面安全与原版兼容审查加固，已发工坊 r11）
