@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `A830D08BCAB47A2BE2353C7A5B6DEE48AC1C5C84067820BB588966E4950FE5C4` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
 | **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.20） | `A830D08BCAB47A2BE2353C7A5B6DEE48AC1C5C84067820BB588966E4950FE5C4` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机，**未另进真机复测低声望拨号** |
-| **最新工坊线上版** | v0.7.19（r15，`3846263756`，2026-12-12） | `545ACFA3BF8EF2F60B615FB8466DB711438D66359A7D750C0BBE068F170C0E06` | 零能力公开包（54 文件、`fileSize=10398973`、`Public`、`banned=False`、`updated=2026-12-12 16:38`）已上传；双语言槽简介（1746 字/38 行）回读 `MATCH=True` |
+| **最新工坊线上版** | v0.7.20（r16，`3846263756`，2026-12-12） | `A830D08BCAB47A2BE2353C7A5B6DEE48AC1C5C84067820BB588966E4950FE5C4` | 零能力公开包（54 文件、`fileSize=10399997`、`Public`、`banned=False`、`updated=2026-12-12 17:15`）已上传；双语言槽简介（1848 字/39 行）回读 `MATCH=True` |
 
 ## 0a. 本轮改动（2026-12-12，v0.7.20：7712/7721/7734 电话丢号与低声望连坐防护）
 
