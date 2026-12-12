@@ -10,11 +10,18 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `545ACFA3BF8EF2F60B615FB8466DB711438D66359A7D750C0BBE068F170C0E06` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.19） | `545ACFA3BF8EF2F60B615FB8466DB711438D66359A7D750C0BBE068F170C0E06` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机，**本轮纯文案与简介去八股，未另做真机复验** |
+| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `A830D08BCAB47A2BE2353C7A5B6DEE48AC1C5C84067820BB588966E4950FE5C4` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.20） | `A830D08BCAB47A2BE2353C7A5B6DEE48AC1C5C84067820BB588966E4950FE5C4` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机，**未另进真机复测低声望拨号** |
 | **最新工坊线上版** | v0.7.19（r15，`3846263756`，2026-12-12） | `545ACFA3BF8EF2F60B615FB8466DB711438D66359A7D750C0BBE068F170C0E06` | 零能力公开包（54 文件、`fileSize=10398973`、`Public`、`banned=False`、`updated=2026-12-12 16:38`）已上传；双语言槽简介（1746 字/38 行）回读 `MATCH=True` |
 
-## 0a. 本轮改动（2026-12-12，v0.7.19：工坊简介/清单去八股重写 + 四位角色重度说明书台词润色）
+## 0a. 本轮改动（2026-12-12，v0.7.20：7712/7721/7734 电话丢号与低声望连坐防护）
+
+- **顺着《深空电玩》评论区反馈排查同源漏洞（`src/FreyaPhone.cs`、`src/DspVisitorPhones.cs`）**：
+  - **存盘剥离窗口保底**：`DetachForSave` 不再开头清空暂存，`RestoreAfterSave` 仅在确认写回 `PlayerStore.PhoneClientDict` 后清暂存，防止存盘恢复失败时永久丢号。
+  - **解除下层区低声望连坐**：芙蕾雅（7712）、伞萝萝（7721）、塞壬（7734）`phoneClientType` 由 `Supplier` 改为 `None`（含老档自愈），不再因 `LLAVOIDED`（下层区声望 ≤ -80）被原版 `PhoneUIManager` 静默判无人接听。
+  - **打开电话 / 电话簿双入口 Prefix 自愈**：新增 `DspPhoneBookEnsurePatch`（`PhoneBookUIManager.OpenUI`）与 `DspPhoneOpenEnsurePatch`（`PhoneUIManager.OpenUI`），点电话簿和手拨数字均即时补回。
+
+## 0b. 上轮改动（2026-12-12，v0.7.19：工坊简介/清单去八股重写 + 四位角色重度说明书台词润色）
 
 - **工坊简介与 `manifest.xml` 全面重写（`docs/workshop-desc.txt`、`manifest.xml`）**：对标《可能是东方》《空间站事件拓展》等高订阅中文模组写法，补齐线上简介缺失的第四位角色斯塔、通缉板第二页、口型眨眼与 1.0.1.5 适配；开篇直给画面，去掉客服式结语、破折号排比与开发黑话；更新日志改为纯玩家可读口径；`manifest.xml` `<Description>` 精炼压缩。
 - **游戏内重度八股台词精准去说明书化（不动已定稿主线与活人台词）**：

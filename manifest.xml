@@ -3,7 +3,7 @@
   <ID>freya_cornell</ID>
   <Name>深空当铺 · 可能是群友</Name>
   <Author>liangongqianxia</Author>
-  <ModVersion>0.7.19</ModVersion>
+  <ModVersion>0.7.20</ModVersion>
   <Description>给当铺添四位固定熟客：带七幕主线、定制左轮「裁决」与 7712 专线的枪匠芙蕾雅；背着非违禁星猫清仓箱与万能卡的猫耳少女伞萝萝（7721）；自带防重金属分子滤芯和净水片的人鱼水商塞壬（7734）；替革命军收枪、带四幕分支剧情与通缉板第二页的外星间谍斯塔。全员带差分立绘、口型眨眼与专属交互。零额外权限，不改存档结构，与《深空电玩》互相独立。</Description>
   <GameVersions>
     <Version>1.0.1.*</Version>
