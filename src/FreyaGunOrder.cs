@@ -34,24 +34,24 @@ namespace DeepSpacePawn
         private static readonly string[] OpenLines =
         {
             "这周的定制枪单子来了，买家要干什么用、有什么要求我都问清楚了。",
-            "外勤客户刚发来一份改枪需求，工坊这边排期太满，分给你来做。",
-            "周五派单准时到，枪坯和参数指标都在单子里，按要求装完直接验货结账。",
+            "外勤那边刚发来一笔改枪单，我工坊排期满了，分给你做。",
+            "单子放这儿了，要什么底枪和配件都在上面，装完直接放台面验货。",
         };
 
         private static readonly string[] DealLines =
         {
-            "都试过了，手艺挺稳，没挑出毛病。尾款这就转给你。",
-            "膛线和配重都贴合指标，外勤那边肯定挑不出刺。信用点已结清。",
-            "干净利落，比工坊那帮学徒快多了。尾款到账。",
+            "试过了，手艺稳，没挑出毛病。尾款转过去了。",
+            "配重和精度都对得上单子，外勤那边挑不出刺。钱结清了。",
+            "利落，比工坊那帮学徒快多了。尾款到账。",
         };
 
         private static readonly string[] AllDoneLines =
         {
             "行，这单我先压着，下周看你空不空。",
-            "不方便接的话我就带回工坊另排，下周五再来找你。",
+            "腾不出手就先带回工坊另排，下周五再来找你。",
         };
 
-        private const string RepeatLine = "按单子里的参数在枪匠台配齐配件，做好放上台面我立刻验货结尾款。";
+        private const string RepeatLine = "照单子在枪匠台配好配件，装完放柜台上我直接验货结账。";
 
         private static readonly Func<GunOrderData>[] BasicOrders =
         {

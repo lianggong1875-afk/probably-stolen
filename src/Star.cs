@@ -144,8 +144,8 @@ namespace DeepSpacePawn
         };
         private static readonly string[] BuyRepeatLines =
         {
-            "标准很简单：武器、护甲、弹药。别的一样都不用摆上来。",
-            "把能打响的东西放上台，我验完直接付信用点。",
+            "枪、子弹、护甲，其他的别往台上摆。",
+            "能打响的东西放上来，验完直接给钱。",
         };
         private static readonly string[] BuyRightItemLines =
         {
@@ -186,8 +186,8 @@ namespace DeepSpacePawn
         };
         private static readonly string[] SellRepeatLines =
         {
-            "台面上的上层货全按五折走，挑要的就行。",
-            "这批东西都是干净的来路，你愿意整批收，我就再让一点。",
+            "台面上这些全按半价走，要哪件直接拿。",
+            "上层老爷们的东西早晚得换成子弹，你要是整批收走更省事。",
         };
 
         // ================================================================ 固定 NPC 交互槽位
@@ -202,13 +202,13 @@ namespace DeepSpacePawn
         };
         private static readonly string[] GlasseLines =
         {
-            "……你拿放大镜照我做什么？我又不是柜台上待鉴定的货。",
-            "镜片收起来。真想验货，去照台面上那些枪。",
+            "喂，收起你那破镜片。再往我脸上凑，我就当你是在记长相了。",
+            "想看东西去照台面上的枪，少盯着人看。",
         };
         private static readonly string[] InterogationLines =
         {
-            "一个住在下层区、恰好认识几个革命军的小人物罢了。你还有什么要问的？",
-            "下层区的人太多了，你问的问题我没兴趣回答第二遍。",
+            "一个住下层区的普通人，凑巧路子野一点。怎么，你想查户口？",
+            "下层区人多着呢，这种问题我懒得答第二遍。",
         };
         private static readonly string[] ArrestLines =
         {

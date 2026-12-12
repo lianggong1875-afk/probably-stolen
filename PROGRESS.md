@@ -10,11 +10,21 @@
 
 | 产物 | 版本 / 构建 | DLL SHA-256 | 状态 |
 | --- | --- | --- | --- |
-| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
-| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.18） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；真机 Slot 1 进档：22 条配件登记在册、零 ERROR；**瞄具图层/占格未目视复核** |
-| **最新工坊线上版** | v0.7.18（r14，`3846263756`，2026-12-12） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 零能力公开包（54 文件、`fileSize=10402691`、`Public`、`banned=False`、`updated=2026-12-12 16:11`）已上传并 `-VerifyOnly` 复核 |
+| **最新开发版** | `build\latest`（34 源文件，`.csproj`） | `545ACFA3BF8EF2F60B615FB8466DB711438D66359A7D750C0BBE068F170C0E06` | 0 警告 0 错误；`freya-integrity`(213) 全绿；对游戏 1.0.1.5 编译通过 |
+| **最新零能力公开版** | `build\public`（`-PublicRelease`，v0.7.19） | `545ACFA3BF8EF2F60B615FB8466DB711438D66359A7D750C0BBE068F170C0E06` | 0 警告 0 错误；`ModScanner` `Refused: False` 空能力；conflict_scan ERROR=0；已装机，**本轮纯文案与简介去八股，未另做真机复验** |
+| **最新工坊线上版** | v0.7.18（r14，`3846263756`，2026-12-12） | `FB95B8598165E55865F2C146E3065E696748F7335B1B238D767C838EB244967F` | 零能力公开包（54 文件、`fileSize=10402691`、`Public`、`banned=False`、`updated=2026-12-12 16:11`） |
 
-## 0a. 本轮改动（2026-12-12，v0.7.16：适配游戏本体 1.0.1.5 · 裁决瞄具图层修复）
+## 0a. 本轮改动（2026-12-12，v0.7.19：工坊简介/清单去八股重写 + 四位角色重度说明书台词润色）
+
+- **工坊简介与 `manifest.xml` 全面重写（`docs/workshop-desc.txt`、`manifest.xml`）**：对标《可能是东方》《空间站事件拓展》等高订阅中文模组写法，补齐线上简介缺失的第四位角色斯塔、通缉板第二页、口型眨眼与 1.0.1.5 适配；开篇直给画面，去掉客服式结语、破折号排比与开发黑话；更新日志改为纯玩家可读口径；`manifest.xml` `<Description>` 精炼压缩。
+- **游戏内重度八股台词精准去说明书化（不动已定稿主线与活人台词）**：
+  - `src/Shuangluoluo.cs` + `src/DspVisitorPhones.cs`：去掉反复背诵的「过完民用安检/合规清仓箱/六七折老规矩」和动作旁白体（「摇摇头——」「眼睛亮起来了！」），保住原本可爱的吐槽与猫耳梗。
+  - `src/Siren.cs` + `src/DspVisitorPhones.cs`：去掉柜台前背产品目录与科普滤芯原理的长句，收紧回冷淡省字的人鱼口吻。
+  - `src/FreyaClients.cs` / `FreyaGunOrder.cs` / `FreyaPremium.cs` / `FreyaWeapons.cs`：修平后期补丁塞进去的「持牌防务改造承包商」「周五派单准时到」「周三例行清库存」等公文味句子，贴回主线干练口吻。
+  - `src/Star.cs`：只换 4 句后补模板交互（「标准很简单」「我又不是柜台上待鉴定的货」等），四幕主线与原鲜活台词一字未动。
+- **验证**：开发版与零能力公开版 0 警告 0 错误（SHA `545ACFA3…170C0E06`），`ModScanner` `Refused: False` 空能力，`freya-integrity` 213/213 全绿（零禁词），`conflict_scan` ERROR=0。
+
+## 0b. 上轮改动（2026-12-12，v0.7.16–0.7.18：适配游戏本体 1.0.1.5 · 裁决瞄具图层修复）
 
 - **本体更新到 1.0.1.5（2026-12-11 22:24 落盘，`VERSION 101-Rev5`）**：`Assembly-CSharp.dll` SHA-256 由 `725CB999…B1D05` 变成 `7736DA3F…97D6D`，类型数 948 → 993。新增一大票：自定义难度（`CustomDifficulty`/`DifficultySetting`）、结局系统（`GameEnding`）、枪械改装编辑器（`GunModEditor`/`GunModPlacement*`）、弹药压机/拆解机/回收机/材料压实/可编程芯片/反应堆升级、废墟机器（`RuinedMachine*`）、暗格藏匿（`HiddenStashHelper`）、缺货牌、破解钥匙卡；Mod API 也扩了：`ModHook.OnGameOver`、`ModHelper.AddGunModPlacement/SetGunModCompatibility/AddGunOrderGun/AddEnding/TriggerEnding/AddDebugPanel/LoadSoundSamples/GetGameVersion/IsGameVersionAtLeast`。删掉的是旧远征簇（`Expedition`/`ExpeditionHelper`/`ExpeditionPoi*`）与 `HirelingListUnique`。
 - **修复：裁决全家的瞄具图层在 1.0.1.5 会顶着一张占位图（`src/FreyaWeaponsPatches.cs`）**。原版把两个瞄具精灵从 `Items/items_mod` 搬到了 `Items/items_mod2` 并改名：`rds_view2` → `rds_view`、`rds_makeshift_view` → `makeshift_rds_view`。我们两处 `Postfix` 还按老图集老键名取图，而原版 `RenderHandler.LoadFromAtlas` 拿不到会**退回 `unknownSprite` 占位图并刷 `Sprite name ... was not found` 警告**——也就是瞄具装上去属性照算、画面上却是一块「未知」贴图。已同步到新图集新键名（己方 24,6 / 24,14 偏移不动，那是按裁决模型对出来的）。

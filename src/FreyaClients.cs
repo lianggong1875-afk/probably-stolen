@@ -56,13 +56,13 @@ namespace DeepSpacePawn
 
         private static readonly string[] InterogationLines =
         {
-            "柯涅尔枪械工坊，持牌防务改造承包商。每笔出入库都有合规单据，没必要盘问来路。",
-            "我只和手里有正规军火许可、手艺稳当的店铺做长期生意，其余的不用多问。",
+            "工坊的牌照就挂在系统里，查编号就行，别拿盘问黑市贩子那套问我。",
+            "把你店里的许可守稳、活干利索，别的少打听。",
         };
 
         private static readonly string[] ArrestLines =
         {
-            "报警抓一个持全套工坊牌照的防务工程师？行，等治安部核完编号，这笔误工费我记你账上。",
+            "你真按了警铃？行，等治安部核完我工坊的牌照，误工费我记你账上。",
         };
 
         /// <summary>
