@@ -116,6 +116,10 @@ namespace DeepSpacePawn
         internal const string ShortName = "斯塔";
         internal const string SpriteKey = "star_portrait";
         internal const string StateKey = "__star_state__";
+        internal const int FinalAct = 4;
+
+        internal static bool CanGrantToken(int actsDone, bool onFinalVisit, bool tokenAlreadyGiven, bool disqualified)
+            => !tokenAlreadyGiven && !disqualified && (actsDone >= FinalAct || (onFinalVisit && actsDone == FinalAct - 1));
         internal static readonly string[] ClientIds =
         {
             "star_buy", "star_sell",

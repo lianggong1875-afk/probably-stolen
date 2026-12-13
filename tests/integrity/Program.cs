@@ -75,6 +75,13 @@ internal static class Entry
         Check(DspCharacters.IsPortraitKey("siren_happy") && DspCharacters.TextureKeyFor("siren_happy") == "siren_happy", "characters.portrait.siren");
         Check(!string.IsNullOrWhiteSpace(FreyaDef.CardBody) && FreyaDef.CardBody.Contains(FreyaDef.PhoneNumber.ToString()), "characters.cardBody");
 
+        Check(StarDef.CanGrantToken(3, true, false, false), "star.token.finalVisit");
+        Check(!StarDef.CanGrantToken(3, false, false, false), "star.token.notDuringEarlierRegularVisits");
+        Check(!StarDef.CanGrantToken(2, true, false, false), "star.token.notBeforeFinalVisit");
+        Check(StarDef.CanGrantToken(4, false, false, false), "star.token.pendingRetryAfterFinalAct");
+        Check(!StarDef.CanGrantToken(4, false, true, false), "star.token.noDuplicate");
+        Check(!StarDef.CanGrantToken(4, false, false, true), "star.token.noGrantIfDisqualified");
+
         // 动态角色自注册扩展性实测（验证新角色无需改核心判断表即可被 IsOurs/IsPortraitKey/IsOursPhone/IsOursService 识别）
         DspCharacters.RegisterProfile(new DspCharacterProfile
         {

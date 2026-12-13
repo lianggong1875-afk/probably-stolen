@@ -632,6 +632,8 @@ namespace DeepSpacePawn
                     DspLog.Warn("star factory returned null: " + id);
                     return false;
                 }
+                // 第四幕没能放进店里的信物，等她下次真正到柜台再补交。
+                if (ActDone >= StarDef.FinalAct) c.OnArrival += () => GrantToken(onFinalVisit: false);
                 manager.AddClient(c);
                 DspState.SetValue(StateKey, KeyLastVisitDay, day);
                 DspLog.Info("star scheduled visit queued at day " + day + " (mod=" + mod + ", mode=" + id + ")");
@@ -690,7 +692,7 @@ namespace DeepSpacePawn
         private static bool TryQueueStory(StoreClientManager manager, int day)
         {
             int done = ActDone;
-            if (done >= 4) return false;
+            if (done >= StarDef.FinalAct) return false;
             if (IsReportedOrCaptured()) return false;
 
             int lastDay = DspState.GetValue(StateKey, KeyActDay, -9999);
@@ -719,7 +721,7 @@ namespace DeepSpacePawn
                 DspState.SetValue(StateKey, KeyAct, capturedAct);
                 DspState.SetValue(StateKey, KeyActDay, capturedDay);
                 // 第四幕兜底：玩家在读到最后那句之前就打发她走，信物也不能漏发
-                if (capturedAct == 4 && !ToldOrReported()) GrantToken();
+                if (capturedAct == StarDef.FinalAct) GrantToken(onFinalVisit: true);
                 DspLog.Info("star story act " + capturedAct + " done at day " + capturedDay);
             };
             c.OnDismiss = (Action)Delegate.Combine(c.OnDismiss, commit);
@@ -775,7 +777,7 @@ namespace DeepSpacePawn
                 {
                     tail = AppendAll(tail, Act4RewardLines);
                     tail = AppendAll(tail, Act4RewardHintLines);
-                    tail.endAction = (Action)Delegate.Combine(tail.endAction, (Action)GrantToken);
+                    tail.endAction += () => GrantToken(onFinalVisit: true);
                 }
                 tail = AppendAll(tail, Act4FarewellLines);
             }
@@ -819,11 +821,12 @@ namespace DeepSpacePawn
 
         // ================================================================ 革命军信物
 
-        private static void GrantToken()
+        private static void GrantToken(bool onFinalVisit)
         {
             try
             {
-                if (DspState.Has(StateKey, FlagTokenGiven)) return;
+                if (!StarDef.CanGrantToken(ActDone, onFinalVisit, DspState.Has(StateKey, FlagTokenGiven),
+                                           ToldOrReported() || IsReportedOrCaptured())) return;
                 GameItem token = DspHost.TrySpawnItem(IdRevToken);
                 if (token == null)
                 {
