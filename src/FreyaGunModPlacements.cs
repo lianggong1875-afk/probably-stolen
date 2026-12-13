@@ -62,7 +62,6 @@ namespace DeepSpacePawn
         internal static void Register()
         {
             if (_registered) return;
-            _registered = true;
 
             string[] guns = { FreyaWeapons.IdVerdict, FreyaWeapons.IdReplica };
             int count = 0;
@@ -95,12 +94,12 @@ namespace DeepSpacePawn
             DspLog.Info("gun mod placements registered: " + count + " row(s)");
 
             // 有行没登记上就别锁死：下一次读档/读新档会重来一遍（物品目录可能这一轮还没建齐）。
-            if (skipped > 0) _registered = false;
+            _registered = skipped == 0;
         }
 
         internal static void Unregister()
         {
-            if (!_registered) return;
+            // 部分登记也已写入宿主表，退出时同样要清理本模组拥有的条目。
             _registered = false;
             try { ModHelper.RemoveGunModPlacements(DspCore.ModId); }
             catch (Exception e) { DspLog.Error("gun mod placements unregister failed", e); }
